@@ -245,5 +245,32 @@ class TestDecisionModels(unittest.TestCase):
             self.assertEqual(rep["results"]["hybrid"]["accuracy_pct"], 100.0)
 
 
+    def test_multifield_form_text_key_fast_bypass(self):
+        backend = LocalHeuristicBackend()
+        state = (
+            'Goal: Click "Create Issue", type "Fix repaint" into "Issue Title", type "devops-bot" into "Assignee", and click "Submit Issue"\n'
+            'Window: "PulseOps" (browser)\n'
+            'Pending Text Inputs: title="Fix repaint" owner="devops-bot"\n'
+            'Step History:\n'
+            '- step 1: clicked "Create Issue" via click_candidate (ok=True)\n'
+            'Candidates:\n'
+            '[0] textbox | label="Issue Title" | value="" | actions=browser_click,browser_type\n'
+            '[1] textbox | label="Assignee" | value="" | actions=browser_click,browser_type\n'
+            '[2] button | label="Submit Issue" | actions=browser_click'
+        )
+        questions = {
+            "action_kind": {"type": "Choice", "question": "Next action?", "choices": ["click_candidate", "type_into_candidate", "done"]},
+            "candidate": {"type": "Choice", "question": "Candidate?", "choices": ["0", "1", "2", "NONE"]},
+            "goal_complete": {"type": "Noul", "question": "Are ALL parts of the Goal already satisfied?"},
+            "text_key": {"type": "Choice", "question": "Which text key?", "choices": ["title", "owner"]},
+        }
+        res = backend.evaluate(state, questions, use_cache=False)
+        r = res["results"]
+        self.assertEqual(r["action_kind"]["answer"], "type_into_candidate")
+        self.assertGreaterEqual(r["action_kind"]["confidence"], 0.90)
+        self.assertEqual(r["candidate"]["answer"], "0")
+        self.assertEqual(r["text_key"]["answer"], "title")
+        self.assertFalse(r["goal_complete"]["answer"])
+
 if __name__ == "__main__":
     unittest.main()

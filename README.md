@@ -6,7 +6,7 @@ An open-source Omarchy 4 shell plugin, MCP isolation bridge, and ultra-fast plug
 
 ![Agent CUA in Action — Live Speed Comparison & 3-Agent Parallel Demo](assets/demo-preview.gif)
 
-> **Watch full 1280×720 30 fps video:** [assets/demo.mp4](assets/demo.mp4) *(all footage captured directly from live isolated demo apps — zero personal desktop pixels)*
+> **Watch full 1280×720 HD video:** [assets/demo.mp4](assets/demo.mp4) — *100% live isolated Hyprland recordings of real apps (`kitty`, Google Chrome, Omarchy `omawrite`, Omarchy `omacalc`) showing: (1) Before vs After desktop hijacking, (2) 3-way real Chrome speed race, and (3) Cross-app workflow + native Omarchy Mission Control HUD.*
 
 ---
 
@@ -47,6 +47,7 @@ Desktop AI agents are normally frustrating on a real workstation because they fi
 ![Measured System-1 and Live Multi-Agent Benchmarks](assets/benchmarks.png)
 
 - **System-1 Decision Suite (8 UI cases)**: `Hybrid` hits **100% accuracy at 35.4 ms avg (0 ms p50)**; `Local` runs **100% offline at 0.1 ms avg (87.5%)**; `TypeSafe Jev` hits **100% at 91.9 ms avg**.
+- **Real Google Chrome 6-Step Web Form** *(open form, fill title + assignee, select dropdown, tick checkbox, submit #421)*: **1.40 s** (`Hybrid`, `9 ms` decider, `6/6` fast-path) vs **2.62 s** (`TypeSafe Jev`, `681 ms` decider) vs **~9.6 s** (6-turn vision loop).
 - **Tier-1 GTK4 4-Step Flow** *(tab switch + hidden checkbox OCR + text input + export)*: **1.23 s** (`Hybrid`, `3 ms` decider) · **1.51 s** (`Local`, 100% offline, `2 ms` decider).
 - **Zero-AT-SPI Dark Canvas** *(colored buttons, no accessibility tree)*: **1.78 s** (`1 step`, `1 ms` decider via dark-mode OCR).
 - **Tier-2 Qt 6 GPU Sandbox** *(full isolated typing + export)*: **3.16 s** (`2 steps`, `158 ms` decider).

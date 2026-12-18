@@ -40,6 +40,8 @@ python3 tests/e2e_benchmark.py
 | Zero-AT-SPI Dark Canvas + Colored Button | Tier 1 (`name:cua-*`) | `hybrid` (2-pass OCR) | **PASS** | 1 | 1/1 | **1 ms** | **1.78 s** | Yes |
 | GTK4 Multi-Tab + Hidden Checkbox OCR + Entry + Export | Tier 1 (`name:cua-*`) | `typesafe-jev` | **PASS** | 6 | 0/6 | **903 ms** | **2.26 s** | Yes |
 | Qt6 App Typing + Apply (full keyboard) | Tier 2 (`HEADLESS-1` sandbox) | `hybrid` | **PASS** | 2 | 1/2 | **158 ms** | **3.16 s** | Yes |
+| **Real Google Chrome** 6-Step Issue Tracker Form (CDP) | Tier 2 (`cua_launch_browser`) | `hybrid` | **PASS** | 6 | 6/6 | **9 ms** | **1.40 s** | Yes |
+| **Real Google Chrome** 6-Step Issue Tracker Form (CDP) | Tier 2 (`cua_launch_browser`) | `typesafe-jev` | **PASS** | 7 | 0/7 | **681 ms** | **2.62 s** | Yes |
 | **3 Agents Concurrent** (2× Tier-1 GTK4 + 1× Tier-2 Qt6) | Tier 1 + Tier-2 parallel | `hybrid` | **3/3 PASS** | 4 / 4 / 2 | 11/12 | **3 / 4 / 163 ms** | **7.44 s total** | **Yes** |
 
 ## Speed Optimizations Under the Hood

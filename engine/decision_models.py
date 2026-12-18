@@ -455,9 +455,11 @@ def _score_candidate(cand: dict[str, Any], query: str, *, want_text_input: bool 
         if role in TEXT_ROLES and not any(w in q_low for w in ("type", "enter", "fill", "input", "field", "box", "name", "email", "search")):
             score -= 0.7
 
-    # 4. Disabled penalty / already-selected or checked penalty
+    # 4. Disabled penalty / already-filled / already-selected or checked penalty
     if "disabled" in cand["state"]:
         score -= 3.5
+    if want_text_input and cand["value"] and any(cand["value"].strip().lower() == q for q in quotes):
+        score -= 4.5
     if role in CHECK_ROLES and "checked" in cand["state"] and any(w in q_low for w in ("check", "enable", "turn on")):
         score -= 2.5
 
@@ -529,7 +531,13 @@ class LocalHeuristicBackend(DecisionBackend):
                 results[q_name] = self._eval_candidate_choice(
                     choices, q_text, parsed, active_clause, chosen_action_hint
                 )
-            # Case C: Generic discrete choice matching
+            # Case C: Multi-field text_key selection (only relevant when typing; otherwise don't block fast-bypass!)
+            elif q_name == "text_key":
+                if chosen_action_hint and chosen_action_hint != "type_into_candidate":
+                    results[q_name] = _normalize_choice_entry({"answer": choices[0], "confidence": 0.99}, choices)
+                else:
+                    results[q_name] = self._eval_text_key_choice(choices, parsed, active_clause)
+            # Case D: Generic discrete choice matching
             else:
                 results[q_name] = self._eval_generic_choice(choices, q_text, parsed)
 
@@ -588,7 +596,7 @@ class LocalHeuristicBackend(DecisionBackend):
             if text_cands:
                 best_txt = max((_score_candidate(c, clause, want_text_input=True, history=parsed["history"]) for c in text_cands), default=-5.0)
                 if best_txt >= 2.2 or len(text_cands) == 1:
-                    scores["type_into_candidate"] = 4.8 + min(1.5, max(0.0, best_txt) * 0.25)
+                    scores["type_into_candidate"] = 5.2 + min(1.5, max(0.0, best_txt) * 0.25)
             else:
                 # OCR / degraded-AX text field matching by label (e.g. Qt6 placeholder "Release Tag")
                 best_ocr_txt = max((_score_candidate(c, clause, want_text_input=False, history=parsed["history"]) for c in cands), default=-5.0)
@@ -597,7 +605,10 @@ class LocalHeuristicBackend(DecisionBackend):
 
         if "click_candidate" in choices and cands:
             best_click = max((_score_candidate(c, clause, want_text_input=False, history=parsed["history"]) for c in cands), default=-5.0)
-            if best_click >= 2.6:
+            if want_type and scores.get("type_into_candidate", -1.0) >= 4.0:
+                # Active clause is unambiguously a text/select input step; don't let click_candidate dilute softmax!
+                scores["click_candidate"] = 0.4
+            elif best_click >= 2.6:
                 scores["click_candidate"] = 3.4 + min(1.8, best_click * 0.28)
             elif best_click >= 1.2:
                 scores["click_candidate"] = 1.6
@@ -693,6 +704,26 @@ class LocalHeuristicBackend(DecisionBackend):
         elif scores[best_i] < 2.9:
             conf = min(conf, 0.72)
         return _normalize_choice_entry({"answer": best_choice, "confidence": conf, "distribution": dist}, choices)
+
+    def _eval_text_key_choice(self, choices: list[str], parsed: dict[str, Any], active_clause: str) -> dict[str, Any]:
+        clause = (active_clause or parsed["goal"] or "").lower()
+        c_toks = set(_tokens(clause))
+        scores: list[float] = []
+        for ch in choices:
+            k_low = ch.lower().replace("_", " ").replace("-", " ")
+            val = (parsed["pending_inputs"].get(ch) or "").lower()
+            sc = 0.0
+            if val and val in clause:
+                sc += 5.5
+            if k_low in clause or ch.lower() in clause:
+                sc += 4.2
+            sc += len(c_toks & set(_tokens(k_low + " " + val))) * 1.8
+            scores.append(sc)
+        probs = _softmax(scores, temp=0.75)
+        dist = dict(zip(choices, probs))
+        best = max(choices, key=lambda c: dist[c])
+        conf = dist[best] if max(scores) >= 3.0 else min(dist[best], 0.72)
+        return _normalize_choice_entry({"answer": best, "confidence": conf, "distribution": dist}, choices)
 
     def _eval_generic_choice(self, choices: list[str], q_text: str, parsed: dict[str, Any]) -> dict[str, Any]:
         blob = f"{parsed['goal']} {q_text} {' '.join(parsed['status_lines'])}".lower()

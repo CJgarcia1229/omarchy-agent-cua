@@ -329,7 +329,7 @@ class SystemOneEngine:
         if max_ms <= 0:
             return None
         if not (params.get("pid") and params.get("window_id")):
-            time.sleep(min(max_ms, 50) / 1000.0)
+            time.sleep(0.025)
             return None
 
         win_key = (str(params.get("sandbox") or "main"), int(params["pid"]), int(params["window_id"]))
@@ -427,6 +427,20 @@ class SystemOneEngine:
             if action_kind == "type_into_candidate":
                 if text_to_type is None:
                     return {"ok": False, "error": "No text_inputs value available to type."}
+                role_low = str(cand.get("role") or "").lower()
+                if role_low in ("combobox", "combo box", "select", "listbox"):
+                    sel = exec_tool(
+                        "browser_select",
+                        {
+                            **route,
+                            "target_id": params["target_id"],
+                            "tab_id": params["tab_id"],
+                            "ref": ref,
+                            "label": text_to_type,
+                        },
+                    )
+                    if not sel.get("isError"):
+                        return {"ok": True, "route": "browser_select", "detail": self._err_text(sel)}
                 res = exec_tool(
                     "browser_type",
                     {

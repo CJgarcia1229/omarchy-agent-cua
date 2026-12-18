@@ -195,6 +195,18 @@ def _build_custom_tool_schemas() -> list[dict[str, Any]]:
             },
         },
         {
+            "name": "cua_launch_browser",
+            "description": "Launch a clean, driver-owned isolated Chromium/Chrome instance with CDP ready (optionally inside a Tier-2 sandbox) and return {pid, window_id, target_id, tab_id} in one call without touching the user's browser profile or active workspace.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "sandbox": {"type": "string", "description": "Optional Tier-2 sandbox slug (recommended; auto-created if absent)."},
+                    "url": {"type": "string", "description": "Optional URL (http:// or https://) to open immediately."},
+                    "profile_name": {"type": "string", "description": "Optional named reusable isolated profile (defaults to throwaway isolated_new)."},
+                },
+            },
+        },
+        {
             "name": "cua_close_workspace",
             "description": "Close all windows on an isolated Tier-1 agent workspace (name:cua-<slot>).",
             "inputSchema": {
@@ -212,6 +224,7 @@ def _build_custom_tool_schemas() -> list[dict[str, Any]]:
                     "name": {"type": "string", "description": "Unique sandbox slug."},
                     "width": {"type": "integer", "description": "Virtual display width (default 1280)."},
                     "height": {"type": "integer", "description": "Virtual display height (default 800)."},
+                    "show_cursor": {"type": "boolean", "description": "Show visible agent cursor overlay inside the sandbox (default false for max speed)."},
                 },
                 "required": ["name"],
             },
@@ -525,6 +538,58 @@ class BridgeServer:
                 )
                 return _text_result(res, is_error=not res.get("ok"))
 
+            if canonical == "cua_launch_browser":
+                sb = args.get("sandbox")
+                if sb:
+                    create_sandbox(str(sb))
+                prof_name = str(args.get("profile_name") or "").strip()
+                prof_obj = {"mode": "isolated_named", "name": prof_name[:64]} if prof_name else {"mode": "isolated_new"}
+                prep_args: dict[str, Any] = {"allow_launch": True, "profile": prof_obj}
+                if sb:
+                    prep_args["sandbox"] = str(sb)
+                bp = self._call_native("browser_prepare", prep_args)
+                if bp.get("isError"):
+                    return bp
+                bst = bp.get("structuredContent") or {}
+                pid = bst.get("prepared_pid")
+                wid = None
+                for _ in range(40):
+                    lw = self._call_native("list_windows", {"sandbox": str(sb)} if sb else {})
+                    for w in (lw.get("structuredContent") or {}).get("windows") or []:
+                        if pid and int(w.get("pid") or -1) == int(pid):
+                            wid = w.get("window_id")
+                            break
+                    if wid:
+                        break
+                    time.sleep(0.08)
+                bs_args: dict[str, Any] = {"pid": pid, "window_id": wid, "snapshot_format": "semantic_v2"}
+                if sb:
+                    bs_args["sandbox"] = str(sb)
+                bs = self._call_native("get_browser_state", bs_args)
+                bs_st = bs.get("structuredContent") or {}
+                tid = bs_st.get("target_id")
+                tabs = bs_st.get("tabs") or []
+                tab_id = tabs[0].get("tab_id") if tabs else bs_st.get("tab_id")
+                url = str(args.get("url") or "").strip()
+                if url and tid and tab_id:
+                    nav_args: dict[str, Any] = {"target_id": tid, "tab_id": tab_id, "url": url}
+                    if sb:
+                        nav_args["sandbox"] = str(sb)
+                    self._call_native("browser_navigate", nav_args)
+                publish_telemetry_snapshot(self.router)
+                return _text_result(
+                    {
+                        "ok": bool(tid and tab_id),
+                        "sandbox": sb,
+                        "pid": pid,
+                        "window_id": wid,
+                        "target_id": tid,
+                        "tab_id": tab_id,
+                        "url": url or "about:blank",
+                    },
+                    is_error=not (tid and tab_id),
+                )
+
             if canonical == "cua_close_workspace":
                 return _text_result(close_agent_workspace(str(args["slot"])))
 
@@ -533,6 +598,7 @@ class BridgeServer:
                     str(args["name"]),
                     width=int(args.get("width") or 1280),
                     height=int(args.get("height") or 800),
+                    show_cursor=bool(args.get("show_cursor", False)),
                 )
                 return _text_result(res)
 

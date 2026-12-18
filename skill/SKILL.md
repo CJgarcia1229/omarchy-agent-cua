@@ -51,6 +51,7 @@ completely out of the user's way.
    Tier 1: cua_launch_app { "app": "my-gtk-app", "slot": "worker-1" }
    Tier 2: cua_sandbox_create { "name": "qt-worker" }
            cua_launch_app { "app": "my-qt-app", "sandbox": "qt-worker" }
+   Browser: cua_launch_browser { "sandbox": "web-worker", "url": "https://example.com" }
 
 3. Run multi-step goal in ONE fast System-1 call:
    cua_act {

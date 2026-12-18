@@ -166,6 +166,10 @@ def sandbox_env(meta: dict[str, Any], backend: str = "wayland") -> dict[str, str
     env["XDG_SESSION_TYPE"] = "wayland"
     env["XDG_CURRENT_DESKTOP"] = "Hyprland"
     env["CUA_DRIVER_FAST_PATH"] = "on"
+    env["QT_ACCESSIBILITY"] = "1"
+    env["QT_LINUX_ACCESSIBILITY_ALWAYS_ON"] = "1"
+    env["ACCESSIBILITY_ENABLED"] = "1"
+    env["GTK_A11Y"] = "atspi"
     if meta.get("display"):
         env["DISPLAY"] = str(meta["display"])
     if meta.get("xauthority"):
@@ -251,7 +255,7 @@ def list_sandboxes(*, prune_dead: bool = True) -> list[dict[str, Any]]:
     return out
 
 
-def create_sandbox(name: str, *, width: int = 1280, height: int = 800) -> dict[str, Any]:
+def create_sandbox(name: str, *, width: int = 1280, height: int = 800, show_cursor: bool = False) -> dict[str, Any]:
     hydrate_desktop_env()
     slug = sanitize_slug(name, "sb")
     existing = load_sandbox(slug)
@@ -314,6 +318,10 @@ exec setsid dbus-run-session -- bash -c '
   export HYPRLAND_NO_CRASHREPORTER=1
   export XDG_SESSION_TYPE=wayland
   export XDG_CURRENT_DESKTOP=Hyprland
+  export QT_ACCESSIBILITY=1
+  export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
+  export ACCESSIBILITY_ENABLED=1
+  export GTK_A11Y=atspi
   echo "$DBUS_SESSION_BUS_ADDRESS" > "{rt_dir}/dbus.addr"
   /usr/lib/at-spi-bus-launcher --launch-immediately >/dev/null 2>&1 &
   ATSPI_PID=$!
@@ -412,7 +420,7 @@ exec setsid dbus-run-session -- bash -c '
     wl_env = sandbox_env(base_meta, "wayland")
     with open(rt_dir / "cua-wl.log", "w", encoding="utf-8") as wl_log:
         wl_proc = subprocess.Popen(
-            [CUA_BIN, "serve", "--no-overlay", "--glide-ms", "0", "--dwell-ms", dwell, "--cursor-reduced-motion", "on", "--socket", str(wl_sock), "--pid-file", str(wl_pidf)],
+            ([CUA_BIN, "serve"] + ([] if show_cursor else ["--no-overlay", "--glide-ms", "0", "--cursor-reduced-motion", "on"]) + ["--dwell-ms", dwell, "--socket", str(wl_sock), "--pid-file", str(wl_pidf)]),
             env=wl_env,
             stdout=wl_log,
             stderr=subprocess.STDOUT,
@@ -449,6 +457,7 @@ exec setsid dbus-run-session -- bash -c '
             base_meta["x11_socket"] = str(x11_sock)
             base_meta["x11_daemon_pid"] = x11_proc.pid
 
+    subprocess.run(["hyprctl", "dismissnotify", "-1"], env=senv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     meta_p = sandbox_meta_path(slug)
     meta_p.write_text(json.dumps(base_meta, indent=2), encoding="utf-8")
     os.chmod(meta_p, 0o600)
