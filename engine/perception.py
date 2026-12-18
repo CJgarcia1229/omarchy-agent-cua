@@ -183,10 +183,11 @@ def ocr_png_phrases(
     pass1_im = ImageOps.invert(proc_im) if is_dark else proc_im
     phrases = _tesseract_tsv_phrases(pass1_im, sx, sy)
 
-    # Dark-mode colored-button rescue pass
-    if is_dark and len(phrases) <= 8:
-        lifted = proc_im.point(lambda px: 255 if px < 132 else int(255 - (px - 132) * 255 / 123))
-        extra = _tesseract_tsv_phrases(lifted, sx, sy)
+    # Dark-mode colored-button rescue pass ONLY when Pass 1 is sparse (<= 5 phrases)
+    # so standard GTK/Qt dark UIs pay only 1 fast (~150ms) pass while dark canvases rescue colored buttons!
+    if is_dark and len(phrases) <= 4:
+        lifted_im = proc_im.point(lambda px: 255 if px < 132 else int(255 - (px - 132) * 255 / 123))
+        extra = _tesseract_tsv_phrases(lifted_im, sx, sy)
         for cand in extra:
             dup = any(abs(cand["cx"] - ex["cx"]) < 24 and abs(cand["cy"] - ex["cy"]) < 18 for ex in phrases)
             if not dup:

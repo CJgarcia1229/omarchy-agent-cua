@@ -355,6 +355,8 @@ def _clause_already_satisfied(clause: str, parsed: dict[str, Any]) -> bool:
                 return True
             if f'typed "{q}"' in hist_blob or f"text='{q}'" in hist_blob:
                 return True
+        if "typed " in hist_blob and not parsed["pending_inputs"]:
+            return True
         return False
 
     # Tab switch clause: satisfied if tab has state=selected/focused or history clicked that tab

@@ -67,9 +67,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         },
     },
     "execution": {
-        "dwell_ms": 20,
-        "adaptive_settle_max_ms": 220,
-        "adaptive_settle_poll_ms": 35,
+        "dwell_ms": 0,
+        "adaptive_settle_max_ms": 120,
+        "adaptive_settle_poll_ms": 20,
         "max_candidates": 28,
         "max_state_bytes": 18000,
     },

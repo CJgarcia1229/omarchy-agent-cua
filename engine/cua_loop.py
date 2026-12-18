@@ -17,7 +17,7 @@ import time
 from typing import Any, Callable
 
 from .config import load_config
-from .decision_models import DecisionError, DecisionRouter
+from .decision_models import DecisionError, DecisionRouter, _clause_already_satisfied, _parse_serialized_state, _split_goal_clauses
 from .perception import (
     extract_png_from_mcp_result,
     format_candidate_line,
@@ -37,6 +37,8 @@ class SystemOneEngine:
 
     def __init__(self, router: DecisionRouter | None = None):
         self.router = router or DecisionRouter()
+        self._ax_degraded_windows: set[tuple[str, int, int]] = set()
+        self._win_meta: dict[tuple[str, int, int], tuple[str, str]] = {}
 
     @staticmethod
     def _err_text(res: dict[str, Any]) -> str:
@@ -106,26 +108,37 @@ class SystemOneEngine:
         if not pid or not window_id:
             raise DecisionError("Provide either (pid + window_id) or (target_id + tab_id).")
 
-        res = exec_tool(
-            "get_window_state",
-            {
-                **route,
-                "pid": int(pid),
-                "window_id": int(window_id),
-                "tree_format": "elements",
-                "include_screenshot": False,
-                "max_elements": 250,
-            },
-        )
-        if res.get("isError"):
-            raise DecisionError(f"get_window_state failed: {self._err_text(res)}")
-        st = res.get("structuredContent") or {}
-        title = str(st.get("window_title") or "")
-        app_name = str(st.get("app_name") or "")
-        degraded = bool(st.get("degraded"))
-        cands, status_lines = parse_ax_elements(st)
+        win_key = (str(params.get("sandbox") or "main"), int(pid), int(window_id))
+        skip_ax = win_key in self._ax_degraded_windows and use_ocr != "never"
+        title, app_name = self._win_meta.get(win_key, ("", ""))
+        degraded = skip_ax
+        cands: list[dict[str, Any]] = []
+        status_lines: list[str] = []
 
-        need_ocr = use_ocr == "always" or (use_ocr == "auto" and (degraded or len(cands) < 2))
+        if not skip_ax:
+            res = exec_tool(
+                "get_window_state",
+                {
+                    **route,
+                    "pid": int(pid),
+                    "window_id": int(window_id),
+                    "tree_format": "elements",
+                    "include_screenshot": False,
+                    "max_elements": 250,
+                },
+            )
+            if res.get("isError"):
+                raise DecisionError(f"get_window_state failed: {self._err_text(res)}")
+            st = res.get("structuredContent") or {}
+            title = str(st.get("window_title") or title)
+            app_name = str(st.get("app_name") or app_name)
+            self._win_meta[win_key] = (title, app_name)
+            degraded = bool(st.get("degraded"))
+            cands, status_lines = parse_ax_elements(st)
+            if degraded or len(cands) == 0:
+                self._ax_degraded_windows.add(win_key)
+
+        need_ocr = skip_ax or use_ocr == "always" or (use_ocr == "auto" and (degraded or len(cands) < 2))
         screenshot_ready = False
         if need_ocr:
             shot_res = exec_tool(
@@ -149,8 +162,8 @@ class SystemOneEngine:
                     ocr_cands, ocr_ms = ocr_png_phrases(png, sw, sh)
                     # Offscreen Wayland first-frame wake: if a freshly launched hidden-workspace
                     # canvas hadn't painted before capture #1, grab 1 settled frame ~80ms later.
-                    if not ocr_cands:
-                        time.sleep(0.08)
+                    if len(ocr_cands) <= 1:
+                        time.sleep(0.045)
                         shot_res2 = exec_tool(
                             "get_window_state",
                             {
@@ -191,6 +204,59 @@ class SystemOneEngine:
             "capture_id": capture_id,
         }
 
+    def _enrich_obs_with_ocr(
+        self,
+        exec_tool: ToolExecutor,
+        params: dict[str, Any],
+        obs: dict[str, Any],
+        goal: str,
+        extra_text: str = "",
+    ) -> int:
+        """Enrich an existing window observation with fast parallel PPM OCR in-place (zero AT-SPI refetch)."""
+        if obs.get("mode") != "window" or obs.get("ocr_ms", 0) > 0:
+            return 0
+        route = self._base_route(params)
+        pid = int(params["pid"])
+        window_id = int(params["window_id"])
+        shot_args = {
+            **route,
+            "pid": pid,
+            "window_id": window_id,
+            "include_accessibility_tree": False,
+            "include_screenshot": True,
+        }
+        # Wake offscreen Wayland frame clock so freshly switched tabs/dialogs paint before OCR!
+        exec_tool("get_window_state", shot_args)
+        time.sleep(0.035)
+        shot_res = exec_tool("get_window_state", shot_args)
+        if shot_res.get("isError"):
+            return 0
+        shot_st = shot_res.get("structuredContent") or {}
+        sw = shot_st.get("screenshot_width")
+        sh = shot_st.get("screenshot_height")
+        png = extract_png_from_mcp_result(shot_res)
+        if not png:
+            return 0
+        obs["screenshot_ready"] = True
+        obs["screenshot_width"] = sw
+        obs["screenshot_height"] = sh
+        obs["capture_id"] = shot_st.get("capture_id")
+        ocr_cands, ocr_ms = ocr_png_phrases(png, sw, sh)
+        obs["ocr_ms"] = ocr_ms
+        cands = list(obs["candidates"])
+        status_lines = list(obs["status_lines"])
+        seen_labels = {(c["label"].lower(), c.get("role")) for c in cands if c.get("label")}
+        for oc in ocr_cands:
+            if oc["label"] not in status_lines and len(status_lines) < 30:
+                status_lines.append(oc["label"])
+            if (oc["label"].lower(), "push button") not in seen_labels and (oc["label"].lower(), "button") not in seen_labels:
+                cands.append(oc)
+        max_cands = int((load_config().get("execution") or {}).get("max_candidates") or 28)
+        obs["candidates"] = rank_and_cap(cands, goal, extra_text, limit=max_cands)
+        obs["status_lines"] = status_lines
+        obs["fingerprint"] = state_fingerprint(obs["title"], obs["candidates"], status_lines)
+        return ocr_ms
+
     def _ensure_screenshot_context(self, exec_tool: ToolExecutor, params: dict[str, Any], obs: dict[str, Any]) -> None:
         if obs.get("screenshot_ready"):
             return
@@ -229,7 +295,7 @@ class SystemOneEngine:
                 "include_screenshot": True,
             }
             exec_tool("get_window_state", shot_args)
-            time.sleep(0.05)
+            time.sleep(0.035)
             res = exec_tool("get_window_state", shot_args)
         else:
             return None
@@ -247,27 +313,44 @@ class SystemOneEngine:
         extra_text: str,
         max_ms: int,
         poll_ms: int,
-    ) -> None:
+        *,
+        route_used: str = "",
+        cand_source: str = "",
+    ) -> dict[str, Any] | None:
         """
-        Micro-latency adaptive settle: for fast AT-SPI/browser windows, return the
-        instant the state fingerprint changes instead of sleeping a full fixed delay.
+        Micro-latency adaptive settle:
+          - ax_set_value is confirmed synchronously by cua-driver -> 0ms wait!
+          - OCR/degraded-AX windows skip 460ms AT-SPI polling -> brief 35ms paint settle.
+          - Healthy AT-SPI windows poll every 20ms up to max_ms and return the fresh obs
+            so the next loop iteration reuses it with ZERO redundant MCP roundtrip!
         """
+        if route_used == "ax_set_value":
+            return None
         if max_ms <= 0:
-            return
+            return None
         if not (params.get("pid") and params.get("window_id")):
-            time.sleep(min(max_ms, 90) / 1000.0)
-            return
+            time.sleep(min(max_ms, 50) / 1000.0)
+            return None
+
+        win_key = (str(params.get("sandbox") or "main"), int(params["pid"]), int(params["window_id"]))
+        if win_key in self._ax_degraded_windows or cand_source == "ocr":
+            time.sleep(0.035)
+            return None
+
         deadline = time.perf_counter() + (max_ms / 1000.0)
-        step_sleep = max(0.02, min(poll_ms / 1000.0, 0.06))
+        step_sleep = max(0.015, min(poll_ms / 1000.0, 0.035))
         time.sleep(step_sleep)
+        last_probe = None
         while time.perf_counter() < deadline:
             try:
                 probe = self._observe(exec_tool, params, goal=goal, extra_text=extra_text, use_ocr="never")
+                last_probe = probe
                 if probe["fingerprint"] != prev_fp:
-                    return
+                    return probe
             except Exception:
-                return
+                return None
             time.sleep(step_sleep)
+        return last_probe
 
     def _execute_action(
         self,
@@ -603,7 +686,7 @@ class SystemOneEngine:
         # Offscreen Wayland frame-clock flush: on hidden Hyprland workspaces, capture #1 wakes up
         # wl_surface.frame so GTK4/Qt commits the newly painted buffer ~40-70ms later.
         if not ans and use_ocr in ("auto", "always") and obs["mode"] == "window":
-            time.sleep(0.08)
+            time.sleep(0.04)
             obs, res, ans, conf, noul = _run_verify_pass("always")
 
         record_decision_event(
@@ -670,14 +753,15 @@ class SystemOneEngine:
         backends_used: list[str] = []
         final_status = "max_steps_reached"
         stop_reason = ""
-        force_ocr_next = False
+        prefetched_obs: dict[str, Any] | None = None
 
         for step_num in range(1, max_steps + 1):
-            eff_ocr = "always" if force_ocr_next else use_ocr
-            force_ocr_next = False
-
-            obs = self._observe(exec_tool, params, goal=goal, extra_text=extra_text, use_ocr=eff_ocr)
-            total_ocr_ms += obs["ocr_ms"]
+            if prefetched_obs is not None:
+                obs = prefetched_obs
+                prefetched_obs = None
+            else:
+                obs = self._observe(exec_tool, params, goal=goal, extra_text=extra_text, use_ocr=use_ocr)
+                total_ocr_ms += obs["ocr_ms"]
             cands = obs["candidates"]
 
             # Build normalized state string (understood identically by Heuristic, Jev, Ollama, OpenAI-compat!)
@@ -807,19 +891,78 @@ class SystemOneEngine:
                 stop_reason = f"Goal satisfied (noul={g_noul:.2f}, action={action_kind})."
                 break
 
-            # 2. On-demand OCR self-heal if AT-SPI missed a control
+            # 2. Inline on-demand OCR self-heal if AT-SPI missed a control (zero wasted loop roundtrip!)
             needs_heal = (
                 action_kind == "need_system2_vision"
                 or ak_conf < min_conf
                 or (action_kind in ("click_candidate", "type_into_candidate") and (cand_choice == "NONE" or cand_conf < min_conf))
             )
             if needs_heal and use_ocr == "auto" and obs["mode"] == "window" and obs["ocr_ms"] == 0:
-                step_rec["outcome"] = "ocr_self_heal_retry"
-                trace.append(step_rec)
-                force_ocr_next = True
-                continue
+                added_ms = self._enrich_obs_with_ocr(exec_tool, params, obs, goal=goal, extra_text=extra_text)
+                total_ocr_ms += added_ms
+                cands = obs["candidates"]
+                # Re-evaluate immediately on enriched candidates
+                state_lines = [f"Goal: {goal}", f'Window: "{obs["title"]}" ({obs["app_name"]})']
+                if remaining_texts:
+                    kv = " ".join(f'{k}="{v}"' for k, v in remaining_texts.items())
+                    state_lines.append(f"Pending Text Inputs: {kv}")
+                if obs["status_lines"]:
+                    state_lines.append("Status: " + " | ".join(obs["status_lines"][:20]))
+                if history_lines:
+                    state_lines.append("Step History:")
+                    for h in history_lines[-8:]:
+                        state_lines.append(f"- {h}")
+                state_lines.append("Candidates:")
+                cand_choices = []
+                cand_criteria = {}
+                for i, c in enumerate(cands):
+                    line = format_candidate_line(i, c)
+                    state_lines.append(line)
+                    cand_choices.append(str(i))
+                    cand_criteria[str(i)] = line
+                cand_choices.append("NONE")
+                cand_criteria["NONE"] = "No candidate applies"
+                questions["candidate"]["choices"] = cand_choices
+                questions["candidate"]["criteria"] = cand_criteria
+                dec = self.router.evaluate(
+                    "\n".join(state_lines),
+                    questions,
+                    backend_override=decider_override,
+                    use_cache=False,
+                )
+                dec_ms2 = int(dec.get("latency_ms") or 0)
+                total_decider_ms += dec_ms2
+                bname = str(dec.get("backend") or "unknown")
+                if bname not in backends_used:
+                    backends_used.append(bname)
+                if dec.get("bypassed"):
+                    bypass_hits += 1
+                r = dec.get("results") or {}
+                ak = r.get("action_kind") or {}
+                action_kind = str(ak.get("answer") or "need_system2_vision")
+                ak_conf = float(ak.get("confidence") or 0.0)
+                cc = r.get("candidate") or {}
+                cand_choice = str(cc.get("answer") or "NONE")
+                cand_conf = float(cc.get("confidence") or 0.0)
+                gc = r.get("goal_complete") or {}
+                g_noul = float(gc.get("noul") if gc.get("noul") is not None else (gc.get("distribution") or {}).get("yes", 0.0))
+                step_rec.update(
+                    {
+                        "backend": bname,
+                        "model": dec.get("model"),
+                        "bypassed": bool(dec.get("bypassed")),
+                        "decider_ms": dec_ms + dec_ms2,
+                        "action_kind": action_kind,
+                        "action_conf": round(ak_conf, 3),
+                        "candidate": cand_choice,
+                        "candidate_conf": round(cand_conf, 3),
+                        "goal_complete_noul": round(g_noul, 3),
+                        "inline_ocr_heal": True,
+                    }
+                )
 
-            if action_kind == "need_system2_vision" or ak_conf < min_conf:
+            eff_min_conf = 0.45 if step_rec.get("inline_ocr_heal") else min_conf
+            if action_kind == "need_system2_vision" or ak_conf < eff_min_conf:
                 step_rec["outcome"] = "escalate_system2"
                 trace.append(step_rec)
                 final_status = "escalate_system2"
@@ -829,7 +972,7 @@ class SystemOneEngine:
             # 3. Resolve candidate & text payload
             selected_cand = None
             if action_kind in ("click_candidate", "type_into_candidate"):
-                if not cand_choice.isdigit() or int(cand_choice) >= len(cands) or cand_conf < min_conf:
+                if not cand_choice.isdigit() or int(cand_choice) >= len(cands) or cand_conf < eff_min_conf:
                     step_rec["outcome"] = "escalate_system2"
                     trace.append(step_rec)
                     final_status = "escalate_system2"
@@ -894,8 +1037,24 @@ class SystemOneEngine:
                 stop_reason = ex_res.get("error") or ex_res.get("detail") or "Action execution failed."
                 break
 
-            # 6. Adaptive UI settle wait (returns instantly when AT-SPI state mutates!)
-            self._adaptive_wait_for_change(
+            # 6. Zero-reobserve fast-done check (hybrid / local-heuristic): if EVERY ordered
+            #    clause in Goal has now executed cleanly and no pending text inputs remain,
+            #    finish immediately instead of burning another screenshot/OCR cycle just to say "done"!
+            eff_mode = (decider_override or self.router.mode).strip().lower()
+            if eff_mode in ("hybrid", "local-heuristic") and not remaining_texts:
+                clauses = _split_goal_clauses(goal)
+                if clauses:
+                    pseudo_state = f"Goal: {goal}\nStep History:\n" + "\n".join(f"- {h}" for h in history_lines[-8:])
+                    parsed_after = _parse_serialized_state(pseudo_state)
+                    if all(_clause_already_satisfied(cl, parsed_after) for cl in clauses):
+                        # Brief settle so the final click/keystroke commits before returning
+                        time.sleep(0.03)
+                        final_status = "completed"
+                        stop_reason = f"All {len(clauses)} goal step(s) executed cleanly (fast-done)."
+                        break
+
+            # 7. Adaptive UI settle wait (reuses fresh obs on next step with zero extra roundtrip!)
+            prefetched_obs = self._adaptive_wait_for_change(
                 exec_tool,
                 params,
                 obs["fingerprint"],
@@ -903,6 +1062,8 @@ class SystemOneEngine:
                 extra_text=extra_text,
                 max_ms=settle_max_ms,
                 poll_ms=settle_poll_ms,
+                route_used=str(ex_res.get("route") or ""),
+                cand_source=str((selected_cand or {}).get("source") or ""),
             )
 
         final_img = self._take_final_screenshot(exec_tool, params) if want_final_shot else None

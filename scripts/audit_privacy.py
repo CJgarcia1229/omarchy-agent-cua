@@ -20,7 +20,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules"}
-BINARY_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".svgz", ".woff", ".woff2", ".ttf"}
+BINARY_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".webm", ".ico", ".svgz", ".woff", ".woff2", ".ttf"}
 
 SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("Hardcoded user home path", re.compile(r"(?:/home/[a-z][a-z0-9_-]{1,24}|/Users/[A-Za-z][A-Za-z0-9_-]{1,24})")),

@@ -339,7 +339,7 @@ exec setsid dbus-run-session -- bash -c '
 
     sig = wl_sock_name = dbus_addr = None
     hypr_pid = pgid = 0
-    for _ in range(100):
+    for _ in range(240):
         wls = [os.path.basename(p) for p in glob.glob(f"{rt_dir}/wayland-*") if not p.endswith(".lock")]
         sigs = [os.path.basename(p) for p in glob.glob(f"{rt_dir}/hypr/*") if os.path.isdir(p)]
         if wls and sigs and (rt_dir / "dbus.addr").exists() and (rt_dir / "hypr.pid").exists():
@@ -350,7 +350,7 @@ exec setsid dbus-run-session -- bash -c '
             pgid = int((rt_dir / "hypr.pgid").read_text(encoding="utf-8").strip()) if (rt_dir / "hypr.pgid").exists() else hypr_pid
             if dbus_addr:
                 break
-        time.sleep(0.1)
+        time.sleep(0.03)
 
     if not (sig and wl_sock_name and dbus_addr and hypr_pid):
         log_tail = (rt_dir / "hypr.log").read_text(encoding="utf-8", errors="ignore")[-1200:] if (rt_dir / "hypr.log").exists() else ""
@@ -393,10 +393,10 @@ exec setsid dbus-run-session -- bash -c '
         check=True,
         stdout=subprocess.DEVNULL,
     )
-    for _ in range(30):
+    for _ in range(80):
         if child_env_file.exists() and child_env_file.stat().st_size > 0:
             break
-        time.sleep(0.1)
+        time.sleep(0.03)
     if child_env_file.exists():
         for line in child_env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
             if line.startswith("DISPLAY="):
@@ -404,7 +404,7 @@ exec setsid dbus-run-session -- bash -c '
             elif line.startswith("XAUTHORITY="):
                 base_meta["xauthority"] = line.split("=", 1)[1]
 
-    dwell = str(int((load_config().get("execution") or {}).get("dwell_ms") or 20))
+    dwell = "0"
 
     # Start sandbox Wayland cua-driver daemon
     wl_sock = rt_dir / "cua-wl.sock"
@@ -412,16 +412,16 @@ exec setsid dbus-run-session -- bash -c '
     wl_env = sandbox_env(base_meta, "wayland")
     with open(rt_dir / "cua-wl.log", "w", encoding="utf-8") as wl_log:
         wl_proc = subprocess.Popen(
-            [CUA_BIN, "serve", "--no-overlay", "--dwell-ms", dwell, "--socket", str(wl_sock), "--pid-file", str(wl_pidf)],
+            [CUA_BIN, "serve", "--no-overlay", "--glide-ms", "0", "--dwell-ms", dwell, "--cursor-reduced-motion", "on", "--socket", str(wl_sock), "--pid-file", str(wl_pidf)],
             env=wl_env,
             stdout=wl_log,
             stderr=subprocess.STDOUT,
             start_new_session=True,
         )
-    for _ in range(50):
+    for _ in range(150):
         if wl_sock.exists():
             break
-        time.sleep(0.1)
+        time.sleep(0.03)
     if not wl_sock.exists():
         cleanup_sandbox_meta(base_meta)
         raise RuntimeError(f"Sandbox '{slug}' Wayland cua-driver daemon failed to start.")
@@ -435,16 +435,16 @@ exec setsid dbus-run-session -- bash -c '
         x11_env = sandbox_env(base_meta, "x11")
         with open(rt_dir / "cua-x11.log", "w", encoding="utf-8") as x11_log:
             x11_proc = subprocess.Popen(
-                [CUA_BIN, "serve", "--no-overlay", "--dwell-ms", dwell, "--socket", str(x11_sock), "--pid-file", str(x11_pidf)],
+                [CUA_BIN, "serve", "--no-overlay", "--glide-ms", "0", "--dwell-ms", dwell, "--cursor-reduced-motion", "on", "--socket", str(x11_sock), "--pid-file", str(x11_pidf)],
                 env=x11_env,
                 stdout=x11_log,
                 stderr=subprocess.STDOUT,
                 start_new_session=True,
             )
-        for _ in range(40):
+        for _ in range(120):
             if x11_sock.exists():
                 break
-            time.sleep(0.1)
+            time.sleep(0.03)
         if x11_sock.exists():
             base_meta["x11_socket"] = str(x11_sock)
             base_meta["x11_daemon_pid"] = x11_proc.pid
@@ -560,7 +560,7 @@ def launch_isolated_app(
                     break
             if new_client:
                 break
-            time.sleep(0.15)
+            time.sleep(0.035)
         publish_telemetry_snapshot()
         return {
             "ok": new_client is not None,
@@ -598,7 +598,7 @@ def launch_isolated_app(
                 break
         if new_client:
             break
-        time.sleep(0.15)
+        time.sleep(0.035)
 
     win_id = None
     if new_client and ensure_main_daemon():
@@ -682,7 +682,7 @@ def close_agent_workspace(slot_or_name: str) -> dict[str, Any]:
             )
             closed += 1
     if closed:
-        time.sleep(0.15)
+        time.sleep(0.035)
     publish_telemetry_snapshot()
     return {"ok": True, "workspace": f"name:{target_ws}", "closed_windows": closed}
 
