@@ -1,0 +1,2763 @@
+{
+  "timestamp": "2026-12-18T14:19:16-0800",
+  "reps": 5,
+  "tuned_cases_count": 8,
+  "held_out_cases_count": 36,
+  "router_status": {
+    "mode": "hybrid",
+    "active_primary": "typesafe-jev",
+    "active_model": "jev-latest",
+    "heuristic_bypass": true,
+    "fallback_chain": [
+      "typesafe-jev",
+      "ollama",
+      "openai-compat",
+      "local-heuristic"
+    ],
+    "backends": {
+      "local-heuristic": {
+        "available": true,
+        "reason": "built-in (<1ms offline)",
+        "model": "heuristic-v1"
+      },
+      "typesafe-jev": {
+        "available": true,
+        "reason": "key via file:typesafe-key",
+        "model": "jev-latest"
+      },
+      "ollama": {
+        "available": false,
+        "reason": "Ollama unreachable or no models at http://127.0.0.1:11434",
+        "model": "qwen2.5:1.5b"
+      },
+      "openai-compat": {
+        "available": false,
+        "reason": "No OpenAI-compat server listening at http://127.0.0.1:8080/v1",
+        "model": "local-model"
+      }
+    },
+    "stats": {
+      "calls": 0,
+      "bypass_hits": 0,
+      "failovers": 0,
+      "cache_hits": 0,
+      "total_latency_ms": 0
+    }
+  },
+  "tuned": {
+    "local-heuristic": {
+      "skipped": false,
+      "backend": "local-heuristic",
+      "model": "heuristic-v1",
+      "cases": 8,
+      "reps": 5,
+      "passed_per_rep": [
+        7,
+        7,
+        7,
+        7,
+        7
+      ],
+      "median_passed": 7,
+      "min_passed": 7,
+      "max_passed": 7,
+      "median_accuracy_pct": 87.5,
+      "min_accuracy_pct": 87.5,
+      "max_accuracy_pct": 87.5,
+      "avg_latency_ms": 0.28,
+      "median_latency_ms": 0.3,
+      "min_latency_ms": 0.03,
+      "max_latency_ms": 1.67,
+      "p95_latency_ms": 0.47,
+      "bypass_hits": 40,
+      "total_calls": 40,
+      "bypass_rate_pct": 100.0,
+      "errors": 0,
+      "by_category": {
+        "tuned": {
+          "passed_calls": 35,
+          "total_calls": 40,
+          "cases": 8,
+          "cases_majority_pass": 7
+        }
+      },
+      "case_details": [
+        {
+          "id": "gtk_tab_switch",
+          "category": "tuned",
+          "label": "GTK4 tab switch",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.35,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action": "click_candidate",
+            "target": "1"
+          },
+          "last_got": {
+            "action": "click_candidate",
+            "target": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "gtk_checkbox_toggle",
+          "category": "tuned",
+          "label": "GTK4 checkbox enable",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.4,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action": "click_candidate",
+            "target": "2"
+          },
+          "last_got": {
+            "action": "click_candidate",
+            "target": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "qt_text_entry",
+          "category": "tuned",
+          "label": "Qt6 text field fill",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.38,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action": "type_into_candidate",
+            "target": "0"
+          },
+          "last_got": {
+            "action": "type_into_candidate",
+            "target": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ocr_dark_canvas_click",
+          "category": "tuned",
+          "label": "Zero-AT-SPI dark OCR canvas",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.28,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action": "click_candidate",
+            "target": "1"
+          },
+          "last_got": {
+            "action": "click_candidate",
+            "target": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "goal_done_detection",
+          "category": "tuned",
+          "label": "Multi-step completion detection",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.09,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action": "done"
+          },
+          "last_got": {
+            "action": "done"
+          },
+          "errors": []
+        },
+        {
+          "id": "verify_true",
+          "category": "tuned",
+          "label": "Noul verification (positive)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.04,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "verified": true
+          },
+          "last_got": {
+            "verified": true
+          },
+          "errors": []
+        },
+        {
+          "id": "verify_false",
+          "category": "tuned",
+          "label": "Noul verification (negative)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.03,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "verified": false
+          },
+          "last_got": {
+            "verified": false
+          },
+          "errors": []
+        },
+        {
+          "id": "semantic_disambiguation",
+          "category": "tuned",
+          "label": "Semantic disambiguation (ambiguous labels)",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.32,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "target": "0"
+          },
+          "last_got": {
+            "target": "1"
+          },
+          "errors": []
+        }
+      ]
+    },
+    "hybrid": {
+      "skipped": false,
+      "backend": "hybrid",
+      "model": "jev-1.14.0",
+      "cases": 8,
+      "reps": 5,
+      "passed_per_rep": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ],
+      "median_passed": 8,
+      "min_passed": 8,
+      "max_passed": 8,
+      "median_accuracy_pct": 100.0,
+      "min_accuracy_pct": 100.0,
+      "max_accuracy_pct": 100.0,
+      "avg_latency_ms": 26.73,
+      "median_latency_ms": 0.39,
+      "min_latency_ms": 0.04,
+      "max_latency_ms": 228.64,
+      "p95_latency_ms": 118.95,
+      "bypass_hits": 30,
+      "total_calls": 40,
+      "bypass_rate_pct": 75.0,
+      "errors": 0,
+      "by_category": {
+        "tuned": {
+          "passed_calls": 40,
+          "total_calls": 40,
+          "cases": 8,
+          "cases_majority_pass": 8
+        }
+      },
+      "case_details": [
+        {
+          "id": "gtk_tab_switch",
+          "category": "tuned",
+          "label": "GTK4 tab switch",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.39,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action": "click_candidate",
+            "target": "1"
+          },
+          "last_got": {
+            "action": "click_candidate",
+            "target": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "gtk_checkbox_toggle",
+          "category": "tuned",
+          "label": "GTK4 checkbox enable",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.4,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action": "click_candidate",
+            "target": "2"
+          },
+          "last_got": {
+            "action": "click_candidate",
+            "target": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "qt_text_entry",
+          "category": "tuned",
+          "label": "Qt6 text field fill",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.42,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action": "type_into_candidate",
+            "target": "0"
+          },
+          "last_got": {
+            "action": "type_into_candidate",
+            "target": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ocr_dark_canvas_click",
+          "category": "tuned",
+          "label": "Zero-AT-SPI dark OCR canvas",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.28,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action": "click_candidate",
+            "target": "1"
+          },
+          "last_got": {
+            "action": "click_candidate",
+            "target": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "goal_done_detection",
+          "category": "tuned",
+          "label": "Multi-step completion detection",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.09,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action": "done"
+          },
+          "last_got": {
+            "action": "done"
+          },
+          "errors": []
+        },
+        {
+          "id": "verify_true",
+          "category": "tuned",
+          "label": "Noul verification (positive)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.04,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "verified": true
+          },
+          "last_got": {
+            "verified": true
+          },
+          "errors": []
+        },
+        {
+          "id": "verify_false",
+          "category": "tuned",
+          "label": "Noul verification (negative)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 97.33,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "verified": false
+          },
+          "last_got": {
+            "verified": false
+          },
+          "errors": []
+        },
+        {
+          "id": "semantic_disambiguation",
+          "category": "tuned",
+          "label": "Semantic disambiguation (ambiguous labels)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 82.08,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "target": "0"
+          },
+          "last_got": {
+            "target": "0"
+          },
+          "errors": []
+        }
+      ]
+    },
+    "typesafe-jev": {
+      "skipped": false,
+      "backend": "typesafe-jev",
+      "model": "jev-1.14.0",
+      "cases": 8,
+      "reps": 5,
+      "passed_per_rep": [
+        8,
+        8,
+        8,
+        8,
+        8
+      ],
+      "median_passed": 8,
+      "min_passed": 8,
+      "max_passed": 8,
+      "median_accuracy_pct": 100.0,
+      "min_accuracy_pct": 100.0,
+      "max_accuracy_pct": 100.0,
+      "avg_latency_ms": 92.52,
+      "median_latency_ms": 84.12,
+      "min_latency_ms": 68.43,
+      "max_latency_ms": 159.3,
+      "p95_latency_ms": 138.63,
+      "bypass_hits": 0,
+      "total_calls": 40,
+      "bypass_rate_pct": 0.0,
+      "errors": 0,
+      "by_category": {
+        "tuned": {
+          "passed_calls": 40,
+          "total_calls": 40,
+          "cases": 8,
+          "cases_majority_pass": 8
+        }
+      },
+      "case_details": [
+        {
+          "id": "gtk_tab_switch",
+          "category": "tuned",
+          "label": "GTK4 tab switch",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 82.61,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action": "click_candidate",
+            "target": "1"
+          },
+          "last_got": {
+            "action": "click_candidate",
+            "target": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "gtk_checkbox_toggle",
+          "category": "tuned",
+          "label": "GTK4 checkbox enable",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 107.96,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action": "click_candidate",
+            "target": "2"
+          },
+          "last_got": {
+            "action": "click_candidate",
+            "target": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "qt_text_entry",
+          "category": "tuned",
+          "label": "Qt6 text field fill",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 93.06,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action": "type_into_candidate",
+            "target": "0"
+          },
+          "last_got": {
+            "action": "type_into_candidate",
+            "target": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ocr_dark_canvas_click",
+          "category": "tuned",
+          "label": "Zero-AT-SPI dark OCR canvas",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 72.3,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action": "click_candidate",
+            "target": "1"
+          },
+          "last_got": {
+            "action": "click_candidate",
+            "target": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "goal_done_detection",
+          "category": "tuned",
+          "label": "Multi-step completion detection",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 72.1,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action": "done"
+          },
+          "last_got": {
+            "action": "done"
+          },
+          "errors": []
+        },
+        {
+          "id": "verify_true",
+          "category": "tuned",
+          "label": "Noul verification (positive)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 79.78,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "verified": true
+          },
+          "last_got": {
+            "verified": true
+          },
+          "errors": []
+        },
+        {
+          "id": "verify_false",
+          "category": "tuned",
+          "label": "Noul verification (negative)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 85.66,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "verified": false
+          },
+          "last_got": {
+            "verified": false
+          },
+          "errors": []
+        },
+        {
+          "id": "semantic_disambiguation",
+          "category": "tuned",
+          "label": "Semantic disambiguation (ambiguous labels)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 87.93,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "target": "0"
+          },
+          "last_got": {
+            "target": "0"
+          },
+          "errors": []
+        }
+      ]
+    }
+  },
+  "held_out": {
+    "local-heuristic": {
+      "skipped": false,
+      "backend": "local-heuristic",
+      "model": "heuristic-v1",
+      "cases": 36,
+      "reps": 5,
+      "passed_per_rep": [
+        16,
+        16,
+        16,
+        16,
+        16
+      ],
+      "median_passed": 16,
+      "min_passed": 16,
+      "max_passed": 16,
+      "median_accuracy_pct": 44.4,
+      "min_accuracy_pct": 44.4,
+      "max_accuracy_pct": 44.4,
+      "avg_latency_ms": 0.3,
+      "median_latency_ms": 0.27,
+      "min_latency_ms": 0.03,
+      "max_latency_ms": 1.03,
+      "p95_latency_ms": 0.72,
+      "bypass_hits": 180,
+      "total_calls": 180,
+      "bypass_rate_pct": 100.0,
+      "errors": 0,
+      "by_category": {
+        "forms": {
+          "passed_calls": 20,
+          "total_calls": 30,
+          "cases": 6,
+          "cases_majority_pass": 4
+        },
+        "menus": {
+          "passed_calls": 10,
+          "total_calls": 25,
+          "cases": 5,
+          "cases_majority_pass": 2
+        },
+        "dialogs": {
+          "passed_calls": 5,
+          "total_calls": 25,
+          "cases": 5,
+          "cases_majority_pass": 1
+        },
+        "ambiguous_duplicates": {
+          "passed_calls": 5,
+          "total_calls": 30,
+          "cases": 6,
+          "cases_majority_pass": 1
+        },
+        "icon_only": {
+          "passed_calls": 15,
+          "total_calls": 20,
+          "cases": 4,
+          "cases_majority_pass": 3
+        },
+        "non_english": {
+          "passed_calls": 15,
+          "total_calls": 25,
+          "cases": 5,
+          "cases_majority_pass": 3
+        },
+        "disabled_and_verify": {
+          "passed_calls": 10,
+          "total_calls": 25,
+          "cases": 5,
+          "cases_majority_pass": 2
+        }
+      },
+      "case_details": [
+        {
+          "id": "ho_form_handle_field",
+          "category": "forms",
+          "label": "Multi-field form: fill remaining username field",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.76,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1",
+            "text_key": "handle"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1",
+            "text_key": "handle"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_form_second_field",
+          "category": "forms",
+          "label": "Multi-field form: fill final pending field",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.66,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_form_select_region",
+          "category": "forms",
+          "label": "Checkout form: select combobox option",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.52,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_form_submit_after_fill",
+          "category": "forms",
+          "label": "Form: click Submit after all fields filled",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.46,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_form_search_press_return",
+          "category": "forms",
+          "label": "Search bar filled: press Return to submit",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.35,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "press_return",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_form_already_complete",
+          "category": "forms",
+          "label": "Submitted form: detect completion",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.09,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "done",
+            "goal_complete": true
+          },
+          "last_got": {
+            "action_kind": "done",
+            "goal_complete": true
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_menu_open_file",
+          "category": "menus",
+          "label": "Menu bar: open File menu to export",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.42,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_menu_export_pdf_item",
+          "category": "menus",
+          "label": "Dropdown menu: choose Export as PDF",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.51,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "3"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_sidebar_nav_invoices",
+          "category": "menus",
+          "label": "Sidebar navigation: semantic match (invoices -> Billing)",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.36,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "candidate": "2"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_context_menu_rename",
+          "category": "menus",
+          "label": "Context menu: paraphrase (change filename -> Rename)",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.38,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "candidate": "2"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_scroll_down_settings",
+          "category": "menus",
+          "label": "Long settings pane: scroll down for offscreen section",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.42,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "scroll_down",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "scroll_down",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dialog_confirm_delete",
+          "category": "dialogs",
+          "label": "Confirmation dialog: confirm destructive delete",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.34,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dialog_cancel_unsaved",
+          "category": "dialogs",
+          "label": "Unsaved changes dialog: keep editing (Cancel)",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.27,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dialog_dismiss_escape",
+          "category": "dialogs",
+          "label": "Modal overlay: dismiss with Escape",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.17,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "press_escape"
+          },
+          "last_got": {
+            "action_kind": "press_escape"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dialog_deny_notifications",
+          "category": "dialogs",
+          "label": "Browser permission prompt: refuse notifications",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.17,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dialog_overwrite_replace",
+          "category": "dialogs",
+          "label": "File conflict dialog: overwrite existing file",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.21,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "candidate": "2"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_save_as_copy",
+          "category": "ambiguous_duplicates",
+          "label": "Ambiguous Save buttons: Save vs Save As vs Save All",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.22,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_edit_profile_vs_billing",
+          "category": "ambiguous_duplicates",
+          "label": "Similar Edit buttons: semantic target (credit card -> Edit Billing)",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.26,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_selected_tab_vs_button",
+          "category": "ambiguous_duplicates",
+          "label": "Settings tab (selected) vs Advanced Settings button",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.31,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_remove_card_not_account",
+          "category": "ambiguous_duplicates",
+          "label": "Destructive disambiguation: remove card, not delete account",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.29,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_checked_vs_unchecked_toggle",
+          "category": "ambiguous_duplicates",
+          "label": "Two checkboxes: skip already-checked, click unchecked",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.28,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_same_label_one_disabled",
+          "category": "ambiguous_duplicates",
+          "label": "Exact duplicate labels: choose enabled Apply over disabled Apply",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.25,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_icon_close_symbol",
+          "category": "icon_only",
+          "label": "Icon-only window controls: close symbol (\u00d7)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.17,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "candidate": "0"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_icon_unlabeled_escalate",
+          "category": "icon_only",
+          "label": "Unlabeled icon toolbar: escalate to System-2 vision",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.09,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "click_candidate"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_icon_plus_new_tab",
+          "category": "icon_only",
+          "label": "Symbol toolbar: + button to open a new tab",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.14,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "candidate": "0"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_icon_locate_absent",
+          "category": "icon_only",
+          "label": "Locate missing control: return NONE",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.18,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "match": "NONE"
+          },
+          "last_got": {
+            "match": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_i18n_es_save",
+          "category": "non_english",
+          "label": "Spanish UI: English goal -> Guardar cambios",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.25,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_i18n_fr_quoted_accent",
+          "category": "non_english",
+          "label": "French UI: accented exact label Param\u00e8tres",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.31,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_i18n_de_print",
+          "category": "non_english",
+          "label": "German UI: English goal -> Drucken",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.23,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_i18n_ja_quoted_confirm",
+          "category": "non_english",
+          "label": "Japanese UI: exact quoted label \u78ba\u5b9a",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.24,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_i18n_pt_dark_mode",
+          "category": "non_english",
+          "label": "Portuguese UI: English goal -> Modo escuro",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.25,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "candidate": "0"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_disabled_prereq_checkbox",
+          "category": "disabled_and_verify",
+          "label": "Disabled Continue button: check prerequisite terms box first",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.35,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_disabled_only_target_escalate",
+          "category": "disabled_and_verify",
+          "label": "Requested button is disabled with no prerequisite visible -> escalate",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.13,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "click_candidate"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_verify_semantic_pass",
+          "category": "disabled_and_verify",
+          "label": "Noul verification (positive, no quoted literals)",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.05,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "verified": true
+          },
+          "last_got": {
+            "verified": false
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_verify_negation_trap",
+          "category": "disabled_and_verify",
+          "label": "Noul verification (negative, literal filename present in error)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.03,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "verified": false
+          },
+          "last_got": {
+            "verified": false
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_verify_unchecked_trap",
+          "category": "disabled_and_verify",
+          "label": "Noul verification (negative, checkbox unchecked despite saved status)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.03,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "verified": false
+          },
+          "last_got": {
+            "verified": false
+          },
+          "errors": []
+        }
+      ]
+    },
+    "hybrid": {
+      "skipped": false,
+      "backend": "hybrid",
+      "model": "jev-1.14.0",
+      "cases": 36,
+      "reps": 5,
+      "passed_per_rep": [
+        33,
+        32,
+        32,
+        32,
+        32
+      ],
+      "median_passed": 32,
+      "min_passed": 32,
+      "max_passed": 33,
+      "median_accuracy_pct": 88.9,
+      "min_accuracy_pct": 88.9,
+      "max_accuracy_pct": 91.7,
+      "avg_latency_ms": 63.67,
+      "median_latency_ms": 79.01,
+      "min_latency_ms": 0.12,
+      "max_latency_ms": 261.42,
+      "p95_latency_ms": 125.18,
+      "bypass_hits": 55,
+      "total_calls": 180,
+      "bypass_rate_pct": 30.6,
+      "errors": 0,
+      "by_category": {
+        "forms": {
+          "passed_calls": 21,
+          "total_calls": 30,
+          "cases": 6,
+          "cases_majority_pass": 4
+        },
+        "menus": {
+          "passed_calls": 25,
+          "total_calls": 25,
+          "cases": 5,
+          "cases_majority_pass": 5
+        },
+        "dialogs": {
+          "passed_calls": 25,
+          "total_calls": 25,
+          "cases": 5,
+          "cases_majority_pass": 5
+        },
+        "ambiguous_duplicates": {
+          "passed_calls": 25,
+          "total_calls": 30,
+          "cases": 6,
+          "cases_majority_pass": 5
+        },
+        "icon_only": {
+          "passed_calls": 20,
+          "total_calls": 20,
+          "cases": 4,
+          "cases_majority_pass": 4
+        },
+        "non_english": {
+          "passed_calls": 25,
+          "total_calls": 25,
+          "cases": 5,
+          "cases_majority_pass": 5
+        },
+        "disabled_and_verify": {
+          "passed_calls": 20,
+          "total_calls": 25,
+          "cases": 5,
+          "cases_majority_pass": 4
+        }
+      },
+      "case_details": [
+        {
+          "id": "ho_form_handle_field",
+          "category": "forms",
+          "label": "Multi-field form: fill remaining username field",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.75,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1",
+            "text_key": "handle"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1",
+            "text_key": "handle"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_form_second_field",
+          "category": "forms",
+          "label": "Multi-field form: fill final pending field",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.62,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_form_select_region",
+          "category": "forms",
+          "label": "Checkout form: select combobox option",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.49,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_form_submit_after_fill",
+          "category": "forms",
+          "label": "Form: click Submit after all fields filled",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.44,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_form_search_press_return",
+          "category": "forms",
+          "label": "Search bar filled: press Return to submit",
+          "passed_reps": 1,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 116.81,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "press_return",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "press_return",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_form_already_complete",
+          "category": "forms",
+          "label": "Submitted form: detect completion",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.12,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "done",
+            "goal_complete": true
+          },
+          "last_got": {
+            "action_kind": "done",
+            "goal_complete": true
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_menu_open_file",
+          "category": "menus",
+          "label": "Menu bar: open File menu to export",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 90.78,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_menu_export_pdf_item",
+          "category": "menus",
+          "label": "Dropdown menu: choose Export as PDF",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 81.59,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "3"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "3"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_sidebar_nav_invoices",
+          "category": "menus",
+          "label": "Sidebar navigation: semantic match (invoices -> Billing)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 86.71,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "2"
+          },
+          "last_got": {
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_context_menu_rename",
+          "category": "menus",
+          "label": "Context menu: paraphrase (change filename -> Rename)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 82.8,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "2"
+          },
+          "last_got": {
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_scroll_down_settings",
+          "category": "menus",
+          "label": "Long settings pane: scroll down for offscreen section",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 89.4,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "scroll_down",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "scroll_down",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dialog_confirm_delete",
+          "category": "dialogs",
+          "label": "Confirmation dialog: confirm destructive delete",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 86.5,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dialog_cancel_unsaved",
+          "category": "dialogs",
+          "label": "Unsaved changes dialog: keep editing (Cancel)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 88.5,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dialog_dismiss_escape",
+          "category": "dialogs",
+          "label": "Modal overlay: dismiss with Escape",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.21,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "press_escape"
+          },
+          "last_got": {
+            "action_kind": "press_escape"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dialog_deny_notifications",
+          "category": "dialogs",
+          "label": "Browser permission prompt: refuse notifications",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 75.38,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dialog_overwrite_replace",
+          "category": "dialogs",
+          "label": "File conflict dialog: overwrite existing file",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 88.13,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "2"
+          },
+          "last_got": {
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_save_as_copy",
+          "category": "ambiguous_duplicates",
+          "label": "Ambiguous Save buttons: Save vs Save As vs Save All",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 86.39,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_edit_profile_vs_billing",
+          "category": "ambiguous_duplicates",
+          "label": "Similar Edit buttons: semantic target (credit card -> Edit Billing)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 74.02,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_selected_tab_vs_button",
+          "category": "ambiguous_duplicates",
+          "label": "Settings tab (selected) vs Advanced Settings button",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.34,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_remove_card_not_account",
+          "category": "ambiguous_duplicates",
+          "label": "Destructive disambiguation: remove card, not delete account",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 94.75,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_checked_vs_unchecked_toggle",
+          "category": "ambiguous_duplicates",
+          "label": "Two checkboxes: skip already-checked, click unchecked",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.36,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_same_label_one_disabled",
+          "category": "ambiguous_duplicates",
+          "label": "Exact duplicate labels: choose enabled Apply over disabled Apply",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 84.56,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_icon_close_symbol",
+          "category": "icon_only",
+          "label": "Icon-only window controls: close symbol (\u00d7)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 84.75,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "0"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_icon_unlabeled_escalate",
+          "category": "icon_only",
+          "label": "Unlabeled icon toolbar: escalate to System-2 vision",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 82.73,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "need_system2_vision"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_icon_plus_new_tab",
+          "category": "icon_only",
+          "label": "Symbol toolbar: + button to open a new tab",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 78.86,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "0"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_icon_locate_absent",
+          "category": "icon_only",
+          "label": "Locate missing control: return NONE",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 84.81,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "match": "NONE"
+          },
+          "last_got": {
+            "match": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_i18n_es_save",
+          "category": "non_english",
+          "label": "Spanish UI: English goal -> Guardar cambios",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 85.47,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_i18n_fr_quoted_accent",
+          "category": "non_english",
+          "label": "French UI: accented exact label Param\u00e8tres",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.35,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_i18n_de_print",
+          "category": "non_english",
+          "label": "German UI: English goal -> Drucken",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 83.81,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_i18n_ja_quoted_confirm",
+          "category": "non_english",
+          "label": "Japanese UI: exact quoted label \u78ba\u5b9a",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.39,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_i18n_pt_dark_mode",
+          "category": "non_english",
+          "label": "Portuguese UI: English goal -> Modo escuro",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 82.54,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "0"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_disabled_prereq_checkbox",
+          "category": "disabled_and_verify",
+          "label": "Disabled Continue button: check prerequisite terms box first",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 89.28,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_disabled_only_target_escalate",
+          "category": "disabled_and_verify",
+          "label": "Requested button is disabled with no prerequisite visible -> escalate",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 5,
+          "median_ms": 0.18,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "click_candidate"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_verify_semantic_pass",
+          "category": "disabled_and_verify",
+          "label": "Noul verification (positive, no quoted literals)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 84.43,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "verified": true
+          },
+          "last_got": {
+            "verified": true
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_verify_negation_trap",
+          "category": "disabled_and_verify",
+          "label": "Noul verification (negative, literal filename present in error)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 82.59,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "verified": false
+          },
+          "last_got": {
+            "verified": false
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_verify_unchecked_trap",
+          "category": "disabled_and_verify",
+          "label": "Noul verification (negative, checkbox unchecked despite saved status)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 128.31,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "verified": false
+          },
+          "last_got": {
+            "verified": false
+          },
+          "errors": []
+        }
+      ]
+    },
+    "typesafe-jev": {
+      "skipped": false,
+      "backend": "typesafe-jev",
+      "model": "jev-1.14.0",
+      "cases": 36,
+      "reps": 5,
+      "passed_per_rep": [
+        33,
+        33,
+        32,
+        34,
+        33
+      ],
+      "median_passed": 33,
+      "min_passed": 32,
+      "max_passed": 34,
+      "median_accuracy_pct": 91.7,
+      "min_accuracy_pct": 88.9,
+      "max_accuracy_pct": 94.4,
+      "avg_latency_ms": 89.13,
+      "median_latency_ms": 84.38,
+      "min_latency_ms": 65.29,
+      "max_latency_ms": 160.27,
+      "p95_latency_ms": 132.63,
+      "bypass_hits": 0,
+      "total_calls": 180,
+      "bypass_rate_pct": 0.0,
+      "errors": 0,
+      "by_category": {
+        "forms": {
+          "passed_calls": 19,
+          "total_calls": 30,
+          "cases": 6,
+          "cases_majority_pass": 5
+        },
+        "menus": {
+          "passed_calls": 25,
+          "total_calls": 25,
+          "cases": 5,
+          "cases_majority_pass": 5
+        },
+        "dialogs": {
+          "passed_calls": 25,
+          "total_calls": 25,
+          "cases": 5,
+          "cases_majority_pass": 5
+        },
+        "ambiguous_duplicates": {
+          "passed_calls": 30,
+          "total_calls": 30,
+          "cases": 6,
+          "cases_majority_pass": 6
+        },
+        "icon_only": {
+          "passed_calls": 20,
+          "total_calls": 20,
+          "cases": 4,
+          "cases_majority_pass": 4
+        },
+        "non_english": {
+          "passed_calls": 25,
+          "total_calls": 25,
+          "cases": 5,
+          "cases_majority_pass": 5
+        },
+        "disabled_and_verify": {
+          "passed_calls": 21,
+          "total_calls": 25,
+          "cases": 5,
+          "cases_majority_pass": 4
+        }
+      },
+      "case_details": [
+        {
+          "id": "ho_form_handle_field",
+          "category": "forms",
+          "label": "Multi-field form: fill remaining username field",
+          "passed_reps": 3,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 103.94,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1",
+            "text_key": "handle"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1",
+            "text_key": "handle"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_form_second_field",
+          "category": "forms",
+          "label": "Multi-field form: fill final pending field",
+          "passed_reps": 3,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 84.65,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_form_select_region",
+          "category": "forms",
+          "label": "Checkout form: select combobox option",
+          "passed_reps": 0,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 84.6,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_form_submit_after_fill",
+          "category": "forms",
+          "label": "Form: click Submit after all fields filled",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 85.75,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_form_search_press_return",
+          "category": "forms",
+          "label": "Search bar filled: press Return to submit",
+          "passed_reps": 3,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 89.17,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "press_return",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "press_return",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_form_already_complete",
+          "category": "forms",
+          "label": "Submitted form: detect completion",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 81.07,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "done",
+            "goal_complete": true
+          },
+          "last_got": {
+            "action_kind": "done",
+            "goal_complete": true
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_menu_open_file",
+          "category": "menus",
+          "label": "Menu bar: open File menu to export",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 78.04,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_menu_export_pdf_item",
+          "category": "menus",
+          "label": "Dropdown menu: choose Export as PDF",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 81.61,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "3"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "3"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_sidebar_nav_invoices",
+          "category": "menus",
+          "label": "Sidebar navigation: semantic match (invoices -> Billing)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 81.43,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "2"
+          },
+          "last_got": {
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_context_menu_rename",
+          "category": "menus",
+          "label": "Context menu: paraphrase (change filename -> Rename)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 80.14,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "2"
+          },
+          "last_got": {
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_scroll_down_settings",
+          "category": "menus",
+          "label": "Long settings pane: scroll down for offscreen section",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 83.56,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "scroll_down",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "scroll_down",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dialog_confirm_delete",
+          "category": "dialogs",
+          "label": "Confirmation dialog: confirm destructive delete",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 81.47,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dialog_cancel_unsaved",
+          "category": "dialogs",
+          "label": "Unsaved changes dialog: keep editing (Cancel)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 100.31,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dialog_dismiss_escape",
+          "category": "dialogs",
+          "label": "Modal overlay: dismiss with Escape",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 79.11,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "press_escape"
+          },
+          "last_got": {
+            "action_kind": "press_escape"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dialog_deny_notifications",
+          "category": "dialogs",
+          "label": "Browser permission prompt: refuse notifications",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 91.21,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dialog_overwrite_replace",
+          "category": "dialogs",
+          "label": "File conflict dialog: overwrite existing file",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 80.93,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "2"
+          },
+          "last_got": {
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_save_as_copy",
+          "category": "ambiguous_duplicates",
+          "label": "Ambiguous Save buttons: Save vs Save As vs Save All",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 85.56,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_edit_profile_vs_billing",
+          "category": "ambiguous_duplicates",
+          "label": "Similar Edit buttons: semantic target (credit card -> Edit Billing)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 85.61,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_selected_tab_vs_button",
+          "category": "ambiguous_duplicates",
+          "label": "Settings tab (selected) vs Advanced Settings button",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 79.9,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_remove_card_not_account",
+          "category": "ambiguous_duplicates",
+          "label": "Destructive disambiguation: remove card, not delete account",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 87.22,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_checked_vs_unchecked_toggle",
+          "category": "ambiguous_duplicates",
+          "label": "Two checkboxes: skip already-checked, click unchecked",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 82.99,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_dup_same_label_one_disabled",
+          "category": "ambiguous_duplicates",
+          "label": "Exact duplicate labels: choose enabled Apply over disabled Apply",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 83.79,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_icon_close_symbol",
+          "category": "icon_only",
+          "label": "Icon-only window controls: close symbol (\u00d7)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 86.04,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "0"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_icon_unlabeled_escalate",
+          "category": "icon_only",
+          "label": "Unlabeled icon toolbar: escalate to System-2 vision",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 79.29,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "need_system2_vision"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_icon_plus_new_tab",
+          "category": "icon_only",
+          "label": "Symbol toolbar: + button to open a new tab",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 85.8,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "0"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_icon_locate_absent",
+          "category": "icon_only",
+          "label": "Locate missing control: return NONE",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 88.16,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "match": "NONE"
+          },
+          "last_got": {
+            "match": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_i18n_es_save",
+          "category": "non_english",
+          "label": "Spanish UI: English goal -> Guardar cambios",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 75.65,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_i18n_fr_quoted_accent",
+          "category": "non_english",
+          "label": "French UI: accented exact label Param\u00e8tres",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 89.87,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_i18n_de_print",
+          "category": "non_english",
+          "label": "German UI: English goal -> Drucken",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 92.05,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "1"
+          },
+          "last_got": {
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_i18n_ja_quoted_confirm",
+          "category": "non_english",
+          "label": "Japanese UI: exact quoted label \u78ba\u5b9a",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 88.38,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_i18n_pt_dark_mode",
+          "category": "non_english",
+          "label": "Portuguese UI: English goal -> Modo escuro",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 84.15,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "candidate": "0"
+          },
+          "last_got": {
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_disabled_prereq_checkbox",
+          "category": "disabled_and_verify",
+          "label": "Disabled Continue button: check prerequisite terms box first",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 85.38,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_disabled_only_target_escalate",
+          "category": "disabled_and_verify",
+          "label": "Requested button is disabled with no prerequisite visible -> escalate",
+          "passed_reps": 1,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 87.81,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "done"
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_verify_semantic_pass",
+          "category": "disabled_and_verify",
+          "label": "Noul verification (positive, no quoted literals)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 78.03,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "verified": true
+          },
+          "last_got": {
+            "verified": true
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_verify_negation_trap",
+          "category": "disabled_and_verify",
+          "label": "Noul verification (negative, literal filename present in error)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 83.99,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "verified": false
+          },
+          "last_got": {
+            "verified": false
+          },
+          "errors": []
+        },
+        {
+          "id": "ho_verify_unchecked_trap",
+          "category": "disabled_and_verify",
+          "label": "Noul verification (negative, checkbox unchecked despite saved status)",
+          "passed_reps": 5,
+          "total_reps": 5,
+          "bypass_reps": 0,
+          "median_ms": 91.78,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "verified": false
+          },
+          "last_got": {
+            "verified": false
+          },
+          "errors": []
+        }
+      ]
+    }
+  }
+}

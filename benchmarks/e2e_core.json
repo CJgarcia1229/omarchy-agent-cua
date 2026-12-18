@@ -1,0 +1,2351 @@
+{
+  "timestamp": "2026-12-18T14:20:02-0800",
+  "reps": 5,
+  "deciders": [
+    "local-heuristic",
+    "hybrid",
+    "typesafe-jev"
+  ],
+  "scenarios": [
+    "gtk4",
+    "dark_ocr",
+    "qt6",
+    "chrome",
+    "concurrent3"
+  ],
+  "rows": {
+    "gtk4:local-heuristic": {
+      "reps": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 2204,
+        "min": 2053,
+        "max": 2792,
+        "mean": 2292.2
+      },
+      "total_wall_ms": {
+        "median": 4993,
+        "min": 4210,
+        "max": 5406,
+        "mean": 4923.8
+      },
+      "decider_ms": {
+        "median": 5,
+        "min": 4,
+        "max": 11,
+        "mean": 6
+      },
+      "steps": {
+        "median": 4,
+        "min": 4,
+        "max": 4,
+        "mean": 4
+      },
+      "bypass_hits": {
+        "median": 5,
+        "min": 5,
+        "max": 5,
+        "mean": 5
+      },
+      "runs": [
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 4,
+          "bypass_hits": 5,
+          "decider_ms": 4,
+          "ocr_ms": 647,
+          "act_elapsed_ms": 2792,
+          "verify_conf": 0.92,
+          "total_ms": 5224,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 4,
+          "bypass_hits": 5,
+          "decider_ms": 11,
+          "ocr_ms": 183,
+          "act_elapsed_ms": 2204,
+          "verify_conf": 0.92,
+          "total_ms": 4993,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 4,
+          "bypass_hits": 5,
+          "decider_ms": 6,
+          "ocr_ms": 221,
+          "act_elapsed_ms": 2067,
+          "verify_conf": 0.92,
+          "total_ms": 4210,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 4,
+          "bypass_hits": 5,
+          "decider_ms": 5,
+          "ocr_ms": 618,
+          "act_elapsed_ms": 2345,
+          "verify_conf": 0.92,
+          "total_ms": 4786,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 4,
+          "bypass_hits": 5,
+          "decider_ms": 4,
+          "ocr_ms": 217,
+          "act_elapsed_ms": 2053,
+          "verify_conf": 0.92,
+          "total_ms": 5406,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        }
+      ]
+    },
+    "gtk4:hybrid": {
+      "reps": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 2929,
+        "min": 2244,
+        "max": 3467,
+        "mean": 2930.2
+      },
+      "total_wall_ms": {
+        "median": 5316,
+        "min": 4573,
+        "max": 7132,
+        "mean": 5607.8
+      },
+      "decider_ms": {
+        "median": 9,
+        "min": 3,
+        "max": 19,
+        "mean": 8.8
+      },
+      "steps": {
+        "median": 4,
+        "min": 4,
+        "max": 4,
+        "mean": 4
+      },
+      "bypass_hits": {
+        "median": 5,
+        "min": 5,
+        "max": 5,
+        "mean": 5
+      },
+      "runs": [
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 4,
+          "bypass_hits": 5,
+          "decider_ms": 9,
+          "ocr_ms": 179,
+          "act_elapsed_ms": 2244,
+          "verify_conf": 0.92,
+          "total_ms": 4573,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 4,
+          "bypass_hits": 5,
+          "decider_ms": 9,
+          "ocr_ms": 706,
+          "act_elapsed_ms": 2709,
+          "verify_conf": 0.92,
+          "total_ms": 5208,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 4,
+          "bypass_hits": 5,
+          "decider_ms": 4,
+          "ocr_ms": 1048,
+          "act_elapsed_ms": 2929,
+          "verify_conf": 0.92,
+          "total_ms": 5316,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 4,
+          "bypass_hits": 5,
+          "decider_ms": 3,
+          "ocr_ms": 771,
+          "act_elapsed_ms": 3302,
+          "verify_conf": 0.92,
+          "total_ms": 7132,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 4,
+          "bypass_hits": 5,
+          "decider_ms": 19,
+          "ocr_ms": 644,
+          "act_elapsed_ms": 3467,
+          "verify_conf": 0.92,
+          "total_ms": 5810,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        }
+      ]
+    },
+    "gtk4:typesafe-jev": {
+      "reps": 5,
+      "passed": 3,
+      "pass_rate_pct": 60.0,
+      "act_elapsed_ms": {
+        "median": 2902,
+        "min": 1282,
+        "max": 3744,
+        "mean": 2672.8
+      },
+      "total_wall_ms": {
+        "median": 6459,
+        "min": 2925,
+        "max": 6874,
+        "mean": 5413.8
+      },
+      "decider_ms": {
+        "median": 617,
+        "min": 313,
+        "max": 896,
+        "mean": 574.6
+      },
+      "steps": {
+        "median": 5,
+        "min": 2,
+        "max": 5,
+        "mean": 3.8
+      },
+      "bypass_hits": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "mean": 0
+      },
+      "runs": [
+        {
+          "decider": "typesafe-jev",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 5,
+          "bypass_hits": 0,
+          "decider_ms": 896,
+          "ocr_ms": 250,
+          "act_elapsed_ms": 3554,
+          "verify_conf": 0.98,
+          "total_ms": 6459,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        },
+        {
+          "decider": "typesafe-jev",
+          "ok": false,
+          "ground_truth_ok": false,
+          "ground_truth_text": "",
+          "verify_ok": false,
+          "act_status": "escalate_system2",
+          "steps": 2,
+          "bypass_hits": 0,
+          "decider_ms": 313,
+          "ocr_ms": 175,
+          "act_elapsed_ms": 1282,
+          "verify_conf": 0.98,
+          "total_ms": 2925,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        },
+        {
+          "decider": "typesafe-jev",
+          "ok": false,
+          "ground_truth_ok": false,
+          "ground_truth_text": "",
+          "verify_ok": false,
+          "act_status": "escalate_system2",
+          "steps": 2,
+          "bypass_hits": 0,
+          "decider_ms": 317,
+          "ocr_ms": 585,
+          "act_elapsed_ms": 1882,
+          "verify_conf": 0.98,
+          "total_ms": 4165,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        },
+        {
+          "decider": "typesafe-jev",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 5,
+          "bypass_hits": 0,
+          "decider_ms": 730,
+          "ocr_ms": 279,
+          "act_elapsed_ms": 3744,
+          "verify_conf": 0.98,
+          "total_ms": 6874,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        },
+        {
+          "decider": "typesafe-jev",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 5,
+          "bypass_hits": 0,
+          "decider_ms": 617,
+          "ocr_ms": 183,
+          "act_elapsed_ms": 2902,
+          "verify_conf": 0.98,
+          "total_ms": 6646,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        }
+      ]
+    },
+    "dark_ocr:local-heuristic": {
+      "reps": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 2117,
+        "min": 1969,
+        "max": 2276,
+        "mean": 2121.6
+      },
+      "total_wall_ms": {
+        "median": 3748,
+        "min": 3380,
+        "max": 4304,
+        "mean": 3822.6
+      },
+      "decider_ms": {
+        "median": 2,
+        "min": 1,
+        "max": 25,
+        "mean": 6.8
+      },
+      "steps": {
+        "median": 1,
+        "min": 1,
+        "max": 1,
+        "mean": 1
+      },
+      "bypass_hits": {
+        "median": 1,
+        "min": 1,
+        "max": 1,
+        "mean": 1
+      },
+      "runs": [
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Render Active",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 1,
+          "bypass_hits": 1,
+          "decider_ms": 25,
+          "ocr_ms": 487,
+          "act_elapsed_ms": 2276,
+          "verify_conf": 0.92,
+          "total_ms": 4304,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Render Active",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 1,
+          "bypass_hits": 1,
+          "decider_ms": 5,
+          "ocr_ms": 511,
+          "act_elapsed_ms": 2097,
+          "verify_conf": 0.92,
+          "total_ms": 3748,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Render Active",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 1,
+          "bypass_hits": 1,
+          "decider_ms": 1,
+          "ocr_ms": 437,
+          "act_elapsed_ms": 1969,
+          "verify_conf": 0.92,
+          "total_ms": 3380,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Render Active",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 1,
+          "bypass_hits": 1,
+          "decider_ms": 2,
+          "ocr_ms": 430,
+          "act_elapsed_ms": 2149,
+          "verify_conf": 0.92,
+          "total_ms": 3551,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Render Active",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 1,
+          "bypass_hits": 1,
+          "decider_ms": 1,
+          "ocr_ms": 455,
+          "act_elapsed_ms": 2117,
+          "verify_conf": 0.92,
+          "total_ms": 4130,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        }
+      ]
+    },
+    "dark_ocr:hybrid": {
+      "reps": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 1910,
+        "min": 1823,
+        "max": 2304,
+        "mean": 1999.4
+      },
+      "total_wall_ms": {
+        "median": 3613,
+        "min": 3172,
+        "max": 4500,
+        "mean": 3652.8
+      },
+      "decider_ms": {
+        "median": 2,
+        "min": 1,
+        "max": 5,
+        "mean": 2.2
+      },
+      "steps": {
+        "median": 1,
+        "min": 1,
+        "max": 1,
+        "mean": 1
+      },
+      "bypass_hits": {
+        "median": 1,
+        "min": 1,
+        "max": 1,
+        "mean": 1
+      },
+      "runs": [
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Render Active",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 1,
+          "bypass_hits": 1,
+          "decider_ms": 1,
+          "ocr_ms": 412,
+          "act_elapsed_ms": 2304,
+          "verify_conf": 0.92,
+          "total_ms": 4500,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Render Active",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 1,
+          "bypass_hits": 1,
+          "decider_ms": 1,
+          "ocr_ms": 300,
+          "act_elapsed_ms": 1910,
+          "verify_conf": 0.92,
+          "total_ms": 3271,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Render Active",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 1,
+          "bypass_hits": 1,
+          "decider_ms": 2,
+          "ocr_ms": 340,
+          "act_elapsed_ms": 1823,
+          "verify_conf": 0.92,
+          "total_ms": 3613,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Render Active",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 1,
+          "bypass_hits": 1,
+          "decider_ms": 2,
+          "ocr_ms": 343,
+          "act_elapsed_ms": 1888,
+          "verify_conf": 0.92,
+          "total_ms": 3172,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Render Active",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 1,
+          "bypass_hits": 1,
+          "decider_ms": 5,
+          "ocr_ms": 454,
+          "act_elapsed_ms": 2072,
+          "verify_conf": 0.92,
+          "total_ms": 3708,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        }
+      ]
+    },
+    "dark_ocr:typesafe-jev": {
+      "reps": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 3615,
+        "min": 3438,
+        "max": 4039,
+        "mean": 3662.2
+      },
+      "total_wall_ms": {
+        "median": 5015,
+        "min": 4888,
+        "max": 6396,
+        "mean": 5355.8
+      },
+      "decider_ms": {
+        "median": 288,
+        "min": 241,
+        "max": 348,
+        "mean": 290.6
+      },
+      "steps": {
+        "median": 2,
+        "min": 2,
+        "max": 2,
+        "mean": 2
+      },
+      "bypass_hits": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "mean": 0
+      },
+      "runs": [
+        {
+          "decider": "typesafe-jev",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Render Active",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 2,
+          "bypass_hits": 0,
+          "decider_ms": 241,
+          "ocr_ms": 1199,
+          "act_elapsed_ms": 3438,
+          "verify_conf": 0.79,
+          "total_ms": 6396,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        },
+        {
+          "decider": "typesafe-jev",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Render Active",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 2,
+          "bypass_hits": 0,
+          "decider_ms": 288,
+          "ocr_ms": 1472,
+          "act_elapsed_ms": 4039,
+          "verify_conf": 0.74,
+          "total_ms": 5527,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        },
+        {
+          "decider": "typesafe-jev",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Render Active",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 2,
+          "bypass_hits": 0,
+          "decider_ms": 282,
+          "ocr_ms": 1471,
+          "act_elapsed_ms": 3721,
+          "verify_conf": 0.75,
+          "total_ms": 5015,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        },
+        {
+          "decider": "typesafe-jev",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Render Active",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 2,
+          "bypass_hits": 0,
+          "decider_ms": 348,
+          "ocr_ms": 968,
+          "act_elapsed_ms": 3498,
+          "verify_conf": 0.73,
+          "total_ms": 4953,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        },
+        {
+          "decider": "typesafe-jev",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Render Active",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 2,
+          "bypass_hits": 0,
+          "decider_ms": 294,
+          "ocr_ms": 1199,
+          "act_elapsed_ms": 3615,
+          "verify_conf": 0.75,
+          "total_ms": 4888,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        }
+      ]
+    },
+    "qt6:local-heuristic": {
+      "reps": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 3307,
+        "min": 2964,
+        "max": 3996,
+        "mean": 3376.2
+      },
+      "total_wall_ms": {
+        "median": 5887,
+        "min": 4947,
+        "max": 6417,
+        "mean": 5702.4
+      },
+      "decider_ms": {
+        "median": 2,
+        "min": 2,
+        "max": 4,
+        "mean": 2.6
+      },
+      "steps": {
+        "median": 2,
+        "min": 2,
+        "max": 2,
+        "mean": 2
+      },
+      "bypass_hits": {
+        "median": 2,
+        "min": 2,
+        "max": 2,
+        "mean": 2
+      },
+      "runs": [
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 2,
+          "bypass_hits": 2,
+          "decider_ms": 2,
+          "ocr_ms": 596,
+          "act_elapsed_ms": 2964,
+          "verify_conf": 0.88,
+          "total_ms": 4947,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 2,
+          "bypass_hits": 2,
+          "decider_ms": 2,
+          "ocr_ms": 819,
+          "act_elapsed_ms": 3307,
+          "verify_conf": 0.88,
+          "total_ms": 5887,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 2,
+          "bypass_hits": 2,
+          "decider_ms": 2,
+          "ocr_ms": 1475,
+          "act_elapsed_ms": 3996,
+          "verify_conf": 0.88,
+          "total_ms": 6058,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 2,
+          "bypass_hits": 2,
+          "decider_ms": 4,
+          "ocr_ms": 709,
+          "act_elapsed_ms": 3134,
+          "verify_conf": 0.88,
+          "total_ms": 6417,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 2,
+          "bypass_hits": 2,
+          "decider_ms": 3,
+          "ocr_ms": 880,
+          "act_elapsed_ms": 3480,
+          "verify_conf": 0.88,
+          "total_ms": 5203,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        }
+      ]
+    },
+    "qt6:hybrid": {
+      "reps": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 3037,
+        "min": 3014,
+        "max": 5244,
+        "mean": 3478
+      },
+      "total_wall_ms": {
+        "median": 5126,
+        "min": 4776,
+        "max": 8957,
+        "mean": 5869.6
+      },
+      "decider_ms": {
+        "median": 2,
+        "min": 2,
+        "max": 7,
+        "mean": 3.6
+      },
+      "steps": {
+        "median": 2,
+        "min": 2,
+        "max": 2,
+        "mean": 2
+      },
+      "bypass_hits": {
+        "median": 2,
+        "min": 2,
+        "max": 2,
+        "mean": 2
+      },
+      "runs": [
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 2,
+          "bypass_hits": 2,
+          "decider_ms": 7,
+          "ocr_ms": 2499,
+          "act_elapsed_ms": 5244,
+          "verify_conf": 0.88,
+          "total_ms": 8957,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 2,
+          "bypass_hits": 2,
+          "decider_ms": 2,
+          "ocr_ms": 703,
+          "act_elapsed_ms": 3067,
+          "verify_conf": 0.88,
+          "total_ms": 4912,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 2,
+          "bypass_hits": 2,
+          "decider_ms": 2,
+          "ocr_ms": 692,
+          "act_elapsed_ms": 3037,
+          "verify_conf": 0.88,
+          "total_ms": 4776,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 2,
+          "bypass_hits": 2,
+          "decider_ms": 5,
+          "ocr_ms": 681,
+          "act_elapsed_ms": 3014,
+          "verify_conf": 0.88,
+          "total_ms": 5577,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 2,
+          "bypass_hits": 2,
+          "decider_ms": 2,
+          "ocr_ms": 651,
+          "act_elapsed_ms": 3028,
+          "verify_conf": 0.88,
+          "total_ms": 5126,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        }
+      ]
+    },
+    "qt6:typesafe-jev": {
+      "reps": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 4848,
+        "min": 3586,
+        "max": 5060,
+        "mean": 4501.8
+      },
+      "total_wall_ms": {
+        "median": 7175,
+        "min": 5211,
+        "max": 7278,
+        "mean": 6527.8
+      },
+      "decider_ms": {
+        "median": 369,
+        "min": 330,
+        "max": 490,
+        "mean": 387.8
+      },
+      "steps": {
+        "median": 3,
+        "min": 3,
+        "max": 3,
+        "mean": 3
+      },
+      "bypass_hits": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "mean": 0
+      },
+      "runs": [
+        {
+          "decider": "typesafe-jev",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 3,
+          "bypass_hits": 0,
+          "decider_ms": 363,
+          "ocr_ms": 1803,
+          "act_elapsed_ms": 4848,
+          "verify_conf": 0.98,
+          "total_ms": 7278,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        },
+        {
+          "decider": "typesafe-jev",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 3,
+          "bypass_hits": 0,
+          "decider_ms": 387,
+          "ocr_ms": 2036,
+          "act_elapsed_ms": 5008,
+          "verify_conf": 0.98,
+          "total_ms": 7259,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        },
+        {
+          "decider": "typesafe-jev",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 3,
+          "bypass_hits": 0,
+          "decider_ms": 330,
+          "ocr_ms": 922,
+          "act_elapsed_ms": 3586,
+          "verify_conf": 0.98,
+          "total_ms": 5211,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        },
+        {
+          "decider": "typesafe-jev",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 3,
+          "bypass_hits": 0,
+          "decider_ms": 490,
+          "ocr_ms": 1912,
+          "act_elapsed_ms": 5060,
+          "verify_conf": 0.98,
+          "total_ms": 7175,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        },
+        {
+          "decider": "typesafe-jev",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 3,
+          "bypass_hits": 0,
+          "decider_ms": 369,
+          "ocr_ms": 1314,
+          "act_elapsed_ms": 4007,
+          "verify_conf": 0.98,
+          "total_ms": 5716,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        }
+      ]
+    },
+    "chrome:local-heuristic": {
+      "reps": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 1492,
+        "min": 1404,
+        "max": 1642,
+        "mean": 1509.2
+      },
+      "total_wall_ms": {
+        "median": 4279,
+        "min": 3649,
+        "max": 5046,
+        "mean": 4361.8
+      },
+      "decider_ms": {
+        "median": 12,
+        "min": 9,
+        "max": 20,
+        "mean": 13.4
+      },
+      "steps": {
+        "median": 6,
+        "min": 6,
+        "max": 6,
+        "mean": 6
+      },
+      "bypass_hits": {
+        "median": 6,
+        "min": 6,
+        "max": 6,
+        "mean": 6
+      },
+      "runs": [
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Critical",
+            "notify": true
+          },
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 6,
+          "bypass_hits": 6,
+          "decider_ms": 16,
+          "act_elapsed_ms": 1492,
+          "verify_conf": 0.88,
+          "total_ms": 4279,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Critical",
+            "notify": true
+          },
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 6,
+          "bypass_hits": 6,
+          "decider_ms": 9,
+          "act_elapsed_ms": 1489,
+          "verify_conf": 0.88,
+          "total_ms": 4257,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Critical",
+            "notify": true
+          },
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 6,
+          "bypass_hits": 6,
+          "decider_ms": 12,
+          "act_elapsed_ms": 1642,
+          "verify_conf": 0.88,
+          "total_ms": 5046,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Critical",
+            "notify": true
+          },
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 6,
+          "bypass_hits": 6,
+          "decider_ms": 20,
+          "act_elapsed_ms": 1519,
+          "verify_conf": 0.88,
+          "total_ms": 4578,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Critical",
+            "notify": true
+          },
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 6,
+          "bypass_hits": 6,
+          "decider_ms": 10,
+          "act_elapsed_ms": 1404,
+          "verify_conf": 0.88,
+          "total_ms": 3649,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        }
+      ]
+    },
+    "chrome:hybrid": {
+      "reps": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 1400,
+        "min": 1360,
+        "max": 1847,
+        "mean": 1481.4
+      },
+      "total_wall_ms": {
+        "median": 3760,
+        "min": 3520,
+        "max": 3863,
+        "mean": 3718.2
+      },
+      "decider_ms": {
+        "median": 9,
+        "min": 9,
+        "max": 18,
+        "mean": 10.8
+      },
+      "steps": {
+        "median": 6,
+        "min": 6,
+        "max": 6,
+        "mean": 6
+      },
+      "bypass_hits": {
+        "median": 6,
+        "min": 6,
+        "max": 6,
+        "mean": 6
+      },
+      "runs": [
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Critical",
+            "notify": true
+          },
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 6,
+          "bypass_hits": 6,
+          "decider_ms": 9,
+          "act_elapsed_ms": 1400,
+          "verify_conf": 0.88,
+          "total_ms": 3792,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Critical",
+            "notify": true
+          },
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 6,
+          "bypass_hits": 6,
+          "decider_ms": 9,
+          "act_elapsed_ms": 1360,
+          "verify_conf": 0.88,
+          "total_ms": 3760,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Critical",
+            "notify": true
+          },
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 6,
+          "bypass_hits": 6,
+          "decider_ms": 9,
+          "act_elapsed_ms": 1388,
+          "verify_conf": 0.88,
+          "total_ms": 3656,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Critical",
+            "notify": true
+          },
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 6,
+          "bypass_hits": 6,
+          "decider_ms": 9,
+          "act_elapsed_ms": 1412,
+          "verify_conf": 0.88,
+          "total_ms": 3520,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "hybrid",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Critical",
+            "notify": true
+          },
+          "verify_ok": true,
+          "act_status": "completed",
+          "steps": 6,
+          "bypass_hits": 6,
+          "decider_ms": 18,
+          "act_elapsed_ms": 1847,
+          "verify_conf": 0.88,
+          "total_ms": 3863,
+          "backends_used": [
+            "local-heuristic"
+          ]
+        }
+      ]
+    },
+    "chrome:typesafe-jev": {
+      "reps": 5,
+      "passed": 0,
+      "pass_rate_pct": 0.0,
+      "act_elapsed_ms": {
+        "median": 3574,
+        "min": 729,
+        "max": 3749,
+        "mean": 2495
+      },
+      "total_wall_ms": {
+        "median": 5851,
+        "min": 2943,
+        "max": 6582,
+        "mean": 4914.6
+      },
+      "decider_ms": {
+        "median": 972,
+        "min": 252,
+        "max": 1170,
+        "mean": 731
+      },
+      "steps": {
+        "median": 10,
+        "min": 2,
+        "max": 10,
+        "mean": 6.8
+      },
+      "bypass_hits": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "mean": 0
+      },
+      "runs": [
+        {
+          "decider": "typesafe-jev",
+          "ok": false,
+          "ground_truth_ok": false,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Low",
+            "notify": true
+          },
+          "verify_ok": false,
+          "act_status": "completed",
+          "steps": 10,
+          "bypass_hits": 0,
+          "decider_ms": 1170,
+          "act_elapsed_ms": 3749,
+          "verify_conf": 0.98,
+          "total_ms": 6225,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        },
+        {
+          "decider": "typesafe-jev",
+          "ok": false,
+          "ground_truth_ok": false,
+          "ground_truth_submission": null,
+          "verify_ok": false,
+          "act_status": "escalate_system2",
+          "steps": 2,
+          "bypass_hits": 0,
+          "decider_ms": 252,
+          "act_elapsed_ms": 729,
+          "verify_conf": 0.93,
+          "total_ms": 2972,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        },
+        {
+          "decider": "typesafe-jev",
+          "ok": false,
+          "ground_truth_ok": false,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Low",
+            "notify": true
+          },
+          "verify_ok": false,
+          "act_status": "completed",
+          "steps": 10,
+          "bypass_hits": 0,
+          "decider_ms": 986,
+          "act_elapsed_ms": 3662,
+          "verify_conf": 0.98,
+          "total_ms": 5851,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        },
+        {
+          "decider": "typesafe-jev",
+          "ok": false,
+          "ground_truth_ok": false,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Low",
+            "notify": true
+          },
+          "verify_ok": false,
+          "act_status": "completed",
+          "steps": 10,
+          "bypass_hits": 0,
+          "decider_ms": 972,
+          "act_elapsed_ms": 3574,
+          "verify_conf": 0.98,
+          "total_ms": 6582,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        },
+        {
+          "decider": "typesafe-jev",
+          "ok": false,
+          "ground_truth_ok": false,
+          "ground_truth_submission": null,
+          "verify_ok": false,
+          "act_status": "escalate_system2",
+          "steps": 2,
+          "bypass_hits": 0,
+          "decider_ms": 275,
+          "act_elapsed_ms": 761,
+          "verify_conf": 0.93,
+          "total_ms": 2943,
+          "backends_used": [
+            "typesafe-jev"
+          ]
+        }
+      ]
+    },
+    "concurrent3:local-heuristic": {
+      "reps": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 9668,
+        "min": 8656,
+        "max": 11852,
+        "mean": 10203.2
+      },
+      "total_wall_ms": {
+        "median": 9668,
+        "min": 8656,
+        "max": 11852,
+        "mean": 10203.2
+      },
+      "decider_ms": {
+        "median": 29,
+        "min": 15,
+        "max": 39,
+        "mean": 28
+      },
+      "steps": {
+        "median": 10,
+        "min": 10,
+        "max": 10,
+        "mean": 10
+      },
+      "bypass_hits": {
+        "median": 12,
+        "min": 12,
+        "max": 12,
+        "mean": 12
+      },
+      "runs": [
+        {
+          "n_agents": 3,
+          "tier1_kind": "gtk4",
+          "decider": "local-heuristic",
+          "ok": true,
+          "passed_agents": 3,
+          "wall_ms": 9367,
+          "act_elapsed_ms": 9367,
+          "decider_ms": 26,
+          "steps": 10,
+          "bypass_hits": 12,
+          "agents": [
+            {
+              "decider": "local-heuristic",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 15,
+              "ocr_ms": 3145,
+              "act_elapsed_ms": 5751,
+              "verify_conf": 0.92,
+              "total_ms": 7203,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "local-heuristic",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 9,
+              "ocr_ms": 2753,
+              "act_elapsed_ms": 5154,
+              "verify_conf": 0.92,
+              "total_ms": 7643,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "local-heuristic",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "State: Applied qt-sandbox-ok",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 2,
+              "bypass_hits": 2,
+              "decider_ms": 2,
+              "ocr_ms": 3298,
+              "act_elapsed_ms": 5894,
+              "verify_conf": 0.88,
+              "total_ms": 8124,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            }
+          ]
+        },
+        {
+          "n_agents": 3,
+          "tier1_kind": "gtk4",
+          "decider": "local-heuristic",
+          "ok": true,
+          "passed_agents": 3,
+          "wall_ms": 11852,
+          "act_elapsed_ms": 11852,
+          "decider_ms": 39,
+          "steps": 10,
+          "bypass_hits": 12,
+          "agents": [
+            {
+              "decider": "local-heuristic",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 4,
+              "ocr_ms": 474,
+              "act_elapsed_ms": 3395,
+              "verify_conf": 0.92,
+              "total_ms": 5634,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "local-heuristic",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 33,
+              "ocr_ms": 1124,
+              "act_elapsed_ms": 3982,
+              "verify_conf": 0.92,
+              "total_ms": 8522,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "local-heuristic",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "State: Applied qt-sandbox-ok",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 2,
+              "bypass_hits": 2,
+              "decider_ms": 2,
+              "ocr_ms": 5014,
+              "act_elapsed_ms": 7738,
+              "verify_conf": 0.88,
+              "total_ms": 10395,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            }
+          ]
+        },
+        {
+          "n_agents": 3,
+          "tier1_kind": "gtk4",
+          "decider": "local-heuristic",
+          "ok": true,
+          "passed_agents": 3,
+          "wall_ms": 8656,
+          "act_elapsed_ms": 8656,
+          "decider_ms": 15,
+          "steps": 10,
+          "bypass_hits": 12,
+          "agents": [
+            {
+              "decider": "local-heuristic",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 5,
+              "ocr_ms": 1049,
+              "act_elapsed_ms": 3472,
+              "verify_conf": 0.92,
+              "total_ms": 5492,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "local-heuristic",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 8,
+              "ocr_ms": 1334,
+              "act_elapsed_ms": 3804,
+              "verify_conf": 0.92,
+              "total_ms": 6529,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "local-heuristic",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "State: Applied qt-sandbox-ok",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 2,
+              "bypass_hits": 2,
+              "decider_ms": 2,
+              "ocr_ms": 2876,
+              "act_elapsed_ms": 5620,
+              "verify_conf": 0.88,
+              "total_ms": 7457,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            }
+          ]
+        },
+        {
+          "n_agents": 3,
+          "tier1_kind": "gtk4",
+          "decider": "local-heuristic",
+          "ok": true,
+          "passed_agents": 3,
+          "wall_ms": 9668,
+          "act_elapsed_ms": 9668,
+          "decider_ms": 29,
+          "steps": 10,
+          "bypass_hits": 12,
+          "agents": [
+            {
+              "decider": "local-heuristic",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 5,
+              "ocr_ms": 1387,
+              "act_elapsed_ms": 3725,
+              "verify_conf": 0.92,
+              "total_ms": 5758,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "local-heuristic",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 22,
+              "ocr_ms": 830,
+              "act_elapsed_ms": 3154,
+              "verify_conf": 0.92,
+              "total_ms": 6076,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "local-heuristic",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "State: Applied qt-sandbox-ok",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 2,
+              "bypass_hits": 2,
+              "decider_ms": 2,
+              "ocr_ms": 2406,
+              "act_elapsed_ms": 5105,
+              "verify_conf": 0.88,
+              "total_ms": 8247,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            }
+          ]
+        },
+        {
+          "n_agents": 3,
+          "tier1_kind": "gtk4",
+          "decider": "local-heuristic",
+          "ok": true,
+          "passed_agents": 3,
+          "wall_ms": 11473,
+          "act_elapsed_ms": 11473,
+          "decider_ms": 31,
+          "steps": 10,
+          "bypass_hits": 12,
+          "agents": [
+            {
+              "decider": "local-heuristic",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 5,
+              "ocr_ms": 2474,
+              "act_elapsed_ms": 4757,
+              "verify_conf": 0.92,
+              "total_ms": 9357,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "local-heuristic",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 23,
+              "ocr_ms": 2477,
+              "act_elapsed_ms": 4670,
+              "verify_conf": 0.92,
+              "total_ms": 9864,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "local-heuristic",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "State: Applied qt-sandbox-ok",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 2,
+              "bypass_hits": 2,
+              "decider_ms": 3,
+              "ocr_ms": 3696,
+              "act_elapsed_ms": 6333,
+              "verify_conf": 0.88,
+              "total_ms": 10256,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "concurrent3:hybrid": {
+      "reps": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 8889,
+        "min": 8184,
+        "max": 9500,
+        "mean": 8903.6
+      },
+      "total_wall_ms": {
+        "median": 8889,
+        "min": 8184,
+        "max": 9500,
+        "mean": 8903.6
+      },
+      "decider_ms": {
+        "median": 14,
+        "min": 12,
+        "max": 36,
+        "mean": 19.2
+      },
+      "steps": {
+        "median": 10,
+        "min": 10,
+        "max": 10,
+        "mean": 10
+      },
+      "bypass_hits": {
+        "median": 12,
+        "min": 12,
+        "max": 12,
+        "mean": 12
+      },
+      "runs": [
+        {
+          "n_agents": 3,
+          "tier1_kind": "gtk4",
+          "decider": "hybrid",
+          "ok": true,
+          "passed_agents": 3,
+          "wall_ms": 8889,
+          "act_elapsed_ms": 8889,
+          "decider_ms": 12,
+          "steps": 10,
+          "bypass_hits": 12,
+          "agents": [
+            {
+              "decider": "hybrid",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 4,
+              "ocr_ms": 229,
+              "act_elapsed_ms": 2477,
+              "verify_conf": 0.92,
+              "total_ms": 6635,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "hybrid",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 5,
+              "ocr_ms": 235,
+              "act_elapsed_ms": 2264,
+              "verify_conf": 0.92,
+              "total_ms": 6770,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "hybrid",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "State: Applied qt-sandbox-ok",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 2,
+              "bypass_hits": 2,
+              "decider_ms": 3,
+              "ocr_ms": 2913,
+              "act_elapsed_ms": 5310,
+              "verify_conf": 0.88,
+              "total_ms": 7713,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            }
+          ]
+        },
+        {
+          "n_agents": 3,
+          "tier1_kind": "gtk4",
+          "decider": "hybrid",
+          "ok": true,
+          "passed_agents": 3,
+          "wall_ms": 8184,
+          "act_elapsed_ms": 8184,
+          "decider_ms": 36,
+          "steps": 10,
+          "bypass_hits": 12,
+          "agents": [
+            {
+              "decider": "hybrid",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 29,
+              "ocr_ms": 574,
+              "act_elapsed_ms": 3073,
+              "verify_conf": 0.92,
+              "total_ms": 4594,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "hybrid",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 5,
+              "ocr_ms": 1424,
+              "act_elapsed_ms": 3918,
+              "verify_conf": 0.92,
+              "total_ms": 6128,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "hybrid",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "State: Applied qt-sandbox-ok",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 2,
+              "bypass_hits": 2,
+              "decider_ms": 2,
+              "ocr_ms": 2355,
+              "act_elapsed_ms": 4845,
+              "verify_conf": 0.88,
+              "total_ms": 6863,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            }
+          ]
+        },
+        {
+          "n_agents": 3,
+          "tier1_kind": "gtk4",
+          "decider": "hybrid",
+          "ok": true,
+          "passed_agents": 3,
+          "wall_ms": 8707,
+          "act_elapsed_ms": 8707,
+          "decider_ms": 14,
+          "steps": 10,
+          "bypass_hits": 12,
+          "agents": [
+            {
+              "decider": "hybrid",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 7,
+              "ocr_ms": 477,
+              "act_elapsed_ms": 2727,
+              "verify_conf": 0.92,
+              "total_ms": 7126,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "hybrid",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 5,
+              "ocr_ms": 310,
+              "act_elapsed_ms": 2437,
+              "verify_conf": 0.92,
+              "total_ms": 5703,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "hybrid",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "State: Applied qt-sandbox-ok",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 2,
+              "bypass_hits": 2,
+              "decider_ms": 2,
+              "ocr_ms": 1731,
+              "act_elapsed_ms": 4236,
+              "verify_conf": 0.88,
+              "total_ms": 7430,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            }
+          ]
+        },
+        {
+          "n_agents": 3,
+          "tier1_kind": "gtk4",
+          "decider": "hybrid",
+          "ok": true,
+          "passed_agents": 3,
+          "wall_ms": 9238,
+          "act_elapsed_ms": 9238,
+          "decider_ms": 20,
+          "steps": 10,
+          "bypass_hits": 12,
+          "agents": [
+            {
+              "decider": "hybrid",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 8,
+              "ocr_ms": 453,
+              "act_elapsed_ms": 3669,
+              "verify_conf": 0.92,
+              "total_ms": 6369,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "hybrid",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 10,
+              "ocr_ms": 2955,
+              "act_elapsed_ms": 5233,
+              "verify_conf": 0.92,
+              "total_ms": 7493,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "hybrid",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "State: Applied qt-sandbox-ok",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 2,
+              "bypass_hits": 2,
+              "decider_ms": 2,
+              "ocr_ms": 2857,
+              "act_elapsed_ms": 5457,
+              "verify_conf": 0.88,
+              "total_ms": 7803,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            }
+          ]
+        },
+        {
+          "n_agents": 3,
+          "tier1_kind": "gtk4",
+          "decider": "hybrid",
+          "ok": true,
+          "passed_agents": 3,
+          "wall_ms": 9500,
+          "act_elapsed_ms": 9500,
+          "decider_ms": 14,
+          "steps": 10,
+          "bypass_hits": 12,
+          "agents": [
+            {
+              "decider": "hybrid",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 2,
+              "ocr_ms": 722,
+              "act_elapsed_ms": 3489,
+              "verify_conf": 0.92,
+              "total_ms": 8048,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "hybrid",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 4,
+              "bypass_hits": 5,
+              "decider_ms": 10,
+              "ocr_ms": 566,
+              "act_elapsed_ms": 3498,
+              "verify_conf": 0.92,
+              "total_ms": 7442,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            },
+            {
+              "decider": "hybrid",
+              "ok": true,
+              "ground_truth_ok": true,
+              "ground_truth_text": "State: Applied qt-sandbox-ok",
+              "verify_ok": true,
+              "act_status": "completed",
+              "steps": 2,
+              "bypass_hits": 2,
+              "decider_ms": 2,
+              "ocr_ms": 2228,
+              "act_elapsed_ms": 4761,
+              "verify_conf": 0.88,
+              "total_ms": 7889,
+              "backends_used": [
+                "local-heuristic"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "focus_invariant": {
+    "activewindow_unchanged": true,
+    "monitors_active_ws_unchanged": true,
+    "cursorpos_unchanged": false
+  }
+}
