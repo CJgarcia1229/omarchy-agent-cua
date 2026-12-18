@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Stdio MCP server entrypoint for omarchy-agent-cua."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from engine.mcp_bridge import run_bridge
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(add_help=False)
+    p.add_argument("--alias-prefix", default="")
+    args, _ = p.parse_known_args()
+    run_bridge(extra_alias_prefix=args.alias_prefix)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,15 @@
+[Unit]
+Description=CUA Driver Daemon for Isolated Multi-Agent Computer Use
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+Environment=CUA_DRIVER_RS_ENABLE_WAYLAND=1
+Environment=CUA_DRIVER_FAST_PATH=on
+ExecStart=/usr/bin/cua-driver serve --grant existing-profile --dwell-ms 20 --socket %h/.cache/cua-driver/cua-driver.sock --pid-file %h/.cache/cua-driver/cua-driver.pid
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

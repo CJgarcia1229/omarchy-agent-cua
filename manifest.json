@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.cjgarcia1229.agent-cua",
+  "name": "Agent CUA",
+  "version": "1.0.0",
+  "author": "Caleb Garcia",
+  "license": "MIT",
+  "description": "Isolated multi-agent computer use and pluggable System-1 decision model control center for Omarchy.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Agent CUA",
+    "description": "Monitor isolated agent workspaces, GPU sandboxes, compositor lanes, and live System-1 decision models.",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "showLatencyInBar": true
+    },
+    "schema": [
+      {
+        "key": "showLatencyInBar",
+        "type": "boolean",
+        "label": "Show latency in bar while active",
+        "defaultValue": true
+      }
+    ]
+  }
+}

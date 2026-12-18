@@ -1,0 +1,665 @@
+"""
+Isolated multi-agent MCP bridge for omarchy-agent-cua.
+
+Wraps cua-driver's native MCP tools with strict non-disruption guardrails:
+  - Hard-blocks foreground takeover (bring_to_front, escalate_session,
+    delivery_mode="foreground") on the user's main Hyprland desktop.
+  - Intercepts bare launch_app into silent Hyprland named workspaces
+    (`name:cua-<slot>`), never shifting active focus or workspace layout.
+  - Auto-assigns unique per-connection session & cursor_id, retries on 2-lane
+    contention, and releases owned sessions cleanly on disconnect.
+  - Transparently routes `sandbox` / `backend` ("wayland" | "x11") calls to
+    Tier-2 private GPU-accelerated nested Hyprland sandboxes.
+  - Exposes omega-juiced System-1 tools (`cua_act`, `cua_locate`, `cua_verify`,
+    `cua_decider_status`, `cua_decider_set`) powered by pluggable decision models.
+"""
+
+from __future__ import annotations
+
+import atexit
+import json
+import os
+import secrets
+import signal
+import subprocess
+import sys
+import threading
+import time
+from typing import Any
+
+from .config import VALID_DECIDER_MODES, load_config, save_config, validate_endpoint_url
+from .cua_loop import SystemOneEngine
+from .decision_models import DecisionRouter, run_decider_benchmark
+from .workspace_mgr import (
+    CUA_BIN,
+    MAIN_SOCKET,
+    close_agent_workspace,
+    collect_status,
+    create_sandbox,
+    destroy_sandbox,
+    ensure_main_daemon,
+    focus_sandbox_workspace,
+    hydrate_desktop_env,
+    launch_isolated_app,
+    load_sandbox,
+    publish_telemetry_snapshot,
+    reap_sessions,
+    sandbox_env,
+)
+
+BLOCKED_MAIN_TOOLS = {"bring_to_front", "escalate_session"}
+SANDBOX_FOREGROUND_INPUT_TOOLS = {
+    "click",
+    "double_click",
+    "right_click",
+    "mouse_drag",
+    "drag",
+    "mouse_button_down",
+    "mouse_button_up",
+    "move_cursor",
+    "scroll",
+    "type_text",
+    "press_key",
+    "hotkey",
+}
+
+
+def _text_result(obj: Any, *, is_error: bool = False, extra_content: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    text = obj if isinstance(obj, str) else json.dumps(obj, indent=2)
+    content: list[dict[str, Any]] = [{"type": "text", "text": text}]
+    if extra_content:
+        content.extend(extra_content)
+    res: dict[str, Any] = {"content": content, "isError": is_error}
+    if isinstance(obj, dict):
+        res["structuredContent"] = obj
+    return res
+
+
+class McpChild:
+    """Thread-safe newline-delimited JSON-RPC client to a cua-driver mcp --socket process."""
+
+    def __init__(self, socket_path: str, env: dict[str, str], client_init_params: dict[str, Any] | None = None):
+        self.socket_path = socket_path
+        self.env = env
+        self.client_init_params = client_init_params or {
+            "protocolVersion": "2024-11-05",
+            "capabilities": {},
+            "clientInfo": {"name": "omarchy-agent-cua", "version": "1.0.0"},
+        }
+        self._lock = threading.Lock()
+        self._next_id = 1
+        self._proc: subprocess.Popen[str] | None = None
+        self.init_result: dict[str, Any] | None = None
+
+    def _start(self) -> None:
+        self._stop_unlocked()
+        self._proc = subprocess.Popen(
+            [CUA_BIN, "mcp", "--socket", self.socket_path],
+            env=self.env,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            bufsize=1,
+        )
+        resp = self._rpc_unlocked("initialize", self.client_init_params)
+        self.init_result = resp.get("result", {})
+        self._notify_unlocked("notifications/initialized", {})
+
+    def _stop_unlocked(self) -> None:
+        if self._proc is not None:
+            try:
+                if self._proc.stdin:
+                    self._proc.stdin.close()
+            except Exception:
+                pass
+            try:
+                self._proc.terminate()
+                self._proc.wait(timeout=1.5)
+            except Exception:
+                try:
+                    self._proc.kill()
+                except Exception:
+                    pass
+            self._proc = None
+
+    def close(self) -> None:
+        with self._lock:
+            self._stop_unlocked()
+
+    def _notify_unlocked(self, method: str, params: dict[str, Any]) -> None:
+        assert self._proc and self._proc.stdin
+        msg: dict[str, Any] = {"jsonrpc": "2.0", "method": method}
+        if params:
+            msg["params"] = params
+        self._proc.stdin.write(json.dumps(msg) + "\n")
+        self._proc.stdin.flush()
+
+    def _rpc_unlocked(self, method: str, params: dict[str, Any] | None) -> dict[str, Any]:
+        assert self._proc and self._proc.stdin and self._proc.stdout
+        req_id = self._next_id
+        self._next_id += 1
+        req: dict[str, Any] = {"jsonrpc": "2.0", "id": req_id, "method": method}
+        if params is not None:
+            req["params"] = params
+        self._proc.stdin.write(json.dumps(req) + "\n")
+        self._proc.stdin.flush()
+        while True:
+            line = self._proc.stdout.readline()
+            if not line:
+                raise EOFError(f"cua-driver mcp exited unexpectedly (socket={self.socket_path})")
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                msg = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if msg.get("id") == req_id:
+                return msg
+
+    def request(self, method: str, params: dict[str, Any] | None = None, retry_reconnect: bool = True) -> dict[str, Any]:
+        with self._lock:
+            if self._proc is None or self._proc.poll() is not None:
+                self._start()
+            try:
+                return self._rpc_unlocked(method, params)
+            except (EOFError, BrokenPipeError):
+                if not retry_reconnect:
+                    raise
+                self._start()
+                return self._rpc_unlocked(method, params)
+
+
+def _build_custom_tool_schemas() -> list[dict[str, Any]]:
+    decider_enum = list(VALID_DECIDER_MODES)
+    return [
+        {
+            "name": "cua_status",
+            "description": "Inspect CUA daemon health, Hyprland lanes, isolated agent workspaces, Tier-2 sandboxes, and pluggable decision model status.",
+            "inputSchema": {"type": "object", "properties": {}},
+        },
+        {
+            "name": "cua_launch_app",
+            "description": "Silently launch a desktop app onto an isolated Tier-1 named workspace (name:cua-<slot>) or inside a Tier-2 GPU nested Hyprland sandbox without stealing focus or shifting user workspaces.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "app": {"type": "string", "description": "Executable name, command, or .desktop app name."},
+                    "slot": {"type": "string", "description": "Optional workspace slot slug (Tier 1)."},
+                    "sandbox": {"type": "string", "description": "Optional Tier-2 sandbox name (auto-created if absent)."},
+                    "workspace": {"type": "string", "description": "Optional workspace inside the sandbox (default '1')."},
+                    "wait_sec": {"type": "number", "description": "Seconds to wait for window creation (default 8)."},
+                },
+                "required": ["app"],
+            },
+        },
+        {
+            "name": "cua_close_workspace",
+            "description": "Close all windows on an isolated Tier-1 agent workspace (name:cua-<slot>).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"slot": {"type": "string", "description": "Slot or workspace name to close."}},
+                "required": ["slot"],
+            },
+        },
+        {
+            "name": "cua_sandbox_create",
+            "description": "Create or reuse a Tier-2 GPU-accelerated nested Hyprland sandbox (HEADLESS-1 60Hz, private D-Bus/AT-SPI/XWayland, private Wayland + X11 cua-driver daemons) for Qt6 typing, Electron, Chromium, XWayland, or >2 concurrent agents.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "Unique sandbox slug."},
+                    "width": {"type": "integer", "description": "Virtual display width (default 1280)."},
+                    "height": {"type": "integer", "description": "Virtual display height (default 800)."},
+                },
+                "required": ["name"],
+            },
+        },
+        {
+            "name": "cua_sandbox_destroy",
+            "description": "Terminate a Tier-2 nested Hyprland sandbox and clean up its daemons and runtime files.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"name": {"type": "string", "description": "Sandbox slug to destroy."}},
+                "required": ["name"],
+            },
+        },
+        {
+            "name": "cua_sandbox_focus_workspace",
+            "description": "Switch the active workspace INSIDE a Tier-2 sandbox (never touches the user's host desktop).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "sandbox": {"type": "string"},
+                    "workspace": {"type": "string"},
+                },
+                "required": ["sandbox", "workspace"],
+            },
+        },
+        {
+            "name": "cua_decider_status",
+            "description": "Inspect the pluggable System-1 decision model router (hybrid / typesafe-jev / ollama / openai-compat / local-heuristic), backend availability, latency stats, and optional live ping or benchmark.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "ping": {"type": "boolean", "description": "Run a live latency health check against the active backend."},
+                    "backend": {"type": "string", "enum": decider_enum, "description": "Optional specific backend to ping."},
+                    "benchmark": {"type": "boolean", "description": "Run the 8-case System-1 comparison benchmark across available backends."},
+                },
+            },
+        },
+        {
+            "name": "cua_decider_set",
+            "description": "Switch the active System-1 decision model backend live (hybrid, typesafe-jev, ollama, openai-compat, or local-heuristic) and optionally configure model or endpoint URL.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "mode": {"type": "string", "enum": decider_enum},
+                    "primary": {"type": "string", "description": "Primary neural backend when mode=hybrid (auto | typesafe-jev | ollama | openai-compat)."},
+                    "model": {"type": "string", "description": "Optional model name for the selected backend."},
+                    "base_url": {"type": "string", "description": "Optional base URL for ollama or openai-compat."},
+                    "heuristic_bypass": {"type": "boolean", "description": "Enable <1ms local-heuristic fast-bypass in hybrid mode."},
+                },
+                "required": ["mode"],
+            },
+        },
+        {
+            "name": "cua_act",
+            "description": "Fast System-1 multi-step GUI executor powered by the active pluggable decision model + AT-SPI/CDP/adaptive dark-mode OCR. Completes multi-step clicks, tabs, toggles, and form typing in one call and returns a verified final screenshot.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "goal": {"type": "string", "description": "Clear goal or ordered steps to complete in the target window/tab."},
+                    "pid": {"type": "integer"},
+                    "window_id": {"type": "integer"},
+                    "target_id": {"type": "string"},
+                    "tab_id": {"type": "string"},
+                    "sandbox": {"type": "string"},
+                    "backend": {"type": "string", "enum": ["wayland", "x11"]},
+                    "decider": {"type": "string", "enum": decider_enum, "description": "Optional per-call decision model override."},
+                    "text_inputs": {"type": "object", "description": "Exact strings to type into fields (key -> value)."},
+                    "max_steps": {"type": "integer", "description": "Max System-1 steps (default 8, max 20)."},
+                    "use_ocr": {"type": "string", "enum": ["auto", "always", "never"]},
+                    "min_confidence": {"type": "number"},
+                    "done_threshold": {"type": "number"},
+                    "return_final_screenshot": {"type": "boolean"},
+                },
+                "required": ["goal"],
+            },
+        },
+        {
+            "name": "cua_locate",
+            "description": "Locate a UI control in 1 fast System-1 call via AT-SPI, Browser CDP, or adaptive dark-mode OCR.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "target": {"type": "string"},
+                    "pid": {"type": "integer"},
+                    "window_id": {"type": "integer"},
+                    "target_id": {"type": "string"},
+                    "tab_id": {"type": "string"},
+                    "sandbox": {"type": "string"},
+                    "backend": {"type": "string", "enum": ["wayland", "x11"]},
+                    "decider": {"type": "string", "enum": decider_enum},
+                    "use_ocr": {"type": "string", "enum": ["auto", "always", "never"]},
+                },
+                "required": ["target"],
+            },
+        },
+        {
+            "name": "cua_verify",
+            "description": "Verify a UI state condition in 1 fast System-1 Noul call with calibrated confidence.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "condition": {"type": "string"},
+                    "pid": {"type": "integer"},
+                    "window_id": {"type": "integer"},
+                    "target_id": {"type": "string"},
+                    "tab_id": {"type": "string"},
+                    "sandbox": {"type": "string"},
+                    "backend": {"type": "string", "enum": ["wayland", "x11"]},
+                    "decider": {"type": "string", "enum": decider_enum},
+                    "use_ocr": {"type": "string", "enum": ["auto", "always", "never"]},
+                    "return_screenshot": {"type": "boolean"},
+                },
+                "required": ["condition"],
+            },
+        },
+    ]
+
+
+class BridgeServer:
+    def __init__(self, extra_alias_prefix: str = ""):
+        hydrate_desktop_env()
+        tag = f"{os.getpid()}-{secrets.token_hex(2)}"
+        self.default_session = f"agent-{tag}"
+        self.default_cursor = f"cursor-{tag}"
+        self.default_slot = f"s-{tag}"
+        self.extra_alias_prefix = (extra_alias_prefix or "").strip().lower()
+        self.owned_main_sessions: set[str] = set()
+        self.tool_props: dict[str, set[str]] = {}
+        self.cached_tools: list[dict[str, Any]] | None = None
+        self.client_init_params: dict[str, Any] | None = None
+
+        ensure_main_daemon()
+        main_env = os.environ.copy()
+        main_env["CUA_DRIVER_RS_ENABLE_WAYLAND"] = "1"
+        main_env["CUA_DRIVER_FAST_PATH"] = "on"
+        self.main_child = McpChild(str(MAIN_SOCKET), main_env)
+        self.sandbox_children: dict[tuple[str, str], McpChild] = {}
+        self.router = DecisionRouter()
+        self.engine = SystemOneEngine(self.router)
+        self._cleaned = False
+
+        # Build alias lookup map if an optional prefix was requested via CLI/env
+        self._alias_to_canonical: dict[str, str] = {}
+        if self.extra_alias_prefix:
+            p = self.extra_alias_prefix
+            self._alias_to_canonical = {
+                f"{p}_cua_status": "cua_status",
+                f"{p}_launch_app": "cua_launch_app",
+                f"{p}_close_workspace": "cua_close_workspace",
+                f"{p}_sandbox_create": "cua_sandbox_create",
+                f"{p}_sandbox_destroy": "cua_sandbox_destroy",
+                f"{p}_sandbox_focus_workspace": "cua_sandbox_focus_workspace",
+                f"{p}_jev_status": "cua_decider_status",
+                f"{p}_jev_act": "cua_act",
+                f"{p}_jev_locate": "cua_locate",
+                f"{p}_jev_verify": "cua_verify",
+            }
+
+    def cleanup(self) -> None:
+        if self._cleaned:
+            return
+        self._cleaned = True
+        for sess in list(self.owned_main_sessions):
+            try:
+                self.main_child.request("tools/call", {"name": "end_session", "arguments": {"session": sess}}, retry_reconnect=False)
+            except Exception:
+                pass
+        self.main_child.close()
+        for child in self.sandbox_children.values():
+            child.close()
+        self.sandbox_children.clear()
+        try:
+            publish_telemetry_snapshot(self.router)
+        except Exception:
+            pass
+
+    def _get_sandbox_child(self, sandbox_name: str, backend: str = "wayland") -> McpChild:
+        backend = (backend or "wayland").lower()
+        key = (sandbox_name, backend)
+        existing = self.sandbox_children.get(key)
+        if existing is not None:
+            return existing
+        meta = load_sandbox(sandbox_name)
+        if not meta:
+            raise RuntimeError(f"Sandbox '{sandbox_name}' is not running; call cua_sandbox_create first.")
+        sock = meta.get("x11_socket") if backend == "x11" else meta.get("wl_socket")
+        if not sock:
+            raise RuntimeError(f"Sandbox '{sandbox_name}' does not have a '{backend}' cua-driver socket.")
+        child = McpChild(str(sock), sandbox_env(meta, backend), self.client_init_params)
+        self.sandbox_children[key] = child
+        return child
+
+    def _handle_tools_list(self) -> dict[str, Any]:
+        if self.cached_tools is not None:
+            return {"tools": self.cached_tools}
+        resp = self.main_child.request("tools/list", {})
+        native_tools = list((resp.get("result") or {}).get("tools") or [])
+        augmented: list[dict[str, Any]] = []
+        for t in native_tools:
+            t_copy = json.loads(json.dumps(t))
+            schema = t_copy.setdefault("inputSchema", {"type": "object", "properties": {}})
+            props = schema.setdefault("properties", {})
+            self.tool_props[t_copy["name"]] = set(props.keys())
+            props.setdefault("sandbox", {"type": "string", "description": "Optional Tier-2 sandbox slug."})
+            props.setdefault("backend", {"type": "string", "enum": ["wayland", "x11"], "description": "Sandbox backend."})
+            augmented.append(t_copy)
+
+        custom = _build_custom_tool_schemas()
+        augmented.extend(custom)
+
+        if self._alias_to_canonical:
+            by_name = {t["name"]: t for t in custom}
+            for alias, canonical in self._alias_to_canonical.items():
+                if canonical in by_name:
+                    cloned = json.loads(json.dumps(by_name[canonical]))
+                    cloned["name"] = alias
+                    augmented.append(cloned)
+
+        self.cached_tools = augmented
+        return {"tools": augmented}
+
+    def _call_native(self, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
+        args = dict(raw_args or {})
+        sandbox = args.pop("sandbox", None)
+        backend = args.pop("backend", "wayland")
+
+        if sandbox:
+            if not self.tool_props:
+                self._handle_tools_list()
+            accepted_sb = self.tool_props.get(name, set())
+            if "session" in accepted_sb and not args.get("session"):
+                args["session"] = self.default_session
+            if name in SANDBOX_FOREGROUND_INPUT_TOOLS and "delivery_mode" not in args:
+                if "delivery_mode" in accepted_sb or name in ("click", "type_text", "press_key", "hotkey", "right_click", "double_click", "scroll", "drag", "mouse_drag"):
+                    args["delivery_mode"] = "foreground"
+            child = self._get_sandbox_child(str(sandbox), str(backend or "wayland"))
+            resp = child.request("tools/call", {"name": name, "arguments": args})
+            return resp.get("result") or _text_result("Empty tool response from sandbox", is_error=True)
+
+        # Main desktop strict non-disruption guardrails
+        if name in BLOCKED_MAIN_TOOLS:
+            return _text_result(
+                {
+                    "error": f"Blocked `{name}` on the main desktop to avoid disturbing the user's active window/focus.",
+                    "hint": "Use Tier-1 background tools on a silent workspace (`cua_launch_app`), or create a Tier-2 sandbox (`cua_sandbox_create`) for full foreground interaction.",
+                },
+                is_error=True,
+            )
+
+        if args.get("delivery_mode") == "foreground":
+            return _text_result(
+                {
+                    "error": "Blocked `delivery_mode='foreground'` on the main desktop to protect the user's physical cursor and keyboard.",
+                    "hint": "Use default background mode on Tier 1, or pass `sandbox` for isolated foreground input inside a Tier-2 sandbox.",
+                },
+                is_error=True,
+            )
+
+        if name == "launch_app" and args.get("app"):
+            res = launch_isolated_app(str(args["app"]), slot=self.default_slot)
+            return _text_result(res, is_error=not res.get("ok"))
+
+        # Ensure tool_props populated
+        if not self.tool_props:
+            self._handle_tools_list()
+        accepted = self.tool_props.get(name, set())
+
+        if "session" in accepted and not args.get("session"):
+            args["session"] = self.default_session
+        if "cursor_id" in accepted and not args.get("cursor_id"):
+            args["cursor_id"] = self.default_cursor
+        if "delivery_mode" in accepted and name in SANDBOX_FOREGROUND_INPUT_TOOLS:
+            args["delivery_mode"] = "background"
+        if "foreground_fallback" in accepted:
+            args["foreground_fallback"] = False
+        if name == "start_session" and args.get("session"):
+            self.owned_main_sessions.add(str(args["session"]))
+        if args.get("session"):
+            self.owned_main_sessions.add(str(args["session"]))
+
+        # Execute with automatic lane-contention retry
+        for attempt in range(3):
+            resp = self.main_child.request("tools/call", {"name": name, "arguments": args})
+            result = resp.get("result") or {}
+            if not result.get("isError"):
+                if name == "end_session" and args.get("session"):
+                    self.owned_main_sessions.discard(str(args["session"]))
+                return result
+            err_txt = " ".join(c.get("text", "") for c in (result.get("content") or []) if c.get("type") == "text").lower()
+            if attempt < 2 and ("lane" in err_txt or "busy" in err_txt or "reserved" in err_txt or "capacity" in err_txt or "lease" in err_txt):
+                time.sleep(0.35 * (attempt + 1))
+                continue
+            return result
+        return _text_result("Tool call failed after retry", is_error=True)
+
+    def _handle_tool_call(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        canonical = self._alias_to_canonical.get(name, name)
+        try:
+            if canonical == "cua_status":
+                st = collect_status(self.router)
+                publish_telemetry_snapshot(self.router)
+                return _text_result(st)
+
+            if canonical == "cua_launch_app":
+                res = launch_isolated_app(
+                    str(args.get("app") or args.get("command") or ""),
+                    slot=str(args.get("slot") or self.default_slot),
+                    sandbox=args.get("sandbox"),
+                    workspace=args.get("workspace"),
+                    wait_sec=float(args.get("wait_sec") or 8.0),
+                )
+                return _text_result(res, is_error=not res.get("ok"))
+
+            if canonical == "cua_close_workspace":
+                return _text_result(close_agent_workspace(str(args["slot"])))
+
+            if canonical == "cua_sandbox_create":
+                res = create_sandbox(
+                    str(args["name"]),
+                    width=int(args.get("width") or 1280),
+                    height=int(args.get("height") or 800),
+                )
+                return _text_result(res)
+
+            if canonical == "cua_sandbox_destroy":
+                sb = str(args["name"])
+                for key in list(self.sandbox_children.keys()):
+                    if key[0] == sb:
+                        self.sandbox_children.pop(key).close()
+                return _text_result(destroy_sandbox(sb))
+
+            if canonical == "cua_sandbox_focus_workspace":
+                return _text_result(focus_sandbox_workspace(str(args["sandbox"]), str(args["workspace"])))
+
+            if canonical == "cua_decider_status":
+                out: dict[str, Any] = self.router.status()
+                if args.get("ping"):
+                    out["ping"] = self.router.ping(args.get("backend"))
+                if args.get("benchmark"):
+                    out["benchmark"] = run_decider_benchmark(self.router)
+                return _text_result(out)
+
+            if canonical == "cua_decider_set":
+                mode = str(args.get("mode") or "").strip().lower()
+                if mode not in VALID_DECIDER_MODES:
+                    return _text_result({"error": f"Invalid mode {mode!r}; expected {VALID_DECIDER_MODES}"}, is_error=True)
+                cfg = load_config()
+                dcfg = cfg["decider"]
+                dcfg["mode"] = mode
+                if args.get("primary"):
+                    dcfg["primary"] = str(args["primary"]).strip().lower()
+                if "heuristic_bypass" in args and args["heuristic_bypass"] is not None:
+                    dcfg["heuristic_bypass"] = bool(args["heuristic_bypass"])
+                if args.get("model"):
+                    m = str(args["model"]).strip()
+                    if mode == "typesafe-jev":
+                        dcfg["typesafe"]["model"] = m
+                    elif mode == "ollama":
+                        dcfg["ollama"]["model"] = m
+                    elif mode == "openai-compat":
+                        dcfg["openai_compat"]["model"] = m
+                if args.get("base_url"):
+                    u = str(args["base_url"]).strip()
+                    validate_endpoint_url(u)
+                    if mode == "ollama":
+                        dcfg["ollama"]["base_url"] = u
+                    elif mode == "openai-compat":
+                        dcfg["openai_compat"]["base_url"] = u
+                save_config(cfg)
+                self.router.reload_if_changed()
+                publish_telemetry_snapshot(self.router)
+                return _text_result({"ok": True, "decider": self.router.status()})
+
+            if canonical == "cua_act":
+                summary, img = self.engine.act(self._call_native, args)
+                return _text_result(summary, extra_content=[img] if img else None)
+
+            if canonical == "cua_locate":
+                return _text_result(self.engine.locate(self._call_native, args))
+
+            if canonical == "cua_verify":
+                summary, img = self.engine.verify(self._call_native, args)
+                return _text_result(summary, extra_content=[img] if img else None)
+
+            return self._call_native(name, args)
+        except Exception as exc:
+            return _text_result({"error": str(exc)}, is_error=True)
+
+    def serve_stdio(self) -> None:
+        atexit.register(self.cleanup)
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            signal.signal(sig, lambda _s, _f: (self.cleanup(), sys.exit(0)))
+
+        for raw_line in sys.stdin:
+            line = raw_line.strip()
+            if not line:
+                continue
+            try:
+                req = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+
+            req_id = req.get("id")
+            method = req.get("method")
+            params = req.get("params") or {}
+
+            # Notifications carry no id and expect no reply
+            if req_id is None:
+                continue
+
+            try:
+                if method == "initialize":
+                    self.client_init_params = params
+                    self.main_child.client_init_params = params
+                    resp = self.main_child.request("initialize", params)
+                    result = resp.get("result") or {
+                        "protocolVersion": "2024-11-05",
+                        "capabilities": {"tools": {}},
+                        "serverInfo": {"name": "omarchy-agent-cua", "version": "1.0.0"},
+                    }
+                    result["serverInfo"] = {"name": "omarchy-agent-cua", "version": "1.0.0"}
+                    reply: dict[str, Any] = {"jsonrpc": "2.0", "id": req_id, "result": result}
+                elif method == "ping":
+                    reply = {"jsonrpc": "2.0", "id": req_id, "result": {}}
+                elif method == "tools/list":
+                    reply = {"jsonrpc": "2.0", "id": req_id, "result": self._handle_tools_list()}
+                elif method == "tools/call":
+                    tname = str(params.get("name") or "")
+                    targs = params.get("arguments") or {}
+                    reply = {"jsonrpc": "2.0", "id": req_id, "result": self._handle_tool_call(tname, targs)}
+                else:
+                    resp = self.main_child.request(str(method), params)
+                    reply = {"jsonrpc": "2.0", "id": req_id}
+                    if "error" in resp:
+                        reply["error"] = resp["error"]
+                    else:
+                        reply["result"] = resp.get("result", {})
+            except Exception as exc:
+                reply = {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32000, "message": str(exc)}}
+
+            sys.stdout.write(json.dumps(reply) + "\n")
+            sys.stdout.flush()
+
+
+def run_bridge(extra_alias_prefix: str = "") -> None:
+    prefix = extra_alias_prefix or os.environ.get("OMARCHY_CUA_ALIAS_PREFIX", "")
+    server = BridgeServer(extra_alias_prefix=prefix)
+    try:
+        server.serve_stdio()
+    finally:
+        server.cleanup()
