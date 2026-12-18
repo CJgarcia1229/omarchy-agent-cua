@@ -203,6 +203,8 @@ def _build_custom_tool_schemas() -> list[dict[str, Any]]:
                     "sandbox": {"type": "string", "description": "Optional Tier-2 sandbox slug (recommended; auto-created if absent)."},
                     "url": {"type": "string", "description": "Optional URL (http:// or https://) to open immediately."},
                     "profile_name": {"type": "string", "description": "Optional named reusable isolated profile (defaults to throwaway isolated_new)."},
+                    "session": {"type": "string", "description": "Optional named agent cursor/session label for multi-agent color-coded tracking."},
+                    "show_cursor": {"type": "boolean", "description": "Enable animated glowing agent cursor overlay inside the sandbox."},
                 },
             },
         },
@@ -290,6 +292,7 @@ def _build_custom_tool_schemas() -> list[dict[str, Any]]:
                     "tab_id": {"type": "string"},
                     "sandbox": {"type": "string"},
                     "backend": {"type": "string", "enum": ["wayland", "x11"]},
+                    "session": {"type": "string", "description": "Optional named agent cursor/session label for multi-agent color-coded tracking."},
                     "decider": {"type": "string", "enum": decider_enum, "description": "Optional per-call decision model override."},
                     "text_inputs": {"type": "object", "description": "Exact strings to type into fields (key -> value)."},
                     "max_steps": {"type": "integer", "description": "Max System-1 steps (default 8, max 20)."},
@@ -540,13 +543,31 @@ class BridgeServer:
 
             if canonical == "cua_launch_browser":
                 sb = args.get("sandbox")
+                sb_meta = None
                 if sb:
-                    create_sandbox(str(sb))
+                    sb_meta = create_sandbox(str(sb), show_cursor=bool(args.get("show_cursor", False)))
+                sess = str(args.get("session") or "").strip() or None
+                route: dict[str, Any] = {}
+                if sb:
+                    route["sandbox"] = str(sb)
+                if sess:
+                    route["session"] = sess
+                    self._call_native("start_session", dict(route))
+                    if not sb_meta or sb_meta.get("show_cursor"):
+                        self._call_native(
+                            "set_agent_cursor_motion",
+                            {
+                                **route,
+                                "style": "signature_arc",
+                                "timing": "fixed",
+                                "glide_duration_ms": 115,
+                                "dwell_after_click_ms": 20,
+                                "effects": {"trail": "on", "glow": "on", "ripple": "on", "squish": "on"},
+                            },
+                        )
                 prof_name = str(args.get("profile_name") or "").strip()
                 prof_obj = {"mode": "isolated_named", "name": prof_name[:64]} if prof_name else {"mode": "isolated_new"}
-                prep_args: dict[str, Any] = {"allow_launch": True, "profile": prof_obj}
-                if sb:
-                    prep_args["sandbox"] = str(sb)
+                prep_args: dict[str, Any] = {**route, "allow_launch": True, "profile": prof_obj}
                 bp = self._call_native("browser_prepare", prep_args)
                 if bp.get("isError"):
                     return bp
@@ -562,9 +583,7 @@ class BridgeServer:
                     if wid:
                         break
                     time.sleep(0.08)
-                bs_args: dict[str, Any] = {"pid": pid, "window_id": wid, "snapshot_format": "semantic_v2"}
-                if sb:
-                    bs_args["sandbox"] = str(sb)
+                bs_args: dict[str, Any] = {**route, "pid": pid, "window_id": wid, "snapshot_format": "semantic_v2"}
                 bs = self._call_native("get_browser_state", bs_args)
                 bs_st = bs.get("structuredContent") or {}
                 tid = bs_st.get("target_id")
@@ -572,15 +591,14 @@ class BridgeServer:
                 tab_id = tabs[0].get("tab_id") if tabs else bs_st.get("tab_id")
                 url = str(args.get("url") or "").strip()
                 if url and tid and tab_id:
-                    nav_args: dict[str, Any] = {"target_id": tid, "tab_id": tab_id, "url": url}
-                    if sb:
-                        nav_args["sandbox"] = str(sb)
+                    nav_args: dict[str, Any] = {**route, "target_id": tid, "tab_id": tab_id, "url": url}
                     self._call_native("browser_navigate", nav_args)
                 publish_telemetry_snapshot(self.router)
                 return _text_result(
                     {
                         "ok": bool(tid and tab_id),
                         "sandbox": sb,
+                        "session": sess,
                         "pid": pid,
                         "window_id": wid,
                         "target_id": tid,

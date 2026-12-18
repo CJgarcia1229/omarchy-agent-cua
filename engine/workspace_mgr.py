@@ -295,6 +295,7 @@ def create_sandbox(name: str, *, width: int = 1280, height: int = 800, show_curs
   animations = {{ enabled = false }},
   decoration = {{ blur = {{ enabled = false }}, shadow = {{ enabled = false }} }},
   misc = {{ disable_hyprland_logo = true, disable_splash_rendering = true, force_default_wallpaper = 0 }},
+  cursor = {{ inactive_timeout = 0.25 }},
   ecosystem = {{ no_update_news = true, no_donation_nag = true }},
   xwayland = {{ enabled = true }},
 }})
@@ -376,6 +377,7 @@ exec setsid dbus-run-session -- bash -c '
         "pgid": pgid,
         "width": width,
         "height": height,
+        "show_cursor": bool(show_cursor),
         "created_at": round(time.time(), 2),
     }
 
@@ -412,7 +414,11 @@ exec setsid dbus-run-session -- bash -c '
             elif line.startswith("XAUTHORITY="):
                 base_meta["xauthority"] = line.split("=", 1)[1]
 
-    dwell = "0"
+    cursor_flags = (
+        ["--cursor-reduced-motion", "off", "--glide-ms", "120", "--dwell-ms", "20"]
+        if show_cursor
+        else ["--no-overlay", "--glide-ms", "0", "--dwell-ms", "0", "--cursor-reduced-motion", "on"]
+    )
 
     # Start sandbox Wayland cua-driver daemon
     wl_sock = rt_dir / "cua-wl.sock"
@@ -420,7 +426,7 @@ exec setsid dbus-run-session -- bash -c '
     wl_env = sandbox_env(base_meta, "wayland")
     with open(rt_dir / "cua-wl.log", "w", encoding="utf-8") as wl_log:
         wl_proc = subprocess.Popen(
-            ([CUA_BIN, "serve"] + ([] if show_cursor else ["--no-overlay", "--glide-ms", "0", "--cursor-reduced-motion", "on"]) + ["--dwell-ms", dwell, "--socket", str(wl_sock), "--pid-file", str(wl_pidf)]),
+            [CUA_BIN, "serve", *cursor_flags, "--socket", str(wl_sock), "--pid-file", str(wl_pidf)],
             env=wl_env,
             stdout=wl_log,
             stderr=subprocess.STDOUT,
@@ -443,7 +449,7 @@ exec setsid dbus-run-session -- bash -c '
         x11_env = sandbox_env(base_meta, "x11")
         with open(rt_dir / "cua-x11.log", "w", encoding="utf-8") as x11_log:
             x11_proc = subprocess.Popen(
-                [CUA_BIN, "serve", "--no-overlay", "--glide-ms", "0", "--dwell-ms", dwell, "--cursor-reduced-motion", "on", "--socket", str(x11_sock), "--pid-file", str(x11_pidf)],
+                [CUA_BIN, "serve", "--no-overlay", "--glide-ms", "0", "--dwell-ms", "0", "--cursor-reduced-motion", "on", "--socket", str(x11_sock), "--pid-file", str(x11_pidf)],
                 env=x11_env,
                 stdout=x11_log,
                 stderr=subprocess.STDOUT,
