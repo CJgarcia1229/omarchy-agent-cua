@@ -1039,6 +1039,9 @@ def _matches_forbidden_string(text: str, forbidden_multi: list[str], forbidden_s
     return None
 
 
+_STRUCTURAL_VALUE_KEYS = frozenset({"role", "source", "action", "type", "route", "kind", "direction", "slot", "slots", "key", "keys"})
+
+
 def _contains_forbidden_value(
     obj: Any,
     forbidden_multi: list[str],
@@ -1060,7 +1063,11 @@ def _contains_forbidden_value(
                         if val in low:
                             return val
                 continue
-            hit = _contains_forbidden_value(k, forbidden_multi, single_pats) or _contains_forbidden_value(v, forbidden_multi, single_pats)
+            # Dict keys and closed-vocabulary values (role/source/action/type/route/kind/...) are schema, never user
+            # text. Scanning them made a typed value such as "bob" refuse every recipe with a `combobox` target.
+            if k in _STRUCTURAL_VALUE_KEYS:
+                continue
+            hit = _contains_forbidden_value(v, forbidden_multi, single_pats)
             if hit:
                 return hit
         return None
@@ -1073,7 +1080,9 @@ def _contains_forbidden_value(
     return None
 
 
-def _scrub_forbidden_from_recipe(recipe: dict[str, Any], forbidden_raw: list[str]) -> dict[str, Any]:
+def _scrub_forbidden_from_recipe(
+    recipe: dict[str, Any], forbidden_raw: list[str], *, require_final_effect: bool = False
+) -> dict[str, Any]:
     """
     Ensure NO typed value (including 1-char inputs), URL query string, or
     sensitive/content-bearing row label is ever persisted in plaintext on disk.
@@ -1167,6 +1176,11 @@ def _scrub_forbidden_from_recipe(recipe: dict[str, Any], forbidden_raw: list[str
                 and not str(tgt.get("cdp_selector") or "").strip()
             ):
                 raise ValueError("Refusing to persist recipe step with empty target after scrubbing.")
+
+    # The final step must still carry at least one effect check after scrubbing (see TracingExecutor.finalize...)
+    steps_after = recipe.get("steps") or []
+    if require_final_effect and steps_after and not steps_after[-1].get("expect"):
+        raise ValueError("Refusing to persist recipe whose final step has no effect check.")
 
     # Refuse if a redacted content label leaked into goal_template
     gtpl_low = str(recipe.get("goal_template") or "").lower()
@@ -1458,8 +1472,12 @@ class MemoryStore:
         baseline_elapsed_ms: int = 0,
         baseline_decider_ms: int = 0,
         goal_template_override: str | None = None,
+        require_final_effect: bool = False,
     ) -> dict[str, Any]:
-        """Store or replace a verified recipe (scrubbing all typed values)."""
+        """Store or replace a verified recipe (scrubbing all typed values).
+
+        `require_final_effect`: refuse a recipe whose final step has no effect check left after scrubbing (replay could
+        not confirm the last action). The live recorder always sets it."""
         if len(str(goal or "")) > MAX_GOAL_LEN:
             raise ValueError("Goal exceeds maximum supported length for recording.")
         akey = app_identity_key(app_identity)
@@ -1586,7 +1604,7 @@ class MemoryStore:
                     "last_used_seq": seq,
                 },
             }
-            recipe = _scrub_forbidden_from_recipe(recipe, forbidden_vals)
+            recipe = _scrub_forbidden_from_recipe(recipe, forbidden_vals, require_final_effect=require_final_effect)
             doc["recipes"][rid] = recipe
             self._save_unlocked(doc)
             return recipe
@@ -2021,6 +2039,10 @@ def extract_browser_url_from_state(structured: dict[str, Any], tab_id: str | Non
                     return str(t["url"])
     if structured.get("url"):
         return str(structured["url"])
+    # cua-driver's semantic_v2 browser snapshot reports the URL under `page` (and not under `tabs`)
+    page = structured.get("page")
+    if isinstance(page, dict) and page.get("url"):
+        return str(page["url"])
     for t in structured.get("tabs") or []:
         if isinstance(t, dict) and t.get("active") and t.get("url"):
             return str(t["url"])
@@ -2312,8 +2334,9 @@ def _diff_step_expect(
         low = s.strip().lower()
         if low in before_set or len(low) > 60:
             continue
-        if any(f in low for f in forb_low):
-            continue
+        # A line such as "Status: Saved <typed value>" still proves the effect through its generic keyword; only the
+        # keyword is stored, never the line, so the typed value cannot leak. (Dropping these lines left recipes whose
+        # final click had no effect check at all.)
         for kw in ("exported", "saved", "submitted", "complete", "completed", "success", "created", "applied", "enabled", "disabled"):
             if kw in low:
                 expects.append({"type": "status_contains", "text": kw})
@@ -2338,6 +2361,8 @@ class TracingExecutor:
         recipe with missing steps is never recorded.
     """
 
+    EFFECT_SETTLE_S = 1.2
+
     def __init__(self, inner: ToolExecutor, params: dict[str, Any]):
         self._inner = inner
         self._params = dict(params or {})
@@ -2350,6 +2375,8 @@ class TracingExecutor:
         self.unrecordable_action = False
         self.unrecordable_action_name = ""
         self.trace_error: str | None = None
+        self.nonreplayable_reason: str = ""
+        self.final_step_unverified = False
 
         self.last_cands: list[dict[str, Any]] = []
         self.last_status: list[str] = []
@@ -2752,7 +2779,7 @@ class TracingExecutor:
                         **route,
                         "pid": int(self._params["pid"]),
                         "window_id": int(self._params["window_id"]),
-                        "tree_format": "elements",
+                        "tree_format": "both",  # status text lives only in the markdown rendering
                         "include_screenshot": False,
                         "max_elements": 250,
                     },
@@ -2773,6 +2800,51 @@ class TracingExecutor:
         clauses = _split_goal_clauses(goal)
         norm_clauses = [parameterize_goal(cl, text_inputs=self.text_inputs, observed_typed=self.observed_typed)[0] for cl in clauses]
 
+        # A background window can handle the last click a few hundred ms after the driver returned, so the loop's final
+        # read may predate the effect. Without an observable effect the final step cannot be replayed with confidence
+        # (and the recipe would be refused), so give the effect a short window to show up before deciding.
+        if self.recorded_actions:
+            last_rec = self.recorded_actions[-1]
+
+            def _last_effects(cands: list[dict[str, Any]], status: list[str]) -> list[dict[str, Any]]:
+                return _diff_step_expect(
+                    last_rec["action"],
+                    last_rec.get("target"),
+                    last_rec.get("slot"),
+                    last_rec.get("before_cands") or [],
+                    cands or [],
+                    last_rec.get("before_status") or [],
+                    status or [],
+                    forbidden_vals,
+                )
+
+            route_p = {k: self._params[k] for k in ("sandbox", "backend", "session") if self._params.get(k)}
+            deadline = time.perf_counter() + self.EFFECT_SETTLE_S
+            while not _last_effects(last_rec.get("after_cands") if last_rec.get("after_cands") is not None else final_cands, last_rec.get("after_status") if last_rec.get("after_status") is not None else final_status) and time.perf_counter() < deadline:
+                time.sleep(0.12)
+                if self.is_browser:
+                    res_p = self._inner(
+                        "get_browser_state",
+                        {**route_p, "target_id": self._params["target_id"], "tab_id": self._params["tab_id"], "snapshot_format": "semantic_v2", "include_screenshot": False},
+                    )
+                    if res_p.get("isError"):
+                        break
+                    st_p = res_p.get("structuredContent") or {}
+                    c_p, s_p = index_browser_elements(st_p)
+                    final_url = extract_browser_url_from_state(st_p, self._params.get("tab_id")) or final_url
+                elif self._params.get("pid") and self._params.get("window_id"):
+                    res_p = self._inner(
+                        "get_window_state",
+                        {**route_p, "pid": int(self._params["pid"]), "window_id": int(self._params["window_id"]), "tree_format": "both", "include_screenshot": False, "max_elements": 250},
+                    )
+                    if res_p.get("isError"):
+                        break
+                    c_p, s_p = index_desktop_elements(res_p.get("structuredContent") or {})
+                else:
+                    break
+                final_cands, final_status = c_p, s_p
+                last_rec["after_cands"], last_rec["after_status"] = list(c_p), list(s_p)
+
         steps: list[dict[str, Any]] = []
         post_conditions: list[dict[str, Any]] = []
 
@@ -2781,9 +2853,16 @@ class TracingExecutor:
             target = rec.get("target")
             # Every targeted action must have a semantic target (no blind pixel replays!)
             if action in ("click", "set_value", "type_text", "browser_click", "browser_type", "browser_select"):
+                if isinstance(target, dict) and (target.get("source") == "ocr" or target.get("role") == "ocr_text"):
+                    # The loop located this control by OCR/pixels (no accessibility element). Replay resolves targets
+                    # against the live accessibility/CDP tree only, so such a recipe can never replay: every later
+                    # "hit" would burn a probe + failed lookup, then fall back. Do not record it.
+                    self.nonreplayable_reason = "ocr_target_not_replayable"
+                    return [], [], False
                 if not isinstance(target, dict) or (
                     not target.get("name") and not target.get("name_hash") and not target.get("cdp_selector")
                 ):
+                    self.nonreplayable_reason = "unnamed_or_pixel_target"
                     return [], [], False
 
             after_c = rec.get("after_cands") if rec.get("after_cands") is not None else final_cands
@@ -2824,6 +2903,11 @@ class TracingExecutor:
                     if ex not in post_conditions:
                         post_conditions.append(ex)
             steps.append(step_obj)
+
+        # Replay cannot reproduce the loop's own completion evidence. If the final action leaves no observable,
+        # privacy-safe trace in the UI, a replay would report success for an action it never confirmed. The caller
+        # refuses to record in that case (checked after the destructive-action guard so that reason keeps priority).
+        self.final_step_unverified = bool(steps) and not steps[-1].get("expect")
 
         # If browser navigated to a new normalized path, include url_pattern post-condition
         if self.is_browser and final_url:
@@ -3026,9 +3110,12 @@ def _build_run_steps_payload(
         "window_id": wid,
         "steps": batch_steps,
         "observe": {
-            "tree_format": "elements",
+            "tree_format": "both",
             "include_screenshot": bool(want_final_shot),
             "max_elements": 250,
+            # `since: null` asks for the FULL tree. Without it cua-driver returns only the elements that changed since
+            # the previous snapshot, so absence checks in the post-condition see a partial tree ("missing:Details").
+            "since": None,
         },
     }
     if not params.get("sandbox"):
@@ -3139,9 +3226,14 @@ class MuscleMemoryController:
                     **route,
                     "pid": int(params["pid"]),
                     "window_id": int(params["window_id"]),
-                    "tree_format": "elements",
+                    # "both": the text-only labels (status lines such as "Saved ...") exist only in the markdown rendering;
+                    # tree_format "elements" drops them, so status_contains checks could never succeed.
+                    "tree_format": "both",
                     "include_screenshot": False,
                     "max_elements": 250,
+                    # A window without an accessibility tree (canvas, OCR-only toolkit) makes the driver wait ~480 ms for
+                    # one; cap the probe so a cache lookup never costs more than a quarter second. A miss is fail-open.
+                    "timeout_ms": 250,
                 },
             )
             if res.get("isError"):
@@ -3184,6 +3276,45 @@ class MuscleMemoryController:
                 return c
         return None
 
+    POST_CONDITION_SETTLE_S = 1.5
+    POST_CONDITION_POLL_S = 0.12
+
+    @staticmethod
+    def _final_checks(recipe: dict[str, Any]) -> list[dict[str, Any]]:
+        """Recipe post_condition plus the final step's own effect checks (deduplicated)."""
+        checks: list[dict[str, Any]] = []
+        for c in list(recipe.get("post_condition") or []) + list((recipe.get("steps") or [{}])[-1].get("expect") or []):
+            if isinstance(c, dict) and c not in checks:
+                checks.append(c)
+        return checks
+
+    def _poll_final_checks(
+        self,
+        exec_tool: ToolExecutor,
+        params: dict[str, Any],
+        checks: list[dict[str, Any]],
+        bound_slots: dict[str, str],
+        cands: list[dict[str, Any]],
+        status: list[str],
+        url: str,
+    ) -> tuple[bool, str]:
+        """
+        Verify the end state, re-observing for a short settle window. A background window can handle the last click
+        a few hundred ms AFTER the driver returned (measured ~200 ms on a hidden GTK workspace), so a single read
+        straight after the final action would either miss a real success or - worse - accept a missing effect.
+        """
+        ok, reason = verify_expect_checks(checks, cands, status, bound_slots, url)
+        deadline = time.perf_counter() + self.POST_CONDITION_SETTLE_S
+        while not ok and time.perf_counter() < deadline:
+            time.sleep(self.POST_CONDITION_POLL_S)
+            probe = self._probe_current_context(exec_tool, params)
+            if not probe.get("ok"):
+                continue
+            ok, reason = verify_expect_checks(
+                checks, probe.get("candidates") or [], probe.get("status_lines") or [], bound_slots, str(probe.get("url") or "")
+            )
+        return ok, reason
+
     def _replay_desktop_batched(
         self,
         exec_tool: ToolExecutor,
@@ -3193,6 +3324,7 @@ class MuscleMemoryController:
         initial_ctx: dict[str, Any],
         *,
         want_final_shot: bool,
+        stale_retries_left: int = 2,
     ) -> dict[str, Any]:
         """
         Replay a desktop recipe in ONE `run_steps` call after verifying step 0's
@@ -3227,7 +3359,12 @@ class MuscleMemoryController:
 
         # If mock/driver does not implement run_steps, fall back cleanly to step-by-step replay
         err_blob = " ".join(c.get("text", "") for c in (res.get("content") or []) if c.get("type") == "text").lower()
-        if res.get("isError") and ("unknown tool" in err_blob or "not found" in err_blob or "unsupported" in err_blob):
+        # cua-driver reports a failed batch as isError WITH a structured per-step report (executed / failed_step / steps).
+        # Only a result without that report means "run_steps itself is unavailable". Matching words such as "not found"
+        # in the text would misread an ordinary missing-element failure as "unsupported" and re-run the whole recipe
+        # step by step after part of it had already executed.
+        has_batch_report = any(k in st for k in ("executed", "failed_step", "steps"))
+        if res.get("isError") and not has_batch_report and ("unknown tool" in err_blob or "unsupported" in err_blob or "not found" in err_blob):
             return {"unsupported": True}
 
         step_results = st.get("steps") or []
@@ -3239,7 +3376,11 @@ class MuscleMemoryController:
             failed_logical = 0
             if isinstance(failed_sub, int) and 0 <= failed_sub < len(sub_to_logical):
                 failed_logical = sub_to_logical[failed_sub]
-                if failed_sub < len(step_results) and isinstance(step_results[failed_sub], dict):
+                for cand_sr in step_results:
+                    if isinstance(cand_sr, dict) and cand_sr.get("index") == failed_sub:
+                        failed_sr = cand_sr
+                        break
+                if failed_sr is None and failed_sub < len(step_results) and isinstance(step_results[failed_sub], dict):
                     failed_sr = step_results[failed_sub]
                 phase = str((failed_sr or {}).get("phase") or "").strip().lower()
                 action_ran = phase in ("expect", "verify") or bool((failed_sr or {}).get("action_ok"))
@@ -3264,10 +3405,57 @@ class MuscleMemoryController:
             else:
                 completed_logical = 0
 
-            fail_detail = st.get("error") or err_blob[:160] or f"step_{failed_logical}:run_steps_failed"
+            # Documented failure schema (verified live): top-level {ok:false, executed, failed_step, steps:[...]} where the
+            # failing entry carries {index, ok:false, phase: find|action|expect, code, message}.
+            if (
+                failed_sr is not None
+                and str(failed_sr.get("code") or "").lower() == "stale_observation"
+                and stale_retries_left > 0
+                and 0 <= completed_logical < len(steps)
+            ):
+                # "The window changed since your last read, so nothing was sent": nothing ran for that step. Re-read and
+                # continue from exactly that step (never from the start).
+                fresh = self._probe_current_context(exec_tool, params)
+                if fresh.get("ok"):
+                    done_trace = [
+                        {
+                            "step": i + 1,
+                            "backend": "trace-memory",
+                            "action_kind": steps[i].get("action"),
+                            "target_label": (steps[i].get("target") or {}).get("name"),
+                            "exec_ok": True,
+                            "route": "run_steps",
+                        }
+                        for i in range(completed_logical)
+                    ]
+                    inner = self._replay_desktop_batched(
+                        exec_tool,
+                        params,
+                        {**recipe, "steps": steps[completed_logical:]},
+                        bound_slots,
+                        fresh,
+                        want_final_shot=want_final_shot,
+                        stale_retries_left=stale_retries_left - 1,
+                    )
+                    if inner.get("unsupported"):
+                        return {"ok": False, "replayed_steps": completed_logical, "reason": "stale_observation:retry_unsupported", "trace": done_trace, "image": None}
+                    inner_trace = []
+                    for t in inner.get("trace") or []:
+                        t = dict(t)
+                        if isinstance(t.get("step"), int):
+                            t["step"] += completed_logical
+                        inner_trace.append(t)
+                    return {
+                        **inner,
+                        "replayed_steps": completed_logical + _safe_int(inner.get("replayed_steps"), 0),
+                        "trace": done_trace + inner_trace,
+                    }
+
+            fail_detail = str(st.get("code") or "") or err_blob[:160] or f"step_{failed_logical}:run_steps_failed"
             if failed_sr is not None:
                 phase_lbl = failed_sr.get("phase") or "action"
-                fail_detail = f"step_{failed_logical}:{phase_lbl}:{failed_sr.get('error') or 'failed'}"
+                detail = failed_sr.get("code") or failed_sr.get("error") or "failed"
+                fail_detail = f"step_{failed_logical}:{phase_lbl}:{sanitize_short_label(str(detail), 60)}"
 
             trace = [
                 {
@@ -3301,7 +3489,15 @@ class MuscleMemoryController:
                 final_img = c
                 break
 
-        if isinstance(obs_st, dict) and "elements" in obs_st:
+        obs_is_partial = isinstance(obs_st, dict) and (
+            str(obs_st.get("since_status") or "").lower() == "diff"
+            or (
+                isinstance(obs_st.get("total_element_count"), int)
+                and isinstance(obs_st.get("elements"), list)
+                and obs_st["total_element_count"] > len(obs_st["elements"])
+            )
+        )
+        if isinstance(obs_st, dict) and "elements" in obs_st and not obs_is_partial:
             final_cands, final_status = index_desktop_elements(obs_st)
         else:
             # One lightweight observation if run_steps omitted inline observe elements
@@ -3309,11 +3505,8 @@ class MuscleMemoryController:
             final_cands = probe.get("candidates") or []
             final_status = probe.get("status_lines") or []
 
-        post_ok, post_reason = verify_expect_checks(
-            recipe.get("post_condition") or [],
-            final_cands,
-            final_status,
-            bound_slots,
+        post_ok, post_reason = self._poll_final_checks(
+            exec_tool, params, self._final_checks(recipe), bound_slots, final_cands, final_status, ""
         )
         trace = [
             {
@@ -3372,6 +3565,7 @@ class MuscleMemoryController:
         cur_url = str(initial_ctx.get("url") or "")
         trace: list[dict[str, Any]] = []
         snapshot_dirty = False
+        deferred_expects: list[dict[str, Any]] = []
 
         def _sync_progress(done_steps: int) -> None:
             if progress_out is not None:
@@ -3430,10 +3624,26 @@ class MuscleMemoryController:
             if is_browser:
                 tid, tab = params["target_id"], params["tab_id"]
                 if action == "browser_click":
-                    exec_res = exec_tool(
-                        "browser_click",
-                        {**route, "target_id": tid, "tab_id": tab, "ref": live_cand["ref"], "input_route": "dom_event"},
-                    )
+                    exec_res = {"isError": True}
+                    if params.get("sandbox"):
+                        # Same route the normal loop uses inside a private sandbox: trusted input avoids dom_event's
+                        # ~430 ms read-back stall (measured: replay clicks were 8x slower than the loop's).
+                        exec_res = exec_tool(
+                            "browser_click",
+                            {
+                                **route,
+                                "target_id": tid,
+                                "tab_id": tab,
+                                "ref": live_cand["ref"],
+                                "input_route": "trusted",
+                                "delivery_mode": "foreground",
+                            },
+                        )
+                    if exec_res.get("isError"):
+                        exec_res = exec_tool(
+                            "browser_click",
+                            {**route, "target_id": tid, "tab_id": tab, "ref": live_cand["ref"], "input_route": "dom_event"},
+                        )
                     snapshot_dirty = True
                 elif action == "browser_type":
                     val = bound_slots.get(str(st.get("slot") or ""))
@@ -3441,7 +3651,16 @@ class MuscleMemoryController:
                         return {"ok": False, "replayed_steps": i, "reason": f"step_{i}:unbound_slot", "trace": trace, "image": None}
                     exec_res = exec_tool(
                         "browser_type",
-                        {**route, "target_id": tid, "tab_id": tab, "ref": live_cand["ref"], "text": val, "replace": True},
+                        {
+                            **route,
+                            "target_id": tid,
+                            "tab_id": tab,
+                            "ref": live_cand["ref"],
+                            "text": val,
+                            # replace only when the field already holds text (as the normal loop does); an unconditional
+                            # replace measured ~100 ms slower per field
+                            "replace": bool(live_cand.get("value")),
+                        },
                     )
                     # Batch consecutive browser_type/browser_select steps on the same snapshot!
                     next_act = str(steps[i + 1].get("action") or "") if i + 1 < len(steps) else ""
@@ -3558,7 +3777,15 @@ class MuscleMemoryController:
             _sync_progress(i + 1)
 
             # Verify step-level expected state change when non-batched or click/navigation
-            step_expects = st.get("expect") or []
+            step_expects = list(st.get("expect") or [])
+            if step_expects and not snapshot_dirty:
+                # Consecutive typed/selected fields share one snapshot; keep their value checks and verify them
+                # together with the next refresh instead of silently skipping them.
+                deferred_expects.extend(step_expects)
+                step_expects = []
+            elif deferred_expects and snapshot_dirty:
+                step_expects = deferred_expects + step_expects
+                deferred_expects = []
             if step_expects and snapshot_dirty:
                 if not refresh_state():
                     return {"ok": False, "replayed_steps": i + 1, "reason": f"step_{i}:post_observe_failed", "trace": trace, "image": None}
@@ -3573,24 +3800,28 @@ class MuscleMemoryController:
                     }
 
         # Final post-condition verification
-        if snapshot_dirty or recipe.get("post_condition"):
+        # Reuse the observation taken right after the last step when it is still current (no second round-trip).
+        if deferred_expects:
             if not refresh_state():
                 return {"ok": False, "replayed_steps": len(steps), "reason": "post_observe_failed", "trace": trace, "image": None}
-            post_ok, post_reason = verify_expect_checks(
-                recipe.get("post_condition") or [],
-                cur_cands,
-                cur_status,
-                bound_slots,
-                cur_url,
-            )
-            if not post_ok:
-                return {
-                    "ok": False,
-                    "replayed_steps": len(steps),
-                    "reason": f"post_condition:{post_reason}",
-                    "trace": trace,
-                    "image": None,
-                }
+            ok_exp, exp_reason = verify_expect_checks(deferred_expects, cur_cands, cur_status, bound_slots, cur_url)
+            if not ok_exp:
+                return {"ok": False, "replayed_steps": len(steps), "reason": f"final:{exp_reason}", "trace": trace, "image": None}
+            deferred_expects = []
+            snapshot_dirty = False
+        if snapshot_dirty and not refresh_state():
+            return {"ok": False, "replayed_steps": len(steps), "reason": "post_observe_failed", "trace": trace, "image": None}
+        post_ok, post_reason = self._poll_final_checks(
+            exec_tool, params, self._final_checks(recipe), bound_slots, cur_cands, cur_status, cur_url
+        )
+        if not post_ok:
+            return {
+                "ok": False,
+                "replayed_steps": len(steps),
+                "reason": f"post_condition:{post_reason}",
+                "trace": trace,
+                "image": None,
+            }
 
         final_img = self._take_screenshot(exec_tool, params) if want_final_shot else None
         return {
@@ -3819,6 +4050,43 @@ class MuscleMemoryController:
                             path=self.telemetry_path,
                         )
 
+                        n_recipe_steps = len(recipe.get("steps") or [])
+                        if n_recipe_steps and replayed_steps >= n_recipe_steps:
+                            # Every recorded action already ran; only the end-state check failed. There is nothing left
+                            # to do, so handing the goal back to the loop would make it act on a finished task (it was
+                            # observed re-clicking the form fields). Report honestly instead of repeating anything.
+                            unconfirmed: dict[str, Any] = {
+                                "status": "unconfirmed",
+                                "reason": (
+                                    f"Replayed all {n_recipe_steps} recorded steps of recipe {rid}, but the expected end state "
+                                    f"was not confirmed ({sanitize_short_label(fail_reason, 120)}). Nothing was repeated."
+                                ),
+                                "steps_executed": replayed_steps,
+                                "decider_mode": "trace-memory",
+                                "backends_used": ["trace-memory"],
+                                "bypass_hits": replayed_steps,
+                                "total_decider_ms": 0,
+                                "total_ocr_ms": 0,
+                                "elapsed_ms": replay_ms,
+                                "trace": rep.get("trace") or [],
+                            }
+                            self._attach_memory_meta(
+                                unconfirmed,
+                                mode=mode,
+                                hit=True,
+                                match_type=match_type,
+                                match_score=match_score,
+                                recipe_id=rid,
+                                steps_replayed=replayed_steps,
+                                steps_decided=0,
+                                time_saved_ms=0,
+                                fallback=True,
+                                fallback_reason=fail_reason,
+                                quarantined=quarantined_now,
+                                error="; ".join(memory_errors) if memory_errors else None,
+                            )
+                            return unconfirmed, rep.get("image")
+
                         fb_params = dict(params)
                         try:
                             rem_goal, rem_texts = _build_remaining_goal(
@@ -3929,6 +4197,8 @@ class MuscleMemoryController:
                     if not (verified_ok and steps):
                         if tracer.desktop_browser_detected:
                             record_skip_reason = "desktop_browser_requires_cdp"
+                        elif tracer.nonreplayable_reason:
+                            record_skip_reason = tracer.nonreplayable_reason
                         else:
                             record_skip_reason = "unverified_or_non_semantic"
                     else:
@@ -3939,6 +4209,8 @@ class MuscleMemoryController:
                                 all_destructive.append(h)
                         if all_destructive and not allow_destructive:
                             record_skip_reason = "destructive_action"
+                        elif tracer.final_step_unverified:
+                            record_skip_reason = "final_step_has_no_effect_check"
                         else:
                             try:
                                 rec = self.store.record(
@@ -3950,6 +4222,7 @@ class MuscleMemoryController:
                                     observed_typed=tracer.observed_typed,
                                     baseline_elapsed_ms=_safe_int(summary.get("elapsed_ms"), 0),
                                     baseline_decider_ms=_safe_int(summary.get("total_decider_ms"), 0),
+                                    require_final_effect=True,
                                 )
                                 recorded = True
                                 recorded_id = str(rec["id"])

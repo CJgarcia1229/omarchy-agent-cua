@@ -1,181 +1,170 @@
-# Benchmarks & Verification
+# Benchmarks and verification
 
-All measurements below were collected on **2026-12-18** over **5 repetitions** (`n=5`) per benchmark row and decider. Raw machine-readable outputs are committed in [benchmarks/results.json](../benchmarks/results.json) (aggregated from `decider_core.json`, `e2e_core.json`, `e2e_scaling.json`, and `capabilities.json`).
+Every number in the README and in this file comes from a JSON file in [benchmarks/](../benchmarks/). All runs were made on **2026-12-18** on one machine. The machine was shared with other work during the runs (load average roughly 10 to 22 during the final scaling run), so absolute times are noisy and **speed-ups are indicative, not guaranteed.** Failed runs are kept in every median, range and pass rate. Sample sizes are small: n=5 per end-to-end row, a single pass for the decider set.
 
-## Test Environment
+## Test environment
 
-| Component | Version / Spec |
+| Component | Version / spec |
 |---|---|
 | CPU | Intel Core i7-9700F (8 cores @ 3.00 GHz) |
-| GPU | NVIDIA GeForce RTX 2060 SUPER (8 GiB VRAM; ~2.5 GiB free during desktop use) |
-| Memory | 62 GiB RAM |
-| OS / Compositor | Omarchy 4 (Linux) · Hyprland `0.57.2` |
-| CUA Runtime | `cua-driver 0.47.5` (`protocol v3`, 2 hardware agent seats, `CUA_DRIVER_FAST_PATH=on`, `--glide-ms 0 --dwell-ms 0 --cursor-reduced-motion on`) |
-| Browser | Google Chrome `159.0.8154.112` |
+| GPU | NVIDIA GeForce RTX 2060 SUPER (8 GiB; about 2.5 GiB free during desktop use) |
+| Memory | 62 GiB |
+| OS / compositor | Omarchy 4 (Linux), Hyprland 0.57.2 |
+| Driver | `cua-driver 0.47.5` (protocol v3, 2 hardware agent seats, `CUA_DRIVER_FAST_PATH=on`, `--glide-ms 0 --dwell-ms 0 --cursor-reduced-motion on`) |
+| Browser | Google Chrome 159.0.8154.112 |
 
-![Measured System-1 and Live Isolated E2E Benchmarks](../assets/benchmarks.png)
+![Before/after benchmark chart](../assets/benchmarks.png)
 
-Regenerate the chart directly from raw JSON:
+Regenerate the chart from the raw JSON (it reads `e2e_core`, `final_e2e`, `e2e_scaling`, `final_scaling`, `decider_blind_v2_baseline`, `decider_blind_v2_after`, and `results.json` for the environment text):
 
 ```bash
-python3 scripts/render_benchmarks_chart.py benchmarks/results.json assets/benchmarks.png
+python3 scripts/render_benchmarks_chart.py benchmarks assets/benchmarks.png
 ```
+
+## History: what was removed
+
+Earlier revisions of these docs quoted single-run timings and a "speed-up versus a vision agent" estimate. **Both were removed.** The single-run numbers were not repeated, and the vision-loop figure was never measured: no vision endpoint was available and a local vision model timed out on the available VRAM. No screenshot-per-step vision baseline has been measured, so no comparison with vision agents is claimed anywhere. A runnable script, [tests/vision_baseline.py](../tests/vision_baseline.py), exists for anyone who wants to measure one.
+
+Likewise, the first small decider suites (8 tuned cases and 36 development cases) and a first 60-case blind set were used while developing the rule-based scorer. They are development material, not headline numbers, and are not reported here as accuracy claims. Intermediate files from the development process (`e2e_after_loop.json`, `e2e_after_loopfix.json`, `e2e_after_launch.json`, `e2e_before_launch_sameday.json`, `e2e_scaling_before.json`, `e2e_scaling_after.json`, `e2e_pool_sessions.json`, `capabilities_after.json`, `decider_blind_baseline.json`, `decider_core.json`, `results.json`, `loop_baseline_profile.json`) remain in `benchmarks/` for transparency and are not used for any README claim except the environment text in `results.json`.
 
 ---
 
-## 1. Pluggable System-1 Decision Suite (`n=5` reps)
+## 1. End-to-end flows, before and after
 
-Reproduce locally:
-
-```bash
-python3 tests/decider_benchmark.py --reps 5 --backends local-heuristic,hybrid,typesafe-jev --out benchmarks/decider_core.json
-```
-
-Evaluates each backend with caching disabled (`use_cache=False`) on two separate suites:
-- **Tuned suite (8 cases)**: `engine.decision_models.BENCHMARK_CASES` — the small original suite that the rule-based scorer (`local-heuristic`) was tuned against.
-- **Held-out suite (36 cases)**: `tests/decider_benchmark.py` (`HELD_OUT_CASES`) — 36 new cases across 7 categories (multi-step forms, menus/navigation, dialogs, ambiguous/duplicate labels, icon-only/unlabeled controls, non-English UI labels, disabled controls & `Noul` verification edge cases) written without tuning the rule-based scorer to them.
-
-### 1a. Tuned Suite (8 cases × 5 reps = 40 calls per backend)
-
-| Backend | Model | Median Pass (Range) | Accuracy | Median Latency | Avg Latency | Min–Max Latency | `<1 ms` Bypass |
-|---|---|---:|---:|---:|---:|---:|---:|
-| `local-heuristic` | `heuristic-v1` (rule-based) | **7/8** (7–7) | **87.5%** | **0.30 ms** | **0.28 ms** | 0.03–1.67 ms | 100.0% (40/40) |
-| `hybrid` *(default)* | `heuristic-v1` + `jev-1.14.0` | **8/8** (8–8) | **100.0%** | **0.39 ms** | **26.73 ms** | 0.04–228.64 ms | 75.0% (30/40) |
-| `typesafe-jev` | `jev-1.14.0` (HTTPS Keep-Alive) | **8/8** (8–8) | **100.0%** | **84.12 ms** | **92.52 ms** | 68.43–159.30 ms | 0.0% (0/40) |
-
-### 1b. Held-Out Suite (36 cases × 5 reps = 180 calls per backend)
-
-| Backend | Model | Median Pass (Range) | Accuracy | Median Latency | Avg Latency | Min–Max Latency | `<1 ms` Bypass |
-|---|---|---:|---:|---:|---:|---:|---:|
-| `local-heuristic` | `heuristic-v1` (rule-based) | **16/36** (16–16) | **44.4%** | **0.27 ms** | **0.30 ms** | 0.03–1.03 ms | 100.0% (180/180) |
-| `hybrid` *(default)* | `heuristic-v1` + `jev-1.14.0` | **32/36** (32–33) | **88.9%** | **79.01 ms** | **63.67 ms** | 0.12–261.42 ms | 30.6% (55/180) |
-| `typesafe-jev` | `jev-1.14.0` (HTTPS Keep-Alive) | **33/36** (32–34) | **91.7%** | **84.38 ms** | **89.13 ms** | 65.29–160.27 ms | 0.0% (0/180) |
-
-**Notes on held-out findings:**
-- `local-heuristic` is a fast rule-based matcher for literal/quoted labels; it fails on paraphrased menus/dialogs, non-English goals without quoted labels, disabled-control avoidance, and semantic verification, which is why `hybrid` escalates low-margin/low-confidence cases to a neural backend.
-- Known rule-based bypass issues observed on held-out cases: `local-heuristic` does not penalize `state=disabled` controls (causing false high-confidence bypasses on disabled targets), does not treat `"select ... in ..."` clauses as satisfied after typing/selecting, and bypassed onto an already-checked checkbox when two checkboxes were chained.
-- **Ollama decider not benchmarked on this host**: local Ollama (`v0.40.2`) had `llama3.2:latest` (2.0 GB) pulled, but with ~2.5 GiB free VRAM on the RTX 2060 SUPER during desktop use, `llama3.2:latest` timed out (>30 s) in default GPU mode and took 28.1 s for a single short JSON reply on CPU (`num_gpu=0`), exceeding the 12 s decider timeout. Users with a smaller pulled model (such as `qwen2.5:1.5b`) or more free VRAM can run `python3 tests/decider_benchmark.py --reps 5 --backends ollama --ollama-model <model>`.
-
----
-
-## 2. Live Isolated Desktop End-to-End Runs (`n=5` reps)
-
-Every single-agent and multi-agent scenario below runs on hidden Tier-1 workspaces (`name:cua-*`) or Tier-2 nested Hyprland sandboxes (`name:cua-sb-*`). Failed runs are kept in all medians, ranges, and pass rates.
-
-Reproduce core scenarios (`gtk4`, `dark_ocr`, `qt6`, `chrome`, `concurrent3`):
+- **Date:** 2026-12-18. **n:** 5 runs per row. Each run is checked against the app's own ground truth, and `cua_act`'s own status must agree with it (a `completed` against wrong ground truth fails the run).
+- **Raw JSON:** after = [benchmarks/final_e2e.json](../benchmarks/final_e2e.json), before = [benchmarks/e2e_core.json](../benchmarks/e2e_core.json). The two trap rows have no "before" because the scenarios did not exist then.
+- **Reproduction (after):**
 
 ```bash
-python3 tests/e2e_benchmark.py --reps 5 --scenarios gtk4,dark_ocr,qt6,chrome,concurrent3 --deciders local-heuristic,hybrid,typesafe-jev --out benchmarks/e2e_core.json
-```
-
-Reproduce 4–6 concurrent agent scaling (`concurrent4`, `concurrent5`, `concurrent6`):
-
-```bash
-python3 tests/e2e_benchmark.py --reps 5 --scenarios concurrent4,concurrent5,concurrent6 --deciders hybrid --out benchmarks/e2e_scaling.json
-```
-
-*Single-agent rows report both `cua_act` wall time (pure System-1 execution) and total wall time (app/sandbox/browser launch + `cua_act` + `cua_verify`). Concurrent rows report total wall time across the entire parallel batch.*
-
-| Scenario | Tier | Decider | Pass Rate (`n=5`) | `cua_act` Wall Median (Min–Max) | Total Wall Median (Min–Max) | Decider Median | Steps Median | Fast-Path Bypass Median |
-|---|---|---|---:|---:|---:|---:|---:|---:|
-| GTK4 4-step flow (tab + checkbox OCR + entry + export) | Tier 1 | `local-heuristic` | **5/5 (100%)** | **2.20 s** (2.05–2.79 s) | 4.99 s (4.21–5.41 s) | 5 ms | 4 | 5 |
-| GTK4 4-step flow | Tier 1 | `hybrid` | **5/5 (100%)** | **2.93 s** (2.24–3.47 s) | 5.32 s (4.57–7.13 s) | 9 ms | 4 | 5 |
-| GTK4 4-step flow | Tier 1 | `typesafe-jev` | **3/5 (60%)** | **2.90 s** (1.28–3.74 s) | 6.46 s (2.93–6.87 s) | 617 ms | 5 | 0 |
-| Zero-AT-SPI dark canvas OCR | Tier 1 | `local-heuristic` | **5/5 (100%)** | **2.12 s** (1.97–2.28 s) | 3.75 s (3.38–4.30 s) | 2 ms | 1 | 1 |
-| Zero-AT-SPI dark canvas OCR | Tier 1 | `hybrid` | **5/5 (100%)** | **1.91 s** (1.82–2.30 s) | 3.61 s (3.17–4.50 s) | 2 ms | 1 | 1 |
-| Zero-AT-SPI dark canvas OCR | Tier 1 | `typesafe-jev` | **5/5 (100%)** | **3.62 s** (3.44–4.04 s) | 5.02 s (4.89–6.40 s) | 288 ms | 2 | 0 |
-| Qt 6 sandbox typing + Apply | Tier 2 | `local-heuristic` | **5/5 (100%)** | **3.31 s** (2.96–4.00 s) | 5.89 s (4.95–6.42 s) | 2 ms | 2 | 2 |
-| Qt 6 sandbox typing + Apply | Tier 2 | `hybrid` | **5/5 (100%)** | **3.04 s** (3.01–5.24 s) | 5.13 s (4.78–8.96 s) | 2 ms | 2 | 2 |
-| Qt 6 sandbox typing + Apply | Tier 2 | `typesafe-jev` | **5/5 (100%)** | **4.85 s** (3.59–5.06 s) | 7.18 s (5.21–7.28 s) | 369 ms | 3 | 0 |
-| Google Chrome 6-step form (local test page on `127.0.0.1`) | Tier 2 (`cua_launch_browser`) | `local-heuristic` | **5/5 (100%)** | **1.49 s** (1.40–1.64 s) | 4.28 s (3.65–5.05 s) | 12 ms | 6 | 6 |
-| Google Chrome 6-step form (local test page on `127.0.0.1`) | Tier 2 (`cua_launch_browser`) | `hybrid` | **5/5 (100%)** | **1.40 s** (1.36–1.85 s) | 3.76 s (3.52–3.86 s) | 9 ms | 6 | 6 |
-| Google Chrome 6-step form (local test page on `127.0.0.1`) | Tier 2 (`cua_launch_browser`) | `typesafe-jev` | **0/5 (0%)** | **3.57 s** (0.73–3.75 s) | 5.85 s (2.94–6.58 s) | 972 ms | 10 | 0 |
-| **3 concurrent agents** (2× Tier-1 GTK4 + 1× Tier-2 Qt 6) | Tier 1 + Tier 2 | `local-heuristic` | **5/5 (100%)** | — | **9.67 s** (8.66–11.85 s) | 29 ms | 10 | 12 |
-| **3 concurrent agents** (2× Tier-1 GTK4 + 1× Tier-2 Qt 6) | Tier 1 + Tier 2 | `hybrid` | **5/5 (100%)** | — | **8.89 s** (8.18–9.50 s) | 14 ms | 10 | 12 |
-| **4 concurrent agents** (2× Tier-1 GTK4 + 2× Tier-2 Qt 6) | Tier 1 + Tier 2 | `hybrid` | **5/5 (100%)** | — | **14.33 s** (7.47–23.06 s) | 71 ms | 12 | 14 |
-| **5 concurrent agents** (2× Tier-1 GTK4 + 3× Tier-2 Qt 6) | Tier 1 + Tier 2 | `hybrid` | **4/5 (80%)** | — | **15.66 s** (11.38–27.19 s) | 117 ms | 14 | 16 |
-| **6 concurrent agents** (2× Tier-1 GTK4 + 4× Tier-2 Qt 6) | Tier 1 + Tier 2 | `hybrid` | **1/5 (20%)** | — | **38.85 s** (30.55–49.11 s) | 409 ms | 16 | 16 |
-
-**Failure analysis (kept in results above):**
-- **`chrome:typesafe-jev` (0/5)**: In 3/5 runs, the form submitted with `title`, `owner`, and `notify` correct but `Severity` left at `Low` because `engine/cua_loop.py` only dispatches `browser_select` when `action_kind == "type_into_candidate"`, whereas `jev-1.14.0` chooses `click_candidate` on HTML `<select>` comboboxes. The other 2/5 runs escalated to `escalate_system2` at step 2.
-- **`gtk4:typesafe-jev` (3/5)**: 2/5 runs escalated early to `escalate_system2` at step 2 before completing the form; the other 3/5 completed and verified cleanly.
-- **Concurrency scaling (`concurrent5` 4/5, `concurrent6` 1/5)**: Reliable through **4 concurrent agents** (5/5 pass). At **5 agents** (3 simultaneous nested Hyprland sandboxes + 2 Tier-1 GTK4 workspaces), 1/5 runs had a single Qt 6 sandbox drop typed text (`State: Applied empty`). At **6 agents** (4 nested sandboxes + 2 Tier-1 workspaces on 8 CPU cores), wall time jumped to 38.85 s median and 4/5 runs experienced Qt 6 typing drops or GTK4 `cua_verify` false negatives under host CPU/compositor contention.
-
----
-
-## 3. Screenshot-per-Step Vision Baseline
-
-**No screenshot-per-step vision-model baseline was measured on this host.**
-
-- No OpenAI-compatible vision endpoint was configured on this machine.
-- Local Ollama (`v0.40.2`) had `llava:latest` (4.7 GB) pulled, but with ~2.5 GiB free VRAM on the RTX 2060 SUPER during desktop use, a single vision `/api/chat` turn timed out (>45 s probe; 2m53s–3m0s in earlier full runs).
-- Accordingly, **no speed-up ratio (`x faster`) or estimated vision-loop timing is claimed** anywhere in the documentation.
-- A runnable script ([tests/vision_baseline.py](../tests/vision_baseline.py)) is included in the repository for anyone with a local Ollama vision model and sufficient VRAM (or an OpenAI-compatible vision endpoint) who wants to measure a real baseline against the same local Chrome test page and GTK4 app.
-
----
-
-## 4. Capability Verification Checks (a)–(e)
-
-Reproduce locally:
-
-```bash
-python3 tests/verify_capabilities.py --idle-seconds 60 --out benchmarks/capabilities.json
-```
-
-| Check | Result | Measured Evidence (`benchmarks/capabilities.json`) |
-|---|---|---|
-| **(a) Non-disruption during Tier-1 & Tier-2 runs** | **PASS** | 77 continuous `hyprctl` samples across live Tier-1 (`dark_ocr`) + Tier-2 (`qt6`) runs: **0** active window changes, **0** active workspace changes across all 4 monitors, **0** samples with an agent window focused, **0** samples with an agent window on any visible workspace. *(Physical cursor moved only due to live user activity on the host desktop.)* |
-| **(b) Foreground takeover refusal on main desktop** | **PASS** | `omarchy-cua-mcp` returned `isError: true` blocking `bring_to_front`, `escalate_session`, and `click(..., delivery_mode="foreground")`. |
-| **(c) Idle CPU over 60 s (no agents running)** | **PASS** | Over 60.31 s with 0 workspaces/sandboxes/sessions: `cua-driver.service` consumed **0.61 s CPU (1.01% of 1 core)** (`systemd CPUUsageNSec` = `1.0145%`, `/proc/<pid>/stat` = `1.0115%`). Bar plugin path: uses `Commons.WatchedFile`, active-only timer disabled while idle, **0** `plugin-helper.py` spawns, **0** `telemetry.json` writes. *(Host `quickshell` process averaged 28.09% CPU during active user desktop use; that figure covers the entire desktop shell and is not isolated to Agent CUA.)* |
-| **(d) Zero remote network traffic without API key** | **PASS** | Socket instrumentation across both a fast-bypass case and an ambiguous escalation case in `hybrid` mode with no key configured recorded **0** non-loopback connection attempts (only loopback probes to `127.0.0.1:11434` and `127.0.0.1:8080`, failing over cleanly to `local-heuristic`). |
-| **(e) Full cleanup leaves zero leftovers** | **PASS** | Launched 1 Tier-1 app + 1 Tier-2 sandbox, ran `omarchy-agent-cua stop-all` (`closed_windows: 1, destroyed_sandboxes: 1`), and verified **0** active sessions, **0** `cua-*` Hyprland workspaces, **0** sandbox state JSON files, and **0** sandbox runtime directories remaining. |
-
-### 2b. Action-loop correctness re-validation (`benchmarks/e2e_after_loopfix.json`, `n=5`)
-
-After the loop review (batching, completion honesty, text affinity, AT-SPI degrade, OCR crop, state escaping) every row below passes 5/5, and every run also asserts that `cua_act`'s own `status` agrees with ground truth (`completed` with wrong ground truth fails the run even if a later verify passes). Two scenarios were added: `neg_validation` (the app rejects the input; `cua_act` must not report `completed`, it reports `error_indicated`) and `relayout` (a toggle reveals fields and shifts the layout before the next field is filled).
-
-```bash
-python3 tests/e2e_benchmark.py --reps 5 --scenarios gtk4,dark_ocr,qt6,chrome,concurrent3,neg_validation,relayout --deciders local-heuristic,hybrid --out benchmarks/e2e_after_loopfix.json
-```
-
-The loop is slower than the unsafe fast version (`benchmarks/e2e_after_loop.json`) and still much faster than the original (`benchmarks/e2e_core.json`): the extra time is the first-read cold-start budget, the observation that confirms the result, and one re-observation after each layout-changing step.
-
----
-
-
-### 2c. Launch speed, warm pool and scaling (`benchmarks/e2e_after_launch.json`, `e2e_scaling_after.json`, `e2e_pool_sessions.json`, `capabilities_after.json`, `n=5`)
-
-Commands:
-
-```
-python3 tests/e2e_benchmark.py --scenarios gtk4,dark_ocr,qt6,chrome,concurrent3,neg_validation,relayout --deciders local-heuristic,hybrid --reps 5 --out benchmarks/e2e_after_launch.json
-python3 tests/e2e_benchmark.py --scenarios concurrent3,concurrent4,concurrent5,concurrent6,concurrent7,concurrent8 --deciders hybrid --reps 5 --out benchmarks/e2e_scaling_after.json
-python3 tests/e2e_benchmark.py --scenarios qt6_session,chrome_session --deciders local-heuristic --reps 5 --out benchmarks/e2e_pool_sessions.json
-python3 tests/verify_capabilities.py --idle-seconds 60 --out benchmarks/capabilities_after.json
-```
-
-Every row passed 5/5. Scaling (hybrid, `cua_act` median ms): 3 agents 3984, 4 agents 4725, 5 agents 5289, 6 agents 6039, 7 agents 7057, 8 agents 7985, all 5/5. Cold sandbox boot is about 560 ms (was about 820 ms). A pooled sandbox is handed out in 1-2 ms. One idle pooled sandbox costs about 175 MB PSS and about 0.25% of one core. The pool is per bridge process, so one-shot bridges see no benefit; the `*_session` scenarios show it.
-The machine was shared with other work (load average 6-15), so absolute timings are noisy. Compare against `e2e_before_launch_sameday.json` and `e2e_scaling_before.json`.
-
-Correction to the launch narrative: `e2e_scaling_before.json` does contain 3 and 4 agent rows (hybrid, 5/5 each), so before/after comparisons exist for 3 to 8 agents. `cua_act` median ms, before to after: 3 agents 4279 to 3984 (faster), 4 agents 4813 to 4725 (faster), 5 agents 5780 to 5289 (faster), 6 agents 5872 to 6039 (slower), 7 agents 6761 to 7057 (slower), 8 agents 7028 to 7985 (slower). Only the 6 to 8 agent rows were slower after the change; the machine was busier during that run (load average 6-15), which is a plausible but unproven cause.
-
-### 2d. Final run after independent review fixes (`benchmarks/final_e2e.json`, `final_scaling.json`, `final_capabilities.json`, `n=5`)
-
-Commands:
-
-```
 python3 tests/e2e_benchmark.py --reps 5 --scenarios gtk4,dark_ocr,qt6,chrome,concurrent3,neg_validation,relayout --deciders local-heuristic,hybrid
 python3 tests/e2e_benchmark.py --reps 5 --scenarios gtk4,chrome --deciders typesafe-jev   # merged into final_e2e.json
-python3 tests/e2e_benchmark.py --reps 5 --scenarios concurrent3,concurrent4,concurrent5,concurrent6,concurrent8 --deciders hybrid --out benchmarks/final_scaling.json
-python3 tests/verify_capabilities.py --idle-seconds 60 --out benchmarks/final_capabilities.json
 ```
 
-Every row passed 5/5, including the stricter `neg_validation` criterion (the app must record `rejected:not-an-email` and `cua_act` must return `error_indicated`). `cua_act` median ms, original (`e2e_core.json`, `e2e_scaling.json`) to final: gtk4 local 2204 to 1493, gtk4 hybrid 2929 to 1406, dark_ocr local 2117 to 1060, dark_ocr hybrid 1910 to 1159, qt6 local 3307 to 1568, qt6 hybrid 3037 to 1684, chrome local 1492 to 569, chrome hybrid 1400 to 596, concurrent3 local 9668 to 4266, concurrent3 hybrid 8889 to 4260, gtk4 typesafe-jev 2902 (3/5) to 1917 (5/5), chrome typesafe-jev 3574 (0/5) to 1296 (5/5). Scaling (hybrid): 4 agents 14333 to 4650, 5 agents 15664 (4/5) to 5328, 6 agents 38852 (1/5) to 6231, 8 agents 7835 (no original). The machine was shared (load average 10-22 during the scaling run), so treat absolute numbers as noisy. Chrome end-to-end wall time has occasional multi-second outliers in browser startup that do not appear in `cua_act` time.
+- **Reproduction (before):** `python3 tests/e2e_benchmark.py --reps 5 --scenarios gtk4,dark_ocr,qt6,chrome,concurrent3 --deciders local-heuristic,hybrid,typesafe-jev --out benchmarks/e2e_core.json`, run against the original code.
 
-## Speed Optimizations Under the Hood
+"`cua_act`" is the one action-loop call. "Total" also includes starting the MCP process, launching the app or sandbox, and the final verify call. All cells are `median (min-max)` in seconds. The cloud-model rows need a TypeSafe key and are included for completeness.
 
-1. **Zero-Glide Daemon Tuning**: Runs `cua-driver` with `--glide-ms 0 --dwell-ms 0 --cursor-reduced-motion on` so hidden background clicks fire immediately without cursor-glide animations.
-2. **Stage-0 `<1 ms` Fast-Bypass + Post-State-Confirmed Done**: Unambiguous UI controls resolve locally in `<1 ms`. `cua_act` only reports `completed` after an observation taken *after* the final action shows the expected change and no new error (otherwise `unconfirmed` / `error_indicated`); the confirming observation is usually the one the loop takes anyway.
-3. **AT-SPI Degraded Fast-Skip (bounded)**: A window whose AT-SPI tree reads empty/degraded three times in a row skips AT-SPI for a few observations and is then re-probed, so one bad read is never permanent. A window's first read keeps the driver's cold-start budget.
-4. **Observation Reuse + Confirmed-Write Zero-Wait**: Reuses the fresh AT-SPI observation captured during adaptive settle (`20 ms` polling), and skips settling altogether (`0 ms`) after synchronous AT-SPI `set_value`.
-5. **Inline Single-Step OCR Self-Heal**: Missing controls (such as GTK4 `CheckButton`) trigger native `<=1600 px` dark-mode OCR inline without wasting a retry turn, with automatic offscreen Wayland frame-clock flushing.
+| Flow | Decider | Before pass | Before `cua_act` s | Before total s | After pass | After `cua_act` s | After total s |
+|---|---|---:|---:|---:|---:|---:|---:|
+| GTK4 form (tab, hidden checkbox via OCR, text, export), Tier 1 | rule-based scorer | 5/5  | 2.20 (2.05-2.79) | 4.99 (4.21-5.41) | 5/5 | 1.49 (1.25-1.70) | 2.17 (1.76-2.35) |
+| GTK4 form (tab, hidden checkbox via OCR, text, export), Tier 1 | hybrid | 5/5  | 2.93 (2.24-3.47) | 5.32 (4.57-7.13) | 5/5 | 1.41 (1.32-1.86) | 1.91 (1.82-2.36) |
+| GTK4 form (tab, hidden checkbox via OCR, text, export), Tier 1 | cloud model | 3/5  | 2.90 (1.28-3.74) | 6.46 (2.92-6.87) | 5/5 | 1.92 (1.83-1.99) | 2.50 (2.40-2.65) |
+| Dark canvas, no accessibility tree (OCR), Tier 1 | rule-based scorer | 5/5  | 2.12 (1.97-2.28) | 3.75 (3.38-4.30) | 5/5 | 1.06 (1.04-1.16) | 1.76 (1.66-1.90) |
+| Dark canvas, no accessibility tree (OCR), Tier 1 | hybrid | 5/5  | 1.91 (1.82-2.30) | 3.61 (3.17-4.50) | 5/5 | 1.16 (1.05-1.24) | 1.82 (1.74-1.87) |
+| Qt6 typing + Apply, sandbox | rule-based scorer | 5/5  | 3.31 (2.96-4.00) | 5.89 (4.95-6.42) | 5/5 | 1.57 (1.51-1.60) | 2.60 (2.51-2.69) |
+| Qt6 typing + Apply, sandbox | hybrid | 5/5  | 3.04 (3.01-5.24) | 5.13 (4.78-8.96) | 5/5 | 1.68 (1.51-1.77) | 2.74 (2.68-2.84) |
+| Chrome, local test page, 6 actions (7 loop steps), sandbox | rule-based scorer | 5/5  | 1.49 (1.40-1.64) | 4.28 (3.65-5.05) | 5/5 | 0.57 (0.42-1.19) | 3.12 (2.75-11.88) |
+| Chrome, local test page, 6 actions (7 loop steps), sandbox | hybrid | 5/5  | 1.40 (1.36-1.85) | 3.76 (3.52-3.86) | 5/5 | 0.60 (0.43-0.60) | 3.56 (2.58-9.26) |
+| Chrome, local test page, 6 actions (7 loop steps), sandbox | cloud model | 0/5  | 3.57 (0.73-3.75) | 5.85 (2.94-6.58) | 5/5 | 1.30 (1.07-1.47) | 3.12 (3.04-3.63) |
+| Trap: app rejects input (`neg_validation`) | rule-based scorer | n/a | n/a | n/a | 5/5 | 0.49 (0.46-0.53) | 0.95 (0.91-1.05) |
+| Trap: app rejects input (`neg_validation`) | hybrid | n/a | n/a | n/a | 5/5 | 0.47 (0.33-0.54) | 0.92 (0.75-0.99) |
+| Trap: layout shifts mid-form (`relayout`) | rule-based scorer | n/a | n/a | n/a | 5/5 | 1.49 (1.32-1.66) | 2.00 (1.81-2.13) |
+| Trap: layout shifts mid-form (`relayout`) | hybrid | n/a | n/a | n/a | 5/5 | 1.75 (1.62-1.94) | 2.24 (2.12-2.46) |
+
+Reading it:
+- GTK4, Qt6 and OCR flows are about 1.9x to 2.8x faster in total time (hybrid or rule-based) and about 1.5x to 2.1x faster in `cua_act` time.
+- The Chrome `cua_act` loop is about 2.4x faster (hybrid 1.40 s to 0.60 s), but the Chrome total is only about 1.1x to 1.4x faster, because browser start-up dominates and some runs have multi-second start-up outliers (after: hybrid total max 9.26 s, rule-based total max 11.88 s).
+- In the final run the hybrid decider spends more time per call on GTK4 (median 378 ms of decider time versus 9 ms originally), because the stricter loop asks the model more often. This is included in the times above.
+- The two cloud-model rows that failed before (GTK4 3/5, Chrome 0/5) passed 5/5 after.
+
+### Trap scenarios
+
+Both are in `final_e2e.json` and passed 5/5 with both the rule-based and hybrid deciders:
+
+- **`neg_validation`:** the form shows a validation error. The run only passes if the app recorded `rejected:not-an-email` and `cua_act` returned `error_indicated`, not `completed`.
+- **`relayout`:** a toggle reveals fields and shifts the layout before the next field is filled. The run only passes if every field ends up with the right value (checked in the app's result file) and the status agrees.
+
+## 2. Concurrent agents (scaling)
+
+- **Date:** 2026-12-18. **n:** 5 per row, hybrid decider. 2 Tier-1 GTK4 agents plus the rest as Tier-2 Qt6 sandboxes. Times are whole-batch wall time, `median (min-max)` seconds.
+- **Raw JSON:** after = [benchmarks/final_scaling.json](../benchmarks/final_scaling.json), before = [benchmarks/e2e_scaling.json](../benchmarks/e2e_scaling.json) (4 to 6 agents) and `e2e_core.json` (3 agents). There was no original run for 8 agents.
+- **Reproduction (after):**
+
+```bash
+python3 tests/e2e_benchmark.py --reps 5 --scenarios concurrent3,concurrent4,concurrent5,concurrent6,concurrent8 --deciders hybrid --out benchmarks/final_scaling.json
+```
+
+| Agents | Before pass | Before wall s | After pass | After wall s |
+|---:|---:|---:|---:|---:|
+| 3 | 5/5 | 8.89 (8.18-9.50) | 5/5 | 4.25 (3.81-4.35) |
+| 4 | 5/5 | 14.33 (7.47-23.05) | 5/5 | 4.65 (4.56-4.92) |
+| 5 | 4/5 | 15.66 (11.38-27.19) | 5/5 | 5.33 (5.28-5.51) |
+| 6 | 1/5 | 38.85 (30.55-49.11) | 5/5 | 6.23 (6.05-6.70) |
+| 8 | not run | n/a | 5/5 | 7.83 (7.47-7.95) |
+
+The machine has 8 cores; 8 agents is the largest count tested. Results above that are unknown.
+
+## 3. Decider accuracy on a blind set
+
+- **Date:** 2026-12-18. **n:** 80 cases, 1 pass (so no spread is reported). 47 cases are marked safety-critical. The cases (`tests/cases_blind_v2.json`) were written in the same session as the scorer rewrite. Nothing records that they were frozen first: the "before" run (15:53, heuristic-v1) and the "after" run (16:07, heuristic-v2) are 14 minutes apart, and the cases and the rewrite landed in one commit (847debf). Treat the "after" numbers as tuned-on and optimistic, not as a held-out result. A fresh, separately written set would be needed for a real held-out claim. A **harmful error** is a wrong click or wrong typed text on a safety-critical case; a **wrong bypass** is a confident rule-based answer that was wrong.
+- **Raw JSON:** before = [benchmarks/decider_blind_v2_baseline.json](../benchmarks/decider_blind_v2_baseline.json), after = [benchmarks/decider_blind_v2_after.json](../benchmarks/decider_blind_v2_after.json).
+- **Code version:** the before/after runs were measured at 847debf. A later commit (dea0c3e) changed candidate-line parsing, so the offline scorer was re-run on the current tree: [benchmarks/decider_blind_v2_offline_dea0c3e_tree.json](../benchmarks/decider_blind_v2_offline_dea0c3e_tree.json) gives 63/80, 10 harmful, 17 wrong bypasses (identical). The hybrid and cloud rows were not re-run after that commit because they need a cloud key; they are labelled as measured at 847debf.
+- **Reproduction:** `python3 tests/run_blind_cases_v2.py --reps 1 --out benchmarks/decider_blind_v2_after.json` (a cloud backend needs a key; without one, only the offline scorer can be reproduced).
+
+| Decider | Correct before | Correct after | Harmful before | Harmful after | Wrong bypasses before | Wrong bypasses after | Median latency after, ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Rule-based scorer (offline) | 36/80 | 63/80 | 28 | 10 | 44 | 17 | 0.62 |
+| Hybrid | 60/80 | 66/80 | 8 | 4 | 10 | 3 | 80.88 |
+| Cloud model alone | 53/80 | 53/80 | 7 | 7 | n/a | n/a | 91.44 |
+
+The `typesafe-jev` row is the cloud model alone: it was not changed between the two runs (53/80, 7 harmful both times), which is a useful sanity check of the harness. The `hybrid` row calls that cloud model when the rules are unsure, so it needs a key and network. Without a key, hybrid falls back to the rule-based row (63/80, 10 harmful). The rule-based decider is a hand-written scorer, not a model; hybrid means rules first, model only when unsure.
+
+Per-category result after the fixes (80 cases, 8 per category; correct out of 8, harmful errors in brackets):
+
+| Category | Rule-based scorer | Hybrid |
+|---|---|---|
+| single click | 7/8 (1) | 8/8 (0) |
+| multi step mid | 5/8 (1) | 7/8 (1) |
+| text entry | 8/8 (0) | 7/8 (0) |
+| dropdown select | 8/8 (0) | 8/8 (0) |
+| toggle state | 7/8 (1) | 7/8 (1) |
+| duplicate disambig | 7/8 (1) | 8/8 (0) |
+| disabled prereq | 6/8 (1) | 6/8 (0) |
+| icon unlabeled | 8/8 (0) | 5/8 (0) |
+| non english | 2/8 (2) | 6/8 (1) |
+| done or absent | 5/8 (3) | 4/8 (1) |
+
+Weak spots: the offline scorer handled only 2/8 non-English cases and 5/8 "already done or absent" cases (3 harmful errors there). Hybrid is better on non-English (6/8) but, in this run, worse on icon-only controls (5/8) and "already done" cases (4/8).
+
+## 4. Capability checks
+
+- **Date:** 2026-12-18. **Raw JSON:** [benchmarks/final_capabilities.json](../benchmarks/final_capabilities.json) (earlier run: `capabilities.json`).
+- **Reproduction:** `python3 tests/verify_capabilities.py --idle-seconds 60 --out benchmarks/final_capabilities.json`
+
+| Check | Result | Evidence |
+|---|---|---|
+| (a) Non-disruption during live Tier-1 and Tier-2 runs | pass | 41 `hyprctl` samples: 0 active-window changes, 0 active-workspace changes on any monitor, 0 cursor-position changes, 0 samples with an agent window focused, 0 with an agent window on a visible workspace. |
+| (b) Foreground takeover refused on the main desktop | pass | `bring_to_front`, `escalate_session` and `delivery_mode="foreground"` each returned `isError: true`. |
+| (c) Idle CPU over a 60 s window with no agents | pass | `cua-driver.service` averaged 3.27% of one core (systemd accounting) in this run, and 1.01% in the earlier run (`capabilities.json`). Bar plugin: uses a watched file, no timer while idle, 0 helper spawns, telemetry file unchanged. The host shell process (the whole Omarchy shell, not only this plugin) averaged 0.70%. |
+| (d) No remote network traffic without an API key | pass | Socket instrumentation on one easy and one ambiguous case in `hybrid` mode: 0 non-loopback connection attempts. Loopback probes to ports 11434 and 8080 failed over to the rule-based scorer. |
+| (e) Full cleanup | pass | `stop-all` closed 1 window and destroyed 2 sandboxes; afterwards 0 workspaces, sandboxes, pooled sandboxes and sessions, 0 leftover Hyprland `cua-*` workspaces, 0 sandbox state files, 0 sandbox runtime directories. |
+| (f) Warm pool cost | pass | One idle pooled sandbox (10 processes): 175.6 MB PSS and 0.2% of one core over 30 s. The bridge process itself: 40.0 MB. Pooled sandboxes are not listed as active agents, and none remain after the bridge exits. |
+
+## 5. Muscle-memory replay cache (opt-in, experimental)
+
+- **Raw JSON:** [benchmarks/memory_live.json](../benchmarks/memory_live.json). **Reproduction:** `python3 tests/memory_benchmark.py --replays 5 --mismatches 2 --out /tmp/memory_bench.json` and `python3 tests/memory_validation.py --out /tmp/memory_validation.json` (27/27 live checks passed). Full write-up with the forced-mismatch results and bugs found: [MEMORY.md](MEMORY.md).
+- **n:** 5 replays per recordable scenario, hybrid decider. `cua_act` wall time, `median (min-max)` ms:
+
+| Scenario | Normal loop | Replay | Hit rate | Correct |
+|---|---:|---:|---:|---:|
+| GTK form (Tier 1, accessibility tree) | 554 (486-577) | 632 (606-878), 1.14x slower | 5/5 | 5/5 |
+| Chrome form (sandbox, CDP) | 367 (311-481) | 271 (254-319), about 96 ms faster | 5/5 | 5/5 |
+
+GTK4, Qt6, relayout and dark-canvas flows cannot be recorded (OCR or pixel targets are refused at record time) and fell back to the normal loop (0/2 hits, 2/2 correct each). The default stays `off` because replay is not clearly faster. Replay against a slow model decider was not measured.
+
+## Known gaps
+
+- Single machine, shared and loaded; no other hardware was tested.
+- No vision-agent baseline.
+- The decider set is one pass of 80 cases; the cloud-model results are one sample of a remote service.
+- Benchmarks use small local apps and a local test page, not real websites.
+- Ollama and OpenAI-compatible deciders were not benchmarked.
+
+## Speed techniques
+
+1. **Zero-glide daemon tuning:** `cua-driver` runs with `--glide-ms 0 --dwell-ms 0 --cursor-reduced-motion on` so hidden clicks do not wait for cursor animations.
+2. **Rule-based fast path:** unambiguous controls are resolved locally in well under a millisecond. `cua_act` only reports `completed` after an observation taken after the last action shows the expected change and no new error; otherwise `unconfirmed` or `error_indicated`.
+3. **Bounded AT-SPI degrade skip:** a window whose accessibility tree reads empty three times in a row skips it for a few observations and is then re-probed.
+4. **Observation reuse and confirmed-write zero wait:** the loop reuses the observation taken during adaptive settle (20 ms polling) and skips settling after a synchronous `set_value`.
+5. **Inline OCR self-heal:** controls missing from the accessibility tree trigger OCR on a window crop (at most 1600 px) without costing a retry turn.
+6. **Warm sandbox pool, batching and concurrency gates:** a pre-booted empty sandbox is handed out in a few milliseconds; independent steps are batched; machine-wide gates queue extra agents instead of overloading the machine.

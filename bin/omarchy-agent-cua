@@ -190,6 +190,30 @@ def cmd_decider(args: argparse.Namespace) -> int:
     return 2
 
 
+def cmd_memory(args: argparse.Namespace) -> int:
+    """Replay-cache management (opt-in feature): thin wrapper over `python3 -m engine.trace_memory`."""
+    from engine.trace_memory import _cli_main
+
+    argv: list[str] = []
+    if args.store:
+        argv += ["--store", args.store]
+    argv.append(args.mem_cmd)
+    if args.mem_cmd == "list":
+        if args.app:
+            argv += ["--app", args.app]
+        if args.hide_quarantined:
+            argv.append("--hide-quarantined")
+        argv += ["--limit", str(args.limit)]
+    elif args.mem_cmd in ("inspect", "forget"):
+        argv.append(args.recipe_id)
+    elif args.mem_cmd == "clear":
+        if args.app:
+            argv += ["--app", args.app]
+        if args.quarantined_only:
+            argv.append("--quarantined-only")
+    return int(_cli_main(argv))
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="omarchy-agent-cua", description="Isolated multi-agent CUA & pluggable System-1 engine for Omarchy.")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -233,6 +257,26 @@ def build_parser() -> argparse.ArgumentParser:
     sbf.add_argument("name")
     sbf.add_argument("workspace")
     sbf.set_defaults(func=cmd_sandbox)
+
+    mem = sub.add_parser("memory", help="Manage the opt-in replay cache (recipes learned with cua_act memory=auto).")
+    mem.add_argument("--store", default=None, help="Recipe store file (default: the state dir, or $OMARCHY_CUA_MEMORY_FILE).")
+    mems = mem.add_subparsers(dest="mem_cmd", required=True)
+    ml = mems.add_parser("list")
+    ml.add_argument("--app", default=None)
+    ml.add_argument("--hide-quarantined", action="store_true")
+    ml.add_argument("--limit", type=int, default=100)
+    ml.set_defaults(func=cmd_memory)
+    mi = mems.add_parser("inspect")
+    mi.add_argument("recipe_id")
+    mi.set_defaults(func=cmd_memory)
+    mf = mems.add_parser("forget")
+    mf.add_argument("recipe_id")
+    mf.set_defaults(func=cmd_memory)
+    mc = mems.add_parser("clear")
+    mc.add_argument("--app", default=None)
+    mc.add_argument("--quarantined-only", action="store_true")
+    mc.set_defaults(func=cmd_memory)
+    mems.add_parser("stats").set_defaults(func=cmd_memory)
 
     dec = sub.add_parser("decider")
     decs = dec.add_subparsers(dest="dec_cmd", required=True)

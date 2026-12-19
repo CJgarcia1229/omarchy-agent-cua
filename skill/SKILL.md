@@ -38,7 +38,7 @@ completely out of the user's way.
 | GTK 3 / GTK 4 apps, 1–2 concurrent agents | **Tier 1** (`cua_launch_app` with `slot`) | Minimal overhead; background click/drag/scroll/type/hotkey on hidden `name:cua-<slot>` |
 | Qt 6 apps needing typing or right-click | **Tier 2** (`cua_sandbox_create` + `sandbox`) | Private nested Hyprland compositor (`HEADLESS-1` 60 Hz) unlocks full foreground input safely |
 | Chromium / Electron / XWayland apps | **Tier 2** (`sandbox` + `backend: "x11"` if XWayland) | Dedicated private Wayland + X11 `cua-driver` daemons inside the sandbox |
-| 3–4 concurrent agents | **Tier 2** (one sandbox per extra agent) | Main compositor provides 2 hardware seats; Tier 2 adds isolated sandboxes (tested reliable up to 4 concurrent agents on an 8-core host; degrades at 5–6 under contention) |
+| 3+ concurrent agents | **Tier 2** (one sandbox per extra agent) | Main compositor provides 2 hardware seats; Tier 2 adds isolated sandboxes (tested with up to 8 concurrent agents on an 8-core machine, 5/5 runs each at 3, 4, 5, 6 and 8 agents; extra agents are designed to queue rather than fail, but queueing above 8 agents was not measured) |
 
 ## Fast System-1 Workflow
 
@@ -80,9 +80,15 @@ completely out of the user's way.
 Switch decision models live via `cua_decider_set` (or pass `decider` per call, or click
 a mode pill directly in the **Agent CUA** Omarchy top-bar widget):
 
-- `hybrid` *(default)*: Sub-millisecond rule-based `local-heuristic` fast-bypass on unambiguous controls,
-  escalating complex semantic choices to the primary neural model with automatic offline failover.
-- `typesafe-jev`: Cloud TypeSafe AI System-1 (`jev-latest`, HTTP Keep-Alive, ~84 ms median).
+- `hybrid` *(default)*: Hand-written rule-based `local-heuristic` scorer first on unambiguous controls,
+  calling the configured model only when the rules are unsure, with automatic offline failover to the rules. Without a key or local model it behaves like the rule-based scorer (63/80, 10 harmful errors on the test set), not like the 66/80 cloud-assisted figure.
+- `typesafe-jev`: Cloud TypeSafe AI System-1 (`jev-latest`, HTTP Keep-Alive, about 81-91 ms median per decision across two runs (91 ms in the latest); needs an API key).
 - `ollama`: Local LLM via Ollama `/api/chat` with strict GBNF JSON-schema decoding (requires sufficient VRAM/CPU for low latency).
 - `openai-compat`: Any OpenAI-compatible server (`llama-server`, vLLM, LM Studio, Groq, OpenRouter).
-- `local-heuristic`: Fully offline rule-based scorer (~0.3 ms median, 0 GPU, 0 API cost; best for exact/quoted UI labels).
+- `local-heuristic`: Fully offline hand-written rule-based scorer (well under 1 ms per decision, no GPU, no API cost). It is the weakest decider: 63/80 on an 80-case test set with 10 harmful errors, and 2/8 on non-English UIs. Use it for simple, exactly labelled UIs and avoid destructive goals with it.
+
+## Reading `cua_act` results honestly
+
+- `completed` means a post-action observation confirmed the goal. `error_indicated` means the app showed an error (for example a validation message); do not retry blindly. `unconfirmed`, `escalate_system2` and `busy` (retryable, nothing executed) mean: check the screen or retry later; do not assume success.
+- Optional replay cache: `cua_act` accepts `memory: "auto"`. It is off by default and experimental (not clearly faster, cannot record OCR or pixel-targeted apps). Leave it off unless the user asks. See `docs/MEMORY.md`.
+- Measured speed-ups were on one machine under load and are indicative only; there is no measured comparison against vision agents.

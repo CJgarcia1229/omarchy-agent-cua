@@ -1946,7 +1946,11 @@ class TestTraceMemory(unittest.TestCase):
                 self.assertEqual(actions, ["click", "hotkey"])
                 self.assertEqual(rec["steps"][1]["keys"], ["ctrl", "s"])
             else:
-                self.assertIn("unrecordable_action", str(r_hk["memory"]["record_skip_reason"]))
+                # either the hotkey cannot be represented, or (as a final step) it leaves no confirmable effect
+                self.assertIn(
+                    str(r_hk["memory"]["record_skip_reason"]),
+                    ("unrecordable_action", "final_step_has_no_effect_check"),
+                )
 
             # Run containing run_steps with an unrecordable inner action (drag) must NOT be recorded
             app.reset_ui()

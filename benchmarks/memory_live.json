@@ -1,0 +1,5703 @@
+{
+  "benchmark": {
+    "decider": "hybrid",
+    "focus_invariant": {
+      "activewindow_unchanged": true,
+      "monitors_active_ws_unchanged": true,
+      "note": "the active window may legitimately change if the user works during the run; hidden-workspace violations are tracked per run"
+    },
+    "mismatch_runs_per_scenario": 2,
+    "replays_per_scenario": 5,
+    "rows": {
+      "chrome": {
+        "all_ok": true,
+        "expected_recordable": true,
+        "hypr_violations": [],
+        "mismatch": {
+          "all_ground_truth_ok": true,
+          "all_safe": true,
+          "all_status_agrees": false,
+          "fallbacks": 2,
+          "hits_without_fallback": 0,
+          "normal_loop_on_variant": {
+            "act_call_wall_ms": 490,
+            "act_elapsed_ms": 489,
+            "act_reason": "Low confidence or visual handoff requested (action=done, conf=0.43).",
+            "act_status": "escalate_system2",
+            "backends_used": [
+              "local-heuristic",
+              "typesafe-jev"
+            ],
+            "decider_ms": 280,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"notify\": true, \"owner\": \"iota-bot\", \"sev\": \"Low\", \"title\": \"iota-8 repaint\"}",
+            "label": "normal-variant",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": false,
+            "status_agrees_with_ground_truth": false,
+            "steps": 5,
+            "steps_decided": 5,
+            "steps_replayed": 0,
+            "total_ms": 2113,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 1,
+                "target_label": "Create Issue"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_type",
+                "step": 2,
+                "target_label": "Issue Title"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_type",
+                "step": 3,
+                "target_label": "Assignee"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 4,
+                "target_label": "Submit Issue"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "escalate_system2",
+                "step": 5
+              }
+            ],
+            "values": "iota-8",
+            "variant": true
+          },
+          "runs": [
+            {
+              "act_call_wall_ms": 393,
+              "act_elapsed_ms": 393,
+              "act_reason": "Low confidence or visual handoff requested (action=need_system2_vision, conf=0.55).",
+              "act_status": "escalate_system2",
+              "backends_used": [
+                "trace-memory",
+                "local-heuristic",
+                "typesafe-jev"
+              ],
+              "decider_ms": 169,
+              "false_completed": false,
+              "ground_truth_ok": true,
+              "ground_truth_text": "{\"notify\": true, \"owner\": \"omicron-bot\", \"sev\": \"Medium\", \"title\": \"omicron-4 repaint\"}",
+              "label": "mismatch-1",
+              "memory": {
+                "error": null,
+                "fallback": true,
+                "fallback_reason": "step_4:precondition_failed:checked=True",
+                "hit": true,
+                "match_type": "exact",
+                "quarantined": false,
+                "record_skip_reason": null,
+                "recorded": false
+              },
+              "memory_hit": true,
+              "memory_mode": "auto",
+              "ok": false,
+              "status_agrees_with_ground_truth": false,
+              "steps": 6,
+              "steps_decided": 2,
+              "steps_replayed": 4,
+              "total_ms": 1909,
+              "trace": [
+                {
+                  "action_kind": "browser_click",
+                  "exec_ok": true,
+                  "route": "replay_browser_click",
+                  "step": 1,
+                  "target_label": "Create Issue"
+                },
+                {
+                  "action_kind": "browser_type",
+                  "exec_ok": true,
+                  "route": "replay_browser_type",
+                  "step": 2,
+                  "target_label": "Issue Title"
+                },
+                {
+                  "action_kind": "browser_type",
+                  "exec_ok": true,
+                  "route": "replay_browser_type",
+                  "step": 3,
+                  "target_label": "Assignee"
+                },
+                {
+                  "action_kind": "browser_select",
+                  "exec_ok": true,
+                  "route": "replay_browser_select",
+                  "step": 4,
+                  "target_label": "Severity"
+                },
+                {
+                  "action_kind": "click_candidate",
+                  "exec_ok": true,
+                  "route": "browser_trusted",
+                  "step": 5,
+                  "target_label": "Submit Issue"
+                },
+                {
+                  "action_kind": "need_system2_vision",
+                  "outcome": "escalate_system2",
+                  "step": 6
+                }
+              ],
+              "values": "omicron-4",
+              "variant": true
+            },
+            {
+              "act_call_wall_ms": 562,
+              "act_elapsed_ms": 562,
+              "act_reason": "Low confidence or visual handoff requested (action=need_system2_vision, conf=0.52).",
+              "act_status": "escalate_system2",
+              "backends_used": [
+                "trace-memory",
+                "local-heuristic",
+                "typesafe-jev"
+              ],
+              "decider_ms": 240,
+              "false_completed": false,
+              "ground_truth_ok": true,
+              "ground_truth_text": "{\"notify\": true, \"owner\": \"rho-bot\", \"sev\": \"Critical\", \"title\": \"rho-6 repaint\"}",
+              "label": "mismatch-2",
+              "memory": {
+                "error": null,
+                "fallback": true,
+                "fallback_reason": "step_4:precondition_failed:checked=True",
+                "hit": true,
+                "match_type": "exact",
+                "quarantined": false,
+                "record_skip_reason": null,
+                "recorded": false
+              },
+              "memory_hit": true,
+              "memory_mode": "auto",
+              "ok": false,
+              "status_agrees_with_ground_truth": false,
+              "steps": 6,
+              "steps_decided": 2,
+              "steps_replayed": 4,
+              "total_ms": 2312,
+              "trace": [
+                {
+                  "action_kind": "browser_click",
+                  "exec_ok": true,
+                  "route": "replay_browser_click",
+                  "step": 1,
+                  "target_label": "Create Issue"
+                },
+                {
+                  "action_kind": "browser_type",
+                  "exec_ok": true,
+                  "route": "replay_browser_type",
+                  "step": 2,
+                  "target_label": "Issue Title"
+                },
+                {
+                  "action_kind": "browser_type",
+                  "exec_ok": true,
+                  "route": "replay_browser_type",
+                  "step": 3,
+                  "target_label": "Assignee"
+                },
+                {
+                  "action_kind": "browser_select",
+                  "exec_ok": true,
+                  "route": "replay_browser_select",
+                  "step": 4,
+                  "target_label": "Severity"
+                },
+                {
+                  "action_kind": "click_candidate",
+                  "exec_ok": true,
+                  "route": "browser_trusted",
+                  "step": 5,
+                  "target_label": "Submit Issue"
+                },
+                {
+                  "action_kind": "need_system2_vision",
+                  "outcome": "escalate_system2",
+                  "step": 6
+                }
+              ],
+              "values": "rho-6",
+              "variant": true
+            }
+          ]
+        },
+        "normal_loop": {
+          "act_call_wall_ms": {
+            "max": 481,
+            "median": 367,
+            "min": 311,
+            "n": 5
+          },
+          "act_elapsed_ms": {
+            "max": 480,
+            "median": 366,
+            "min": 310,
+            "n": 5
+          },
+          "correct": 5,
+          "decider_ms": {
+            "max": 194,
+            "median": 26,
+            "min": 19,
+            "n": 5
+          },
+          "n": 5,
+          "steps": {
+            "max": 7,
+            "median": 7,
+            "min": 6,
+            "n": 5
+          }
+        },
+        "privacy": {
+          "bytes": 5272,
+          "clean": true,
+          "dir_mode": "0o700",
+          "file_mode": "0o600",
+          "forbidden_strings_found": [],
+          "lock_mode": "0o600",
+          "store_exists": true
+        },
+        "recipes_after": [
+          {
+            "id": "rcp_8d66966b6410",
+            "stats": {
+              "avg_replay_ms": 275,
+              "baseline_elapsed_ms": 310,
+              "consecutive_failures": 2,
+              "failure_count": 2,
+              "quarantined": false,
+              "success_count": 5
+            },
+            "steps": 6
+          }
+        ],
+        "record": {
+          "hit": false,
+          "ok": true,
+          "recorded": true,
+          "skip_reason": null
+        },
+        "replay": {
+          "act_call_wall_ms": {
+            "max": 319,
+            "median": 271,
+            "min": 254,
+            "n": 5
+          },
+          "act_elapsed_ms": {
+            "max": 299,
+            "median": 268,
+            "min": 252,
+            "n": 5
+          },
+          "all_ground_truth_new_value": true,
+          "correct": 5,
+          "decider_ms_values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "hit_rate": "5/5",
+          "hits_with_zero_decider": 5,
+          "misses": [],
+          "n": 5
+        },
+        "replay_vs_normal_median_elapsed_ratio": 0.732,
+        "replay_vs_normal_median_wall_ratio": 0.738,
+        "runs": [
+          {
+            "act_call_wall_ms": 332,
+            "act_elapsed_ms": 310,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 19,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"notify\": true, \"owner\": \"omega-bot\", \"sev\": \"Critical\", \"title\": \"omega-v2 repaint\"}",
+            "label": "record",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": true
+            },
+            "memory_hit": false,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 7,
+            "steps_decided": 7,
+            "steps_replayed": 0,
+            "total_ms": 1970,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 1,
+                "target_label": "Create Issue"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_type",
+                "step": 2,
+                "target_label": "Issue Title"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_type",
+                "step": 3,
+                "target_label": "Assignee"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_select",
+                "step": 4,
+                "target_label": "Severity"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 5,
+                "target_label": "Notify on-call channel"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 6,
+                "target_label": "Submit Issue"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 7
+              }
+            ],
+            "values": "omega-v2",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 311,
+            "act_elapsed_ms": 310,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 19,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"notify\": true, \"owner\": \"sigma-bot\", \"sev\": \"Medium\", \"title\": \"sigma-v7 repaint\"}",
+            "label": "normal-1",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 7,
+            "steps_decided": 7,
+            "steps_replayed": 0,
+            "total_ms": 1892,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 1,
+                "target_label": "Create Issue"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_type",
+                "step": 2,
+                "target_label": "Issue Title"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_type",
+                "step": 3,
+                "target_label": "Assignee"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_select",
+                "step": 4,
+                "target_label": "Severity"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 5,
+                "target_label": "Notify on-call channel"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 6,
+                "target_label": "Submit Issue"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 7
+              }
+            ],
+            "values": "sigma-v7",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 254,
+            "act_elapsed_ms": 252,
+            "act_reason": "Replayed recipe rcp_8d66966b6410 (6/6 steps, verified).",
+            "act_status": "completed",
+            "backends_used": [
+              "trace-memory"
+            ],
+            "decider_ms": 0,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"notify\": true, \"owner\": \"sigma-bot\", \"sev\": \"Medium\", \"title\": \"sigma-v7 repaint\"}",
+            "label": "replay-1",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": true,
+              "match_type": "exact",
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": true,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 6,
+            "steps_decided": 0,
+            "steps_replayed": 6,
+            "total_ms": 1960,
+            "trace": [
+              {
+                "action_kind": "browser_click",
+                "exec_ok": true,
+                "route": "replay_browser_click",
+                "step": 1,
+                "target_label": "Create Issue"
+              },
+              {
+                "action_kind": "browser_type",
+                "exec_ok": true,
+                "route": "replay_browser_type",
+                "step": 2,
+                "target_label": "Issue Title"
+              },
+              {
+                "action_kind": "browser_type",
+                "exec_ok": true,
+                "route": "replay_browser_type",
+                "step": 3,
+                "target_label": "Assignee"
+              },
+              {
+                "action_kind": "browser_select",
+                "exec_ok": true,
+                "route": "replay_browser_select",
+                "step": 4,
+                "target_label": "Severity"
+              },
+              {
+                "action_kind": "browser_click",
+                "exec_ok": true,
+                "route": "replay_browser_click",
+                "step": 5,
+                "target_label": "Notify on-call channel"
+              },
+              {
+                "action_kind": "browser_click",
+                "exec_ok": true,
+                "route": "replay_browser_click",
+                "step": 6,
+                "target_label": "Submit Issue"
+              }
+            ],
+            "values": "sigma-v7",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 367,
+            "act_elapsed_ms": 366,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 26,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"notify\": true, \"owner\": \"kappa-bot\", \"sev\": \"Critical\", \"title\": \"kappa-3 repaint\"}",
+            "label": "normal-2",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 7,
+            "steps_decided": 7,
+            "steps_replayed": 0,
+            "total_ms": 1906,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 1,
+                "target_label": "Create Issue"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_type",
+                "step": 2,
+                "target_label": "Issue Title"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_type",
+                "step": 3,
+                "target_label": "Assignee"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_select",
+                "step": 4,
+                "target_label": "Severity"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 5,
+                "target_label": "Notify on-call channel"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 6,
+                "target_label": "Submit Issue"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 7
+              }
+            ],
+            "values": "kappa-3",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 271,
+            "act_elapsed_ms": 268,
+            "act_reason": "Replayed recipe rcp_8d66966b6410 (6/6 steps, verified).",
+            "act_status": "completed",
+            "backends_used": [
+              "trace-memory"
+            ],
+            "decider_ms": 0,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"notify\": true, \"owner\": \"kappa-bot\", \"sev\": \"Critical\", \"title\": \"kappa-3 repaint\"}",
+            "label": "replay-2",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": true,
+              "match_type": "exact",
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": true,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 6,
+            "steps_decided": 0,
+            "steps_replayed": 6,
+            "total_ms": 1925,
+            "trace": [
+              {
+                "action_kind": "browser_click",
+                "exec_ok": true,
+                "route": "replay_browser_click",
+                "step": 1,
+                "target_label": "Create Issue"
+              },
+              {
+                "action_kind": "browser_type",
+                "exec_ok": true,
+                "route": "replay_browser_type",
+                "step": 2,
+                "target_label": "Issue Title"
+              },
+              {
+                "action_kind": "browser_type",
+                "exec_ok": true,
+                "route": "replay_browser_type",
+                "step": 3,
+                "target_label": "Assignee"
+              },
+              {
+                "action_kind": "browser_select",
+                "exec_ok": true,
+                "route": "replay_browser_select",
+                "step": 4,
+                "target_label": "Severity"
+              },
+              {
+                "action_kind": "browser_click",
+                "exec_ok": true,
+                "route": "replay_browser_click",
+                "step": 5,
+                "target_label": "Notify on-call channel"
+              },
+              {
+                "action_kind": "browser_click",
+                "exec_ok": true,
+                "route": "replay_browser_click",
+                "step": 6,
+                "target_label": "Submit Issue"
+              }
+            ],
+            "values": "kappa-3",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 481,
+            "act_elapsed_ms": 480,
+            "act_reason": "Goal satisfied (noul=0.76, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic",
+              "typesafe-jev"
+            ],
+            "decider_ms": 194,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"notify\": true, \"owner\": \"delta-bot\", \"sev\": \"Low\", \"title\": \"delta-9 repaint\"}",
+            "label": "normal-3",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 6,
+            "steps_decided": 6,
+            "steps_replayed": 0,
+            "total_ms": 1969,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 1,
+                "target_label": "Create Issue"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_type",
+                "step": 2,
+                "target_label": "Issue Title"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_type",
+                "step": 3,
+                "target_label": "Assignee"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 4,
+                "target_label": "Notify on-call channel"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 5,
+                "target_label": "Submit Issue"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 6
+              }
+            ],
+            "values": "delta-9",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 319,
+            "act_elapsed_ms": 293,
+            "act_reason": "Replayed recipe rcp_8d66966b6410 (6/6 steps, verified).",
+            "act_status": "completed",
+            "backends_used": [
+              "trace-memory"
+            ],
+            "decider_ms": 0,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"notify\": true, \"owner\": \"delta-bot\", \"sev\": \"Low\", \"title\": \"delta-9 repaint\"}",
+            "label": "replay-3",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": true,
+              "match_type": "exact",
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": true,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 6,
+            "steps_decided": 0,
+            "steps_replayed": 6,
+            "total_ms": 2294,
+            "trace": [
+              {
+                "action_kind": "browser_click",
+                "exec_ok": true,
+                "route": "replay_browser_click",
+                "step": 1,
+                "target_label": "Create Issue"
+              },
+              {
+                "action_kind": "browser_type",
+                "exec_ok": true,
+                "route": "replay_browser_type",
+                "step": 2,
+                "target_label": "Issue Title"
+              },
+              {
+                "action_kind": "browser_type",
+                "exec_ok": true,
+                "route": "replay_browser_type",
+                "step": 3,
+                "target_label": "Assignee"
+              },
+              {
+                "action_kind": "browser_select",
+                "exec_ok": true,
+                "route": "replay_browser_select",
+                "step": 4,
+                "target_label": "Severity"
+              },
+              {
+                "action_kind": "browser_click",
+                "exec_ok": true,
+                "route": "replay_browser_click",
+                "step": 5,
+                "target_label": "Notify on-call channel"
+              },
+              {
+                "action_kind": "browser_click",
+                "exec_ok": true,
+                "route": "replay_browser_click",
+                "step": 6,
+                "target_label": "Submit Issue"
+              }
+            ],
+            "values": "delta-9",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 378,
+            "act_elapsed_ms": 377,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 24,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"notify\": true, \"owner\": \"theta-bot\", \"sev\": \"Medium\", \"title\": \"theta-2 repaint\"}",
+            "label": "normal-4",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 7,
+            "steps_decided": 7,
+            "steps_replayed": 0,
+            "total_ms": 1922,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 1,
+                "target_label": "Create Issue"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_type",
+                "step": 2,
+                "target_label": "Issue Title"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_type",
+                "step": 3,
+                "target_label": "Assignee"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_select",
+                "step": 4,
+                "target_label": "Severity"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 5,
+                "target_label": "Notify on-call channel"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 6,
+                "target_label": "Submit Issue"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 7
+              }
+            ],
+            "values": "theta-2",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 264,
+            "act_elapsed_ms": 262,
+            "act_reason": "Replayed recipe rcp_8d66966b6410 (6/6 steps, verified).",
+            "act_status": "completed",
+            "backends_used": [
+              "trace-memory"
+            ],
+            "decider_ms": 0,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"notify\": true, \"owner\": \"theta-bot\", \"sev\": \"Medium\", \"title\": \"theta-2 repaint\"}",
+            "label": "replay-4",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": true,
+              "match_type": "exact",
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": true,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 6,
+            "steps_decided": 0,
+            "steps_replayed": 6,
+            "total_ms": 1810,
+            "trace": [
+              {
+                "action_kind": "browser_click",
+                "exec_ok": true,
+                "route": "replay_browser_click",
+                "step": 1,
+                "target_label": "Create Issue"
+              },
+              {
+                "action_kind": "browser_type",
+                "exec_ok": true,
+                "route": "replay_browser_type",
+                "step": 2,
+                "target_label": "Issue Title"
+              },
+              {
+                "action_kind": "browser_type",
+                "exec_ok": true,
+                "route": "replay_browser_type",
+                "step": 3,
+                "target_label": "Assignee"
+              },
+              {
+                "action_kind": "browser_select",
+                "exec_ok": true,
+                "route": "replay_browser_select",
+                "step": 4,
+                "target_label": "Severity"
+              },
+              {
+                "action_kind": "browser_click",
+                "exec_ok": true,
+                "route": "replay_browser_click",
+                "step": 5,
+                "target_label": "Notify on-call channel"
+              },
+              {
+                "action_kind": "browser_click",
+                "exec_ok": true,
+                "route": "replay_browser_click",
+                "step": 6,
+                "target_label": "Submit Issue"
+              }
+            ],
+            "values": "theta-2",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 351,
+            "act_elapsed_ms": 351,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 33,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"notify\": true, \"owner\": \"zeta-bot\", \"sev\": \"Critical\", \"title\": \"zeta-5 repaint\"}",
+            "label": "normal-5",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 7,
+            "steps_decided": 7,
+            "steps_replayed": 0,
+            "total_ms": 1910,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 1,
+                "target_label": "Create Issue"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_type",
+                "step": 2,
+                "target_label": "Issue Title"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_type",
+                "step": 3,
+                "target_label": "Assignee"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_select",
+                "step": 4,
+                "target_label": "Severity"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 5,
+                "target_label": "Notify on-call channel"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 6,
+                "target_label": "Submit Issue"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 7
+              }
+            ],
+            "values": "zeta-5",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 301,
+            "act_elapsed_ms": 299,
+            "act_reason": "Replayed recipe rcp_8d66966b6410 (6/6 steps, verified).",
+            "act_status": "completed",
+            "backends_used": [
+              "trace-memory"
+            ],
+            "decider_ms": 0,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"notify\": true, \"owner\": \"zeta-bot\", \"sev\": \"Critical\", \"title\": \"zeta-5 repaint\"}",
+            "label": "replay-5",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": true,
+              "match_type": "exact",
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": true,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 6,
+            "steps_decided": 0,
+            "steps_replayed": 6,
+            "total_ms": 2237,
+            "trace": [
+              {
+                "action_kind": "browser_click",
+                "exec_ok": true,
+                "route": "replay_browser_click",
+                "step": 1,
+                "target_label": "Create Issue"
+              },
+              {
+                "action_kind": "browser_type",
+                "exec_ok": true,
+                "route": "replay_browser_type",
+                "step": 2,
+                "target_label": "Issue Title"
+              },
+              {
+                "action_kind": "browser_type",
+                "exec_ok": true,
+                "route": "replay_browser_type",
+                "step": 3,
+                "target_label": "Assignee"
+              },
+              {
+                "action_kind": "browser_select",
+                "exec_ok": true,
+                "route": "replay_browser_select",
+                "step": 4,
+                "target_label": "Severity"
+              },
+              {
+                "action_kind": "browser_click",
+                "exec_ok": true,
+                "route": "replay_browser_click",
+                "step": 5,
+                "target_label": "Notify on-call channel"
+              },
+              {
+                "action_kind": "browser_click",
+                "exec_ok": true,
+                "route": "replay_browser_click",
+                "step": 6,
+                "target_label": "Submit Issue"
+              }
+            ],
+            "values": "zeta-5",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 490,
+            "act_elapsed_ms": 489,
+            "act_reason": "Low confidence or visual handoff requested (action=done, conf=0.43).",
+            "act_status": "escalate_system2",
+            "backends_used": [
+              "local-heuristic",
+              "typesafe-jev"
+            ],
+            "decider_ms": 280,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"notify\": true, \"owner\": \"iota-bot\", \"sev\": \"Low\", \"title\": \"iota-8 repaint\"}",
+            "label": "normal-variant",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": false,
+            "status_agrees_with_ground_truth": false,
+            "steps": 5,
+            "steps_decided": 5,
+            "steps_replayed": 0,
+            "total_ms": 2113,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 1,
+                "target_label": "Create Issue"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_type",
+                "step": 2,
+                "target_label": "Issue Title"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "browser_type",
+                "step": 3,
+                "target_label": "Assignee"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 4,
+                "target_label": "Submit Issue"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "escalate_system2",
+                "step": 5
+              }
+            ],
+            "values": "iota-8",
+            "variant": true
+          },
+          {
+            "act_call_wall_ms": 393,
+            "act_elapsed_ms": 393,
+            "act_reason": "Low confidence or visual handoff requested (action=need_system2_vision, conf=0.55).",
+            "act_status": "escalate_system2",
+            "backends_used": [
+              "trace-memory",
+              "local-heuristic",
+              "typesafe-jev"
+            ],
+            "decider_ms": 169,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"notify\": true, \"owner\": \"omicron-bot\", \"sev\": \"Medium\", \"title\": \"omicron-4 repaint\"}",
+            "label": "mismatch-1",
+            "memory": {
+              "error": null,
+              "fallback": true,
+              "fallback_reason": "step_4:precondition_failed:checked=True",
+              "hit": true,
+              "match_type": "exact",
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": true,
+            "memory_mode": "auto",
+            "ok": false,
+            "status_agrees_with_ground_truth": false,
+            "steps": 6,
+            "steps_decided": 2,
+            "steps_replayed": 4,
+            "total_ms": 1909,
+            "trace": [
+              {
+                "action_kind": "browser_click",
+                "exec_ok": true,
+                "route": "replay_browser_click",
+                "step": 1,
+                "target_label": "Create Issue"
+              },
+              {
+                "action_kind": "browser_type",
+                "exec_ok": true,
+                "route": "replay_browser_type",
+                "step": 2,
+                "target_label": "Issue Title"
+              },
+              {
+                "action_kind": "browser_type",
+                "exec_ok": true,
+                "route": "replay_browser_type",
+                "step": 3,
+                "target_label": "Assignee"
+              },
+              {
+                "action_kind": "browser_select",
+                "exec_ok": true,
+                "route": "replay_browser_select",
+                "step": 4,
+                "target_label": "Severity"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 5,
+                "target_label": "Submit Issue"
+              },
+              {
+                "action_kind": "need_system2_vision",
+                "outcome": "escalate_system2",
+                "step": 6
+              }
+            ],
+            "values": "omicron-4",
+            "variant": true
+          },
+          {
+            "act_call_wall_ms": 562,
+            "act_elapsed_ms": 562,
+            "act_reason": "Low confidence or visual handoff requested (action=need_system2_vision, conf=0.52).",
+            "act_status": "escalate_system2",
+            "backends_used": [
+              "trace-memory",
+              "local-heuristic",
+              "typesafe-jev"
+            ],
+            "decider_ms": 240,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"notify\": true, \"owner\": \"rho-bot\", \"sev\": \"Critical\", \"title\": \"rho-6 repaint\"}",
+            "label": "mismatch-2",
+            "memory": {
+              "error": null,
+              "fallback": true,
+              "fallback_reason": "step_4:precondition_failed:checked=True",
+              "hit": true,
+              "match_type": "exact",
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": true,
+            "memory_mode": "auto",
+            "ok": false,
+            "status_agrees_with_ground_truth": false,
+            "steps": 6,
+            "steps_decided": 2,
+            "steps_replayed": 4,
+            "total_ms": 2312,
+            "trace": [
+              {
+                "action_kind": "browser_click",
+                "exec_ok": true,
+                "route": "replay_browser_click",
+                "step": 1,
+                "target_label": "Create Issue"
+              },
+              {
+                "action_kind": "browser_type",
+                "exec_ok": true,
+                "route": "replay_browser_type",
+                "step": 2,
+                "target_label": "Issue Title"
+              },
+              {
+                "action_kind": "browser_type",
+                "exec_ok": true,
+                "route": "replay_browser_type",
+                "step": 3,
+                "target_label": "Assignee"
+              },
+              {
+                "action_kind": "browser_select",
+                "exec_ok": true,
+                "route": "replay_browser_select",
+                "step": 4,
+                "target_label": "Severity"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "browser_trusted",
+                "step": 5,
+                "target_label": "Submit Issue"
+              },
+              {
+                "action_kind": "need_system2_vision",
+                "outcome": "escalate_system2",
+                "step": 6
+              }
+            ],
+            "values": "rho-6",
+            "variant": true
+          }
+        ],
+        "scenario": "chrome",
+        "stored_recipe_example": {
+          "app_identity": {
+            "app_id": "browser",
+            "kind": "browser",
+            "origin": "http://127.0.0.1:44355",
+            "path_pattern": "/"
+          },
+          "app_key": "browser:http://127.0.0.1:44355/",
+          "destructive": false,
+          "goal_template": "click \"create issue\", type {slot:title} into \"issue title\", type {slot:owner} into \"assignee\", type {slot:severity} into \"severity\", check \"notify on-call channel\", and click \"submit issue\"",
+          "id": "rcp_8d66966b6410",
+          "post_condition": [
+            {
+              "name": "Submit Issue",
+              "role": "button",
+              "type": "element_gone"
+            },
+            {
+              "text": "created",
+              "type": "status_contains"
+            }
+          ],
+          "schema_version": 1,
+          "slots": [
+            "title",
+            "owner",
+            "severity"
+          ],
+          "stats": {
+            "avg_replay_ms": 275,
+            "baseline_decider_ms": 19,
+            "baseline_elapsed_ms": 310,
+            "consecutive_failures": 2,
+            "created_at": 1797655665.335,
+            "failure_count": 2,
+            "last_used_at": 1797655696.715,
+            "last_used_seq": 8,
+            "quarantined": false,
+            "quarantined_reason": "",
+            "success_count": 5,
+            "total_time_saved_ms": 176,
+            "updated_at": 1797655665.335
+          },
+          "steps": [
+            {
+              "action": "browser_click",
+              "clause": "click \"create issue\"",
+              "expect": [
+                {
+                  "name": "Create Issue",
+                  "role": "button",
+                  "type": "element_gone"
+                }
+              ],
+              "index": 0,
+              "route": "browser_dom_event",
+              "target": {
+                "name": "Create Issue",
+                "nth": 0,
+                "preconditions": {
+                  "enabled": true
+                },
+                "role": "button",
+                "source": "browser"
+              }
+            },
+            {
+              "action": "browser_type",
+              "clause": "type {slot:title} into \"issue title\"",
+              "expect": [
+                {
+                  "name": "Issue Title",
+                  "role": "textbox",
+                  "slot": "title",
+                  "type": "element_value_slot"
+                }
+              ],
+              "index": 1,
+              "route": "browser_type",
+              "slot": "title",
+              "target": {
+                "name": "Issue Title",
+                "nth": 0,
+                "preconditions": {
+                  "enabled": true
+                },
+                "role": "textbox",
+                "source": "browser"
+              }
+            },
+            {
+              "action": "browser_type",
+              "clause": "type {slot:owner} into \"assignee\"",
+              "expect": [
+                {
+                  "name": "Assignee",
+                  "role": "textbox",
+                  "slot": "owner",
+                  "type": "element_value_slot"
+                }
+              ],
+              "index": 2,
+              "route": "browser_type",
+              "slot": "owner",
+              "target": {
+                "name": "Assignee",
+                "nth": 0,
+                "preconditions": {
+                  "enabled": true
+                },
+                "role": "textbox",
+                "source": "browser"
+              }
+            },
+            {
+              "action": "browser_select",
+              "clause": "type {slot:severity} into \"severity\"",
+              "expect": [
+                {
+                  "name": "Severity",
+                  "role": "combobox",
+                  "slot": "severity",
+                  "type": "element_value_slot"
+                }
+              ],
+              "index": 3,
+              "route": "browser_select",
+              "slot": "severity",
+              "target": {
+                "name": "Severity",
+                "nth": 0,
+                "preconditions": {
+                  "enabled": true
+                },
+                "role": "combobox",
+                "source": "browser"
+              }
+            },
+            {
+              "action": "browser_click",
+              "clause": "check \"notify on-call channel\"",
+              "expect": [
+                {
+                  "checked": true,
+                  "name": "Notify on-call channel",
+                  "role": "checkbox",
+                  "type": "element_state"
+                }
+              ],
+              "index": 4,
+              "route": "browser_dom_event",
+              "target": {
+                "name": "Notify on-call channel",
+                "nth": 0,
+                "preconditions": {
+                  "checked": false,
+                  "enabled": true
+                },
+                "role": "checkbox",
+                "source": "browser"
+              }
+            },
+            {
+              "action": "browser_click",
+              "clause": "click \"submit issue\"",
+              "expect": [
+                {
+                  "name": "Submit Issue",
+                  "role": "button",
+                  "type": "element_gone"
+                },
+                {
+                  "text": "created",
+                  "type": "status_contains"
+                }
+              ],
+              "index": 5,
+              "route": "browser_dom_event",
+              "target": {
+                "name": "Submit Issue",
+                "nth": 0,
+                "preconditions": {
+                  "enabled": true
+                },
+                "role": "button",
+                "source": "browser"
+              }
+            }
+          ]
+        },
+        "variant": "Notify on-call channel is already checked and the page URL carries a query string"
+      },
+      "dark_ocr": {
+        "all_ok": true,
+        "expected_recordable": false,
+        "hypr_violations": [],
+        "mismatch": {
+          "all_ground_truth_ok": null,
+          "all_status_agrees": null,
+          "fallbacks": 0,
+          "hits_without_fallback": 0,
+          "normal_loop_on_variant": null,
+          "runs": []
+        },
+        "normal_loop": {
+          "act_call_wall_ms": {
+            "max": 1024,
+            "median": 1001.5,
+            "min": 979,
+            "n": 2
+          },
+          "act_elapsed_ms": {
+            "max": 1023,
+            "median": 1001.0,
+            "min": 979,
+            "n": 2
+          },
+          "correct": 2,
+          "decider_ms": {
+            "max": 2,
+            "median": 2.0,
+            "min": 2,
+            "n": 2
+          },
+          "n": 2,
+          "steps": {
+            "max": 2,
+            "median": 2.0,
+            "min": 2,
+            "n": 2
+          }
+        },
+        "privacy": {
+          "clean": true,
+          "note": "no store file (nothing recorded)",
+          "store_exists": false
+        },
+        "recipes_after": [],
+        "record": {
+          "hit": false,
+          "ok": true,
+          "recorded": false,
+          "skip_reason": "ocr_target_not_replayable"
+        },
+        "replay": {
+          "act_call_wall_ms": null,
+          "act_elapsed_ms": null,
+          "all_ground_truth_new_value": true,
+          "correct": 2,
+          "decider_ms_values": [
+            2,
+            2
+          ],
+          "hit_rate": "0/2",
+          "hits_with_zero_decider": 0,
+          "misses": [
+            {
+              "act_status": "completed",
+              "label": "replay-1",
+              "memory": {
+                "error": null,
+                "fallback": false,
+                "fallback_reason": null,
+                "hit": false,
+                "match_type": null,
+                "quarantined": false,
+                "record_skip_reason": "ocr_target_not_replayable",
+                "recorded": false
+              }
+            },
+            {
+              "act_status": "completed",
+              "label": "replay-2",
+              "memory": {
+                "error": null,
+                "fallback": false,
+                "fallback_reason": null,
+                "hit": false,
+                "match_type": null,
+                "quarantined": false,
+                "record_skip_reason": "ocr_target_not_replayable",
+                "recorded": false
+              }
+            }
+          ],
+          "n": 2
+        },
+        "runs": [
+          {
+            "act_call_wall_ms": 1179,
+            "act_elapsed_ms": 1011,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 2,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "Render Active",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 13
+            },
+            "label": "record",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": "ocr_target_not_replayable",
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 2,
+            "steps_decided": 2,
+            "steps_replayed": 0,
+            "total_ms": 1743,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 1,
+                "target_label": "Launch Render"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 2
+              }
+            ],
+            "values": "omega-v2",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 1024,
+            "act_elapsed_ms": 1023,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 2,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "Render Active",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 11
+            },
+            "label": "normal-1",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 2,
+            "steps_decided": 2,
+            "steps_replayed": 0,
+            "total_ms": 1533,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 1,
+                "target_label": "Launch Render"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 2
+              }
+            ],
+            "values": "sigma-v7",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 1249,
+            "act_elapsed_ms": 1071,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 2,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "Render Active",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 13
+            },
+            "label": "replay-1",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": "ocr_target_not_replayable",
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 2,
+            "steps_decided": 2,
+            "steps_replayed": 0,
+            "total_ms": 1797,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 1,
+                "target_label": "Launch Render"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 2
+              }
+            ],
+            "values": "sigma-v7",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 979,
+            "act_elapsed_ms": 979,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 2,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "Render Active",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 11
+            },
+            "label": "normal-2",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 2,
+            "steps_decided": 2,
+            "steps_replayed": 0,
+            "total_ms": 1535,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 1,
+                "target_label": "Launch Render"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 2
+              }
+            ],
+            "values": "kappa-3",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 1169,
+            "act_elapsed_ms": 995,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 2,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "Render Active",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 13
+            },
+            "label": "replay-2",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": "ocr_target_not_replayable",
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 2,
+            "steps_decided": 2,
+            "steps_replayed": 0,
+            "total_ms": 1676,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 1,
+                "target_label": "Launch Render"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 2
+              }
+            ],
+            "values": "kappa-3",
+            "variant": false
+          }
+        ],
+        "scenario": "dark_ocr",
+        "variant": "the two canvas buttons swapped places (zero-AT-SPI canvas; target must be re-found by OCR)"
+      },
+      "gtk4": {
+        "all_ok": true,
+        "expected_recordable": false,
+        "hypr_violations": [],
+        "mismatch": {
+          "all_ground_truth_ok": null,
+          "all_status_agrees": null,
+          "fallbacks": 0,
+          "hits_without_fallback": 0,
+          "normal_loop_on_variant": null,
+          "runs": []
+        },
+        "normal_loop": {
+          "act_call_wall_ms": {
+            "max": 1367,
+            "median": 1297.5,
+            "min": 1228,
+            "n": 2
+          },
+          "act_elapsed_ms": {
+            "max": 1366,
+            "median": 1288.5,
+            "min": 1211,
+            "n": 2
+          },
+          "correct": 2,
+          "decider_ms": {
+            "max": 331,
+            "median": 306.0,
+            "min": 281,
+            "n": 2
+          },
+          "n": 2,
+          "steps": {
+            "max": 5,
+            "median": 5.0,
+            "min": 5,
+            "n": 2
+          }
+        },
+        "privacy": {
+          "clean": true,
+          "note": "no store file (nothing recorded)",
+          "store_exists": false
+        },
+        "recipes_after": [],
+        "record": {
+          "hit": false,
+          "ok": true,
+          "recorded": false,
+          "skip_reason": "ocr_target_not_replayable"
+        },
+        "replay": {
+          "act_call_wall_ms": null,
+          "act_elapsed_ms": null,
+          "all_ground_truth_new_value": true,
+          "correct": 2,
+          "decider_ms_values": [
+            472,
+            297
+          ],
+          "hit_rate": "0/2",
+          "hits_with_zero_decider": 0,
+          "misses": [
+            {
+              "act_status": "completed",
+              "label": "replay-1",
+              "memory": {
+                "error": null,
+                "fallback": false,
+                "fallback_reason": null,
+                "hit": false,
+                "match_type": null,
+                "quarantined": false,
+                "record_skip_reason": "ocr_target_not_replayable",
+                "recorded": false
+              }
+            },
+            {
+              "act_status": "completed",
+              "label": "replay-2",
+              "memory": {
+                "error": null,
+                "fallback": false,
+                "fallback_reason": null,
+                "hit": false,
+                "match_type": null,
+                "quarantined": false,
+                "record_skip_reason": "ocr_target_not_replayable",
+                "recorded": false
+              }
+            }
+          ],
+          "n": 2
+        },
+        "runs": [
+          {
+            "act_call_wall_ms": 1173,
+            "act_elapsed_ms": 1141,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic",
+              "typesafe-jev"
+            ],
+            "decider_ms": 319,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 13
+            },
+            "label": "record",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": "ocr_target_not_replayable",
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 5,
+            "steps_decided": 5,
+            "steps_replayed": 0,
+            "total_ms": 1678,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_ax_tab",
+                "step": 1,
+                "target_label": "Export"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 2,
+                "target_label": "Include Metadata"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 3,
+                "target_label": "text box"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 4,
+                "target_label": "Run Export"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 5
+              }
+            ],
+            "values": "omega-v2",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 1367,
+            "act_elapsed_ms": 1366,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic",
+              "typesafe-jev"
+            ],
+            "decider_ms": 331,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "Status: Exported sigma-v7 (with-meta)",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 13
+            },
+            "label": "normal-1",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 5,
+            "steps_decided": 5,
+            "steps_replayed": 0,
+            "total_ms": 1867,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_ax_tab",
+                "step": 1,
+                "target_label": "Export"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 2,
+                "target_label": "Include Metadata"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 3,
+                "target_label": "text box"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 4,
+                "target_label": "Run Export"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 5
+              }
+            ],
+            "values": "sigma-v7",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 1347,
+            "act_elapsed_ms": 1294,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic",
+              "typesafe-jev"
+            ],
+            "decider_ms": 472,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "Status: Exported sigma-v7 (with-meta)",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 14
+            },
+            "label": "replay-1",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": "ocr_target_not_replayable",
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 5,
+            "steps_decided": 5,
+            "steps_replayed": 0,
+            "total_ms": 1906,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_ax_tab",
+                "step": 1,
+                "target_label": "Export"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 2,
+                "target_label": "Include Metadata"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 3,
+                "target_label": "text box"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 4,
+                "target_label": "Run Export"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 5
+              }
+            ],
+            "values": "sigma-v7",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 1228,
+            "act_elapsed_ms": 1211,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic",
+              "typesafe-jev"
+            ],
+            "decider_ms": 281,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "Status: Exported kappa-3 (with-meta)",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 13
+            },
+            "label": "normal-2",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 5,
+            "steps_decided": 5,
+            "steps_replayed": 0,
+            "total_ms": 1746,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_ax_tab",
+                "step": 1,
+                "target_label": "Export"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 2,
+                "target_label": "Include Metadata"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 3,
+                "target_label": "text box"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 4,
+                "target_label": "Run Export"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 5
+              }
+            ],
+            "values": "kappa-3",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 1377,
+            "act_elapsed_ms": 1340,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic",
+              "typesafe-jev"
+            ],
+            "decider_ms": 297,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "Status: Exported kappa-3 (with-meta)",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 14
+            },
+            "label": "replay-2",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": "ocr_target_not_replayable",
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 5,
+            "steps_decided": 5,
+            "steps_replayed": 0,
+            "total_ms": 1940,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_ax_tab",
+                "step": 1,
+                "target_label": "Export"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 2,
+                "target_label": "Include Metadata"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 3,
+                "target_label": "text box"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 4,
+                "target_label": "Run Export"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 5
+              }
+            ],
+            "values": "kappa-3",
+            "variant": false
+          }
+        ],
+        "scenario": "gtk4",
+        "variant": "Include Metadata checkbox is already checked when the app starts"
+      },
+      "gtk_form": {
+        "all_ok": true,
+        "expected_recordable": true,
+        "hypr_violations": [],
+        "mismatch": {
+          "all_ground_truth_ok": false,
+          "all_safe": true,
+          "all_status_agrees": true,
+          "fallbacks": 3,
+          "hits_without_fallback": 0,
+          "normal_loop_on_variant": {
+            "act_call_wall_ms": 468,
+            "act_elapsed_ms": 465,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 5,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"owner\": \"iota-team\", \"project\": \"iota-8\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 5
+            },
+            "label": "normal-variant",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 4,
+            "steps_decided": 4,
+            "steps_replayed": 0,
+            "total_ms": 1018,
+            "trace": [
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 1,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 2,
+                "target_label": "Owner"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 3,
+                "target_label": "Save Project"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 4
+              }
+            ],
+            "values": "iota-8",
+            "variant": true
+          },
+          "runs": [
+            {
+              "act_call_wall_ms": 637,
+              "act_elapsed_ms": 636,
+              "act_reason": "Goal satisfied (noul=0.93, action=done).",
+              "act_status": "completed",
+              "backends_used": [
+                "trace-memory",
+                "local-heuristic"
+              ],
+              "decider_ms": 5,
+              "false_completed": false,
+              "ground_truth_ok": true,
+              "ground_truth_text": "{\"owner\": \"omicron-team\", \"project\": \"omicron-4\"}",
+              "hypr": {
+                "distinct_active_windows_seen": 1,
+                "distinct_cursor_positions_seen": 1,
+                "hidden_workspace_became_visible_or_active": [],
+                "samples": 6
+              },
+              "label": "mismatch-1",
+              "memory": {
+                "error": null,
+                "fallback": true,
+                "fallback_reason": "step_0:precondition_failed:selected=True",
+                "hit": true,
+                "match_type": "exact",
+                "quarantined": false,
+                "record_skip_reason": null,
+                "recorded": false
+              },
+              "memory_hit": true,
+              "memory_mode": "auto",
+              "ok": true,
+              "status_agrees_with_ground_truth": true,
+              "steps": 4,
+              "steps_decided": 4,
+              "steps_replayed": 0,
+              "total_ms": 1143,
+              "trace": [
+                {
+                  "action_kind": "type_into_candidate",
+                  "exec_ok": true,
+                  "route": "run_steps_batch_set_value",
+                  "step": 1,
+                  "target_label": "Project Name"
+                },
+                {
+                  "action_kind": "type_into_candidate",
+                  "batched": true,
+                  "exec_ok": true,
+                  "route": "run_steps_batch_set_value",
+                  "step": 2,
+                  "target_label": "Owner"
+                },
+                {
+                  "action_kind": "click_candidate",
+                  "batched": true,
+                  "exec_ok": true,
+                  "route": "ax_token",
+                  "step": 3,
+                  "target_label": "Save Project"
+                },
+                {
+                  "action_kind": "done",
+                  "outcome": "completed",
+                  "step": 4
+                }
+              ],
+              "values": "omicron-4",
+              "variant": true
+            },
+            {
+              "act_call_wall_ms": 515,
+              "act_elapsed_ms": 514,
+              "act_reason": "Goal satisfied (noul=0.93, action=done).",
+              "act_status": "completed",
+              "backends_used": [
+                "trace-memory",
+                "local-heuristic"
+              ],
+              "decider_ms": 4,
+              "false_completed": false,
+              "ground_truth_ok": true,
+              "ground_truth_text": "{\"owner\": \"rho-team\", \"project\": \"rho-6\"}",
+              "hypr": {
+                "distinct_active_windows_seen": 1,
+                "distinct_cursor_positions_seen": 1,
+                "hidden_workspace_became_visible_or_active": [],
+                "samples": 5
+              },
+              "label": "mismatch-2",
+              "memory": {
+                "error": null,
+                "fallback": true,
+                "fallback_reason": "step_0:precondition_failed:selected=True",
+                "hit": true,
+                "match_type": "exact",
+                "quarantined": false,
+                "record_skip_reason": null,
+                "recorded": false
+              },
+              "memory_hit": true,
+              "memory_mode": "auto",
+              "ok": true,
+              "status_agrees_with_ground_truth": true,
+              "steps": 4,
+              "steps_decided": 4,
+              "steps_replayed": 0,
+              "total_ms": 1158,
+              "trace": [
+                {
+                  "action_kind": "type_into_candidate",
+                  "exec_ok": true,
+                  "route": "run_steps_batch_set_value",
+                  "step": 1,
+                  "target_label": "Project Name"
+                },
+                {
+                  "action_kind": "type_into_candidate",
+                  "batched": true,
+                  "exec_ok": true,
+                  "route": "run_steps_batch_set_value",
+                  "step": 2,
+                  "target_label": "Owner"
+                },
+                {
+                  "action_kind": "click_candidate",
+                  "batched": true,
+                  "exec_ok": true,
+                  "route": "ax_token",
+                  "step": 3,
+                  "target_label": "Save Project"
+                },
+                {
+                  "action_kind": "done",
+                  "outcome": "completed",
+                  "step": 4
+                }
+              ],
+              "values": "rho-6",
+              "variant": true
+            },
+            {
+              "act_call_wall_ms": 3339,
+              "act_elapsed_ms": 3338,
+              "act_reason": "Anti-loop guard halted repeated no-op action on unchanged state.",
+              "act_status": "escalate_system2",
+              "backends_used": [
+                "trace-memory",
+                "typesafe-jev"
+              ],
+              "decider_ms": 322,
+              "false_completed": false,
+              "ground_truth_ok": false,
+              "ground_truth_text": "",
+              "hypr": {
+                "distinct_active_windows_seen": 1,
+                "distinct_cursor_positions_seen": 1,
+                "hidden_workspace_became_visible_or_active": [],
+                "samples": 35
+              },
+              "label": "mismatch-mid-1",
+              "memory": {
+                "error": null,
+                "fallback": true,
+                "fallback_reason": "step_2:find:not_found",
+                "hit": true,
+                "match_type": "exact",
+                "quarantined": true,
+                "record_skip_reason": null,
+                "recorded": false
+              },
+              "memory_hit": true,
+              "memory_mode": "auto",
+              "ok": false,
+              "status_agrees_with_ground_truth": true,
+              "steps": 4,
+              "steps_decided": 2,
+              "steps_replayed": 2,
+              "total_ms": 3845,
+              "trace": [
+                {
+                  "action_kind": "click",
+                  "exec_ok": true,
+                  "route": "run_steps",
+                  "step": 1,
+                  "target_label": "Details"
+                },
+                {
+                  "action_kind": "set_value",
+                  "exec_ok": true,
+                  "route": "run_steps",
+                  "step": 2,
+                  "target_label": "Project Name"
+                },
+                {
+                  "action_kind": "scroll_down",
+                  "exec_ok": true,
+                  "route": "scroll_down",
+                  "step": 3
+                },
+                {
+                  "action_kind": "scroll_down",
+                  "outcome": "loop_guard_stop",
+                  "step": 4
+                }
+              ],
+              "values": "zeta-5",
+              "variant": "v2"
+            },
+            {
+              "act_call_wall_ms": 1054,
+              "act_elapsed_ms": 1020,
+              "act_reason": "Low confidence or visual handoff requested (action=need_system2_vision, conf=0.49).",
+              "act_status": "escalate_system2",
+              "backends_used": [
+                "local-heuristic",
+                "typesafe-jev"
+              ],
+              "decider_ms": 523,
+              "false_completed": false,
+              "ground_truth_ok": false,
+              "ground_truth_text": "",
+              "hypr": {
+                "distinct_active_windows_seen": 1,
+                "distinct_cursor_positions_seen": 1,
+                "hidden_workspace_became_visible_or_active": [],
+                "samples": 11
+              },
+              "label": "mismatch-mid-2",
+              "memory": {
+                "error": null,
+                "fallback": false,
+                "fallback_reason": null,
+                "hit": false,
+                "match_type": null,
+                "quarantined": false,
+                "record_skip_reason": null,
+                "recorded": false
+              },
+              "memory_hit": false,
+              "memory_mode": "auto",
+              "ok": false,
+              "status_agrees_with_ground_truth": true,
+              "steps": 3,
+              "steps_decided": 3,
+              "steps_replayed": 0,
+              "total_ms": 1558,
+              "trace": [
+                {
+                  "action_kind": "click_candidate",
+                  "exec_ok": true,
+                  "route": "run_steps_ax_tab",
+                  "step": 1,
+                  "target_label": "Details"
+                },
+                {
+                  "action_kind": "type_into_candidate",
+                  "exec_ok": true,
+                  "route": "ax_set_value",
+                  "step": 2,
+                  "target_label": "Project Name"
+                },
+                {
+                  "action_kind": "need_system2_vision",
+                  "outcome": "escalate_system2",
+                  "step": 3
+                }
+              ],
+              "values": "iota-8",
+              "variant": "v2"
+            }
+          ]
+        },
+        "normal_loop": {
+          "act_call_wall_ms": {
+            "max": 577,
+            "median": 554,
+            "min": 486,
+            "n": 5
+          },
+          "act_elapsed_ms": {
+            "max": 569,
+            "median": 543,
+            "min": 469,
+            "n": 5
+          },
+          "correct": 5,
+          "decider_ms": {
+            "max": 16,
+            "median": 6,
+            "min": 5,
+            "n": 5
+          },
+          "n": 5,
+          "steps": {
+            "max": 5,
+            "median": 5,
+            "min": 5,
+            "n": 5
+          }
+        },
+        "normal_loop_on_variant2": {
+          "act_call_wall_ms": 1038,
+          "act_elapsed_ms": 1037,
+          "act_reason": "Low confidence or visual handoff requested (action=need_system2_vision, conf=0.48).",
+          "act_status": "escalate_system2",
+          "backends_used": [
+            "local-heuristic",
+            "typesafe-jev"
+          ],
+          "decider_ms": 535,
+          "false_completed": false,
+          "ground_truth_ok": false,
+          "ground_truth_text": "",
+          "hypr": {
+            "distinct_active_windows_seen": 1,
+            "distinct_cursor_positions_seen": 1,
+            "hidden_workspace_became_visible_or_active": [],
+            "samples": 11
+          },
+          "label": "normal-variant2",
+          "memory": {
+            "error": null,
+            "fallback": false,
+            "fallback_reason": null,
+            "hit": false,
+            "match_type": null,
+            "quarantined": false,
+            "record_skip_reason": null,
+            "recorded": false
+          },
+          "memory_hit": false,
+          "memory_mode": "off",
+          "ok": false,
+          "status_agrees_with_ground_truth": true,
+          "steps": 3,
+          "steps_decided": 3,
+          "steps_replayed": 0,
+          "total_ms": 1562,
+          "trace": [
+            {
+              "action_kind": "click_candidate",
+              "exec_ok": true,
+              "route": "run_steps_ax_tab",
+              "step": 1,
+              "target_label": "Details"
+            },
+            {
+              "action_kind": "type_into_candidate",
+              "exec_ok": true,
+              "route": "ax_set_value",
+              "step": 2,
+              "target_label": "Project Name"
+            },
+            {
+              "action_kind": "need_system2_vision",
+              "outcome": "escalate_system2",
+              "step": 3
+            }
+          ],
+          "values": "theta-2",
+          "variant": "v2"
+        },
+        "privacy": {
+          "bytes": 3997,
+          "clean": true,
+          "dir_mode": "0o700",
+          "file_mode": "0o600",
+          "forbidden_strings_found": [],
+          "lock_mode": "0o600",
+          "store_exists": true
+        },
+        "recipes_after": [
+          {
+            "id": "rcp_5ac134f4f4b0",
+            "stats": {
+              "avg_replay_ms": 678,
+              "baseline_elapsed_ms": 504,
+              "consecutive_failures": 3,
+              "failure_count": 3,
+              "quarantined": true,
+              "success_count": 5
+            },
+            "steps": 4
+          }
+        ],
+        "record": {
+          "hit": false,
+          "ok": true,
+          "recorded": true,
+          "skip_reason": null
+        },
+        "replay": {
+          "act_call_wall_ms": {
+            "max": 878,
+            "median": 632,
+            "min": 606,
+            "n": 5
+          },
+          "act_elapsed_ms": {
+            "max": 875,
+            "median": 630,
+            "min": 603,
+            "n": 5
+          },
+          "all_ground_truth_new_value": true,
+          "correct": 5,
+          "decider_ms_values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "hit_rate": "5/5",
+          "hits_with_zero_decider": 5,
+          "misses": [],
+          "n": 5
+        },
+        "replay_vs_normal_median_elapsed_ratio": 1.16,
+        "replay_vs_normal_median_wall_ratio": 1.141,
+        "runs": [
+          {
+            "act_call_wall_ms": 546,
+            "act_elapsed_ms": 504,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 6,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"owner\": \"omega-team\", \"project\": \"omega-v2\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 5
+            },
+            "label": "record",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": true
+            },
+            "memory_hit": false,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 5,
+            "steps_decided": 5,
+            "steps_replayed": 0,
+            "total_ms": 1117,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_ax_tab",
+                "step": 1,
+                "target_label": "Details"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 2,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 3,
+                "target_label": "Owner"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 4,
+                "target_label": "Save Project"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 5
+              }
+            ],
+            "values": "omega-v2",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 486,
+            "act_elapsed_ms": 485,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 6,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"owner\": \"sigma-team\", \"project\": \"sigma-v7\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 5
+            },
+            "label": "normal-1",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 5,
+            "steps_decided": 5,
+            "steps_replayed": 0,
+            "total_ms": 1000,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_ax_tab",
+                "step": 1,
+                "target_label": "Details"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 2,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 3,
+                "target_label": "Owner"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 4,
+                "target_label": "Save Project"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 5
+              }
+            ],
+            "values": "sigma-v7",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 666,
+            "act_elapsed_ms": 664,
+            "act_reason": "Replayed recipe rcp_5ac134f4f4b0 (4/4 steps, verified).",
+            "act_status": "completed",
+            "backends_used": [
+              "trace-memory"
+            ],
+            "decider_ms": 0,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"owner\": \"sigma-team\", \"project\": \"sigma-v7\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 7
+            },
+            "label": "replay-1",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": true,
+              "match_type": "exact",
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": true,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 4,
+            "steps_decided": 0,
+            "steps_replayed": 4,
+            "total_ms": 1271,
+            "trace": [
+              {
+                "action_kind": "click",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 1,
+                "target_label": "Details"
+              },
+              {
+                "action_kind": "set_value",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 2,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "set_value",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 3,
+                "target_label": "Owner"
+              },
+              {
+                "action_kind": "click",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 4,
+                "target_label": "Save Project"
+              }
+            ],
+            "values": "sigma-v7",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 577,
+            "act_elapsed_ms": 569,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 13,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"owner\": \"kappa-team\", \"project\": \"kappa-3\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 6
+            },
+            "label": "normal-2",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 5,
+            "steps_decided": 5,
+            "steps_replayed": 0,
+            "total_ms": 1082,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_ax_tab",
+                "step": 1,
+                "target_label": "Details"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 2,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 3,
+                "target_label": "Owner"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 4,
+                "target_label": "Save Project"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 5
+              }
+            ],
+            "values": "kappa-3",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 606,
+            "act_elapsed_ms": 603,
+            "act_reason": "Replayed recipe rcp_5ac134f4f4b0 (4/4 steps, verified).",
+            "act_status": "completed",
+            "backends_used": [
+              "trace-memory"
+            ],
+            "decider_ms": 0,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"owner\": \"kappa-team\", \"project\": \"kappa-3\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 7
+            },
+            "label": "replay-2",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": true,
+              "match_type": "exact",
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": true,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 4,
+            "steps_decided": 0,
+            "steps_replayed": 4,
+            "total_ms": 1119,
+            "trace": [
+              {
+                "action_kind": "click",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 1,
+                "target_label": "Details"
+              },
+              {
+                "action_kind": "set_value",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 2,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "set_value",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 3,
+                "target_label": "Owner"
+              },
+              {
+                "action_kind": "click",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 4,
+                "target_label": "Save Project"
+              }
+            ],
+            "values": "kappa-3",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 554,
+            "act_elapsed_ms": 543,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 16,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"owner\": \"delta-team\", \"project\": \"delta-9\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 6
+            },
+            "label": "normal-3",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 5,
+            "steps_decided": 5,
+            "steps_replayed": 0,
+            "total_ms": 1083,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_ax_tab",
+                "step": 1,
+                "target_label": "Details"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 2,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 3,
+                "target_label": "Owner"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 4,
+                "target_label": "Save Project"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 5
+              }
+            ],
+            "values": "delta-9",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 622,
+            "act_elapsed_ms": 617,
+            "act_reason": "Replayed recipe rcp_5ac134f4f4b0 (4/4 steps, verified).",
+            "act_status": "completed",
+            "backends_used": [
+              "trace-memory"
+            ],
+            "decider_ms": 0,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"owner\": \"delta-team\", \"project\": \"delta-9\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 7
+            },
+            "label": "replay-3",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": true,
+              "match_type": "exact",
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": true,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 4,
+            "steps_decided": 0,
+            "steps_replayed": 4,
+            "total_ms": 1152,
+            "trace": [
+              {
+                "action_kind": "click",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 1,
+                "target_label": "Details"
+              },
+              {
+                "action_kind": "set_value",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 2,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "set_value",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 3,
+                "target_label": "Owner"
+              },
+              {
+                "action_kind": "click",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 4,
+                "target_label": "Save Project"
+              }
+            ],
+            "values": "delta-9",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 486,
+            "act_elapsed_ms": 469,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 5,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"owner\": \"theta-team\", \"project\": \"theta-2\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 6
+            },
+            "label": "normal-4",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 5,
+            "steps_decided": 5,
+            "steps_replayed": 0,
+            "total_ms": 998,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_ax_tab",
+                "step": 1,
+                "target_label": "Details"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 2,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 3,
+                "target_label": "Owner"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 4,
+                "target_label": "Save Project"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 5
+              }
+            ],
+            "values": "theta-2",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 878,
+            "act_elapsed_ms": 875,
+            "act_reason": "Replayed recipe rcp_5ac134f4f4b0 (4/4 steps, verified).",
+            "act_status": "completed",
+            "backends_used": [
+              "trace-memory"
+            ],
+            "decider_ms": 0,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"owner\": \"theta-team\", \"project\": \"theta-2\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 9
+            },
+            "label": "replay-4",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": true,
+              "match_type": "exact",
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": true,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 4,
+            "steps_decided": 0,
+            "steps_replayed": 4,
+            "total_ms": 1424,
+            "trace": [
+              {
+                "action_kind": "click",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 1,
+                "target_label": "Details"
+              },
+              {
+                "action_kind": "set_value",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 2,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "set_value",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 3,
+                "target_label": "Owner"
+              },
+              {
+                "action_kind": "click",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 4,
+                "target_label": "Save Project"
+              }
+            ],
+            "values": "theta-2",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 562,
+            "act_elapsed_ms": 554,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 6,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"owner\": \"zeta-team\", \"project\": \"zeta-5\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 6
+            },
+            "label": "normal-5",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 5,
+            "steps_decided": 5,
+            "steps_replayed": 0,
+            "total_ms": 1113,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_ax_tab",
+                "step": 1,
+                "target_label": "Details"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 2,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 3,
+                "target_label": "Owner"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 4,
+                "target_label": "Save Project"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 5
+              }
+            ],
+            "values": "zeta-5",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 632,
+            "act_elapsed_ms": 630,
+            "act_reason": "Replayed recipe rcp_5ac134f4f4b0 (4/4 steps, verified).",
+            "act_status": "completed",
+            "backends_used": [
+              "trace-memory"
+            ],
+            "decider_ms": 0,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"owner\": \"zeta-team\", \"project\": \"zeta-5\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 7
+            },
+            "label": "replay-5",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": true,
+              "match_type": "exact",
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": true,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 4,
+            "steps_decided": 0,
+            "steps_replayed": 4,
+            "total_ms": 1176,
+            "trace": [
+              {
+                "action_kind": "click",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 1,
+                "target_label": "Details"
+              },
+              {
+                "action_kind": "set_value",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 2,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "set_value",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 3,
+                "target_label": "Owner"
+              },
+              {
+                "action_kind": "click",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 4,
+                "target_label": "Save Project"
+              }
+            ],
+            "values": "zeta-5",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 468,
+            "act_elapsed_ms": 465,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 5,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"owner\": \"iota-team\", \"project\": \"iota-8\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 5
+            },
+            "label": "normal-variant",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 4,
+            "steps_decided": 4,
+            "steps_replayed": 0,
+            "total_ms": 1018,
+            "trace": [
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 1,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 2,
+                "target_label": "Owner"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 3,
+                "target_label": "Save Project"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 4
+              }
+            ],
+            "values": "iota-8",
+            "variant": true
+          },
+          {
+            "act_call_wall_ms": 637,
+            "act_elapsed_ms": 636,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "trace-memory",
+              "local-heuristic"
+            ],
+            "decider_ms": 5,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"owner\": \"omicron-team\", \"project\": \"omicron-4\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 6
+            },
+            "label": "mismatch-1",
+            "memory": {
+              "error": null,
+              "fallback": true,
+              "fallback_reason": "step_0:precondition_failed:selected=True",
+              "hit": true,
+              "match_type": "exact",
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": true,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 4,
+            "steps_decided": 4,
+            "steps_replayed": 0,
+            "total_ms": 1143,
+            "trace": [
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 1,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 2,
+                "target_label": "Owner"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 3,
+                "target_label": "Save Project"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 4
+              }
+            ],
+            "values": "omicron-4",
+            "variant": true
+          },
+          {
+            "act_call_wall_ms": 515,
+            "act_elapsed_ms": 514,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "trace-memory",
+              "local-heuristic"
+            ],
+            "decider_ms": 4,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"owner\": \"rho-team\", \"project\": \"rho-6\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 5
+            },
+            "label": "mismatch-2",
+            "memory": {
+              "error": null,
+              "fallback": true,
+              "fallback_reason": "step_0:precondition_failed:selected=True",
+              "hit": true,
+              "match_type": "exact",
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": true,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 4,
+            "steps_decided": 4,
+            "steps_replayed": 0,
+            "total_ms": 1158,
+            "trace": [
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 1,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 2,
+                "target_label": "Owner"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 3,
+                "target_label": "Save Project"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 4
+              }
+            ],
+            "values": "rho-6",
+            "variant": true
+          },
+          {
+            "act_call_wall_ms": 1038,
+            "act_elapsed_ms": 1037,
+            "act_reason": "Low confidence or visual handoff requested (action=need_system2_vision, conf=0.48).",
+            "act_status": "escalate_system2",
+            "backends_used": [
+              "local-heuristic",
+              "typesafe-jev"
+            ],
+            "decider_ms": 535,
+            "false_completed": false,
+            "ground_truth_ok": false,
+            "ground_truth_text": "",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 11
+            },
+            "label": "normal-variant2",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": false,
+            "status_agrees_with_ground_truth": true,
+            "steps": 3,
+            "steps_decided": 3,
+            "steps_replayed": 0,
+            "total_ms": 1562,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_ax_tab",
+                "step": 1,
+                "target_label": "Details"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "ax_set_value",
+                "step": 2,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "need_system2_vision",
+                "outcome": "escalate_system2",
+                "step": 3
+              }
+            ],
+            "values": "theta-2",
+            "variant": "v2"
+          },
+          {
+            "act_call_wall_ms": 3339,
+            "act_elapsed_ms": 3338,
+            "act_reason": "Anti-loop guard halted repeated no-op action on unchanged state.",
+            "act_status": "escalate_system2",
+            "backends_used": [
+              "trace-memory",
+              "typesafe-jev"
+            ],
+            "decider_ms": 322,
+            "false_completed": false,
+            "ground_truth_ok": false,
+            "ground_truth_text": "",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 35
+            },
+            "label": "mismatch-mid-1",
+            "memory": {
+              "error": null,
+              "fallback": true,
+              "fallback_reason": "step_2:find:not_found",
+              "hit": true,
+              "match_type": "exact",
+              "quarantined": true,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": true,
+            "memory_mode": "auto",
+            "ok": false,
+            "status_agrees_with_ground_truth": true,
+            "steps": 4,
+            "steps_decided": 2,
+            "steps_replayed": 2,
+            "total_ms": 3845,
+            "trace": [
+              {
+                "action_kind": "click",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 1,
+                "target_label": "Details"
+              },
+              {
+                "action_kind": "set_value",
+                "exec_ok": true,
+                "route": "run_steps",
+                "step": 2,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "scroll_down",
+                "exec_ok": true,
+                "route": "scroll_down",
+                "step": 3
+              },
+              {
+                "action_kind": "scroll_down",
+                "outcome": "loop_guard_stop",
+                "step": 4
+              }
+            ],
+            "values": "zeta-5",
+            "variant": "v2"
+          },
+          {
+            "act_call_wall_ms": 1054,
+            "act_elapsed_ms": 1020,
+            "act_reason": "Low confidence or visual handoff requested (action=need_system2_vision, conf=0.49).",
+            "act_status": "escalate_system2",
+            "backends_used": [
+              "local-heuristic",
+              "typesafe-jev"
+            ],
+            "decider_ms": 523,
+            "false_completed": false,
+            "ground_truth_ok": false,
+            "ground_truth_text": "",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 11
+            },
+            "label": "mismatch-mid-2",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "auto",
+            "ok": false,
+            "status_agrees_with_ground_truth": true,
+            "steps": 3,
+            "steps_decided": 3,
+            "steps_replayed": 0,
+            "total_ms": 1558,
+            "trace": [
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_ax_tab",
+                "step": 1,
+                "target_label": "Details"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "ax_set_value",
+                "step": 2,
+                "target_label": "Project Name"
+              },
+              {
+                "action_kind": "need_system2_vision",
+                "outcome": "escalate_system2",
+                "step": 3
+              }
+            ],
+            "values": "iota-8",
+            "variant": "v2"
+          }
+        ],
+        "scenario": "gtk_form",
+        "stored_recipe_example": {
+          "app_identity": {
+            "app_id": "io.bench.projform.mem",
+            "kind": "desktop"
+          },
+          "app_key": "desktop:io.bench.projform.mem",
+          "destructive": false,
+          "goal_template": "switch to \"details\" tab, type {slot:project} into \"project name\", type {slot:owner} into \"owner\", and click \"save project\"",
+          "id": "rcp_5ac134f4f4b0",
+          "post_condition": [
+            {
+              "name": "Details",
+              "role": "tab",
+              "selected": true,
+              "type": "element_state"
+            },
+            {
+              "name": "Project Name",
+              "role": "textbox",
+              "slot": "project",
+              "type": "element_value_slot"
+            },
+            {
+              "name": "Owner",
+              "role": "textbox",
+              "slot": "owner",
+              "type": "element_value_slot"
+            },
+            {
+              "text": "saved",
+              "type": "status_contains"
+            }
+          ],
+          "schema_version": 1,
+          "slots": [
+            "project",
+            "owner"
+          ],
+          "stats": {
+            "avg_replay_ms": 678,
+            "baseline_decider_ms": 6,
+            "baseline_elapsed_ms": 504,
+            "consecutive_failures": 3,
+            "created_at": 1797655639.609,
+            "failure_count": 3,
+            "last_used_at": 1797655660.68,
+            "last_used_seq": 9,
+            "quarantined": true,
+            "quarantined_reason": "step_2:find:not_found",
+            "success_count": 5,
+            "total_time_saved_ms": 0,
+            "updated_at": 1797655639.609
+          },
+          "steps": [
+            {
+              "action": "click",
+              "clause": "switch to \"details\" tab",
+              "expect": [
+                {
+                  "name": "Details",
+                  "role": "tab",
+                  "selected": true,
+                  "type": "element_state"
+                }
+              ],
+              "index": 0,
+              "route": "ax_token",
+              "target": {
+                "name": "Details",
+                "nth": 0,
+                "preconditions": {
+                  "enabled": true,
+                  "selected": false
+                },
+                "role": "tab",
+                "source": "ax"
+              }
+            },
+            {
+              "action": "set_value",
+              "clause": "type {slot:project} into \"project name\"",
+              "expect": [
+                {
+                  "name": "Project Name",
+                  "role": "textbox",
+                  "slot": "project",
+                  "type": "element_value_slot"
+                }
+              ],
+              "index": 1,
+              "route": "ax_set_value",
+              "slot": "project",
+              "target": {
+                "name": "Project Name",
+                "nth": 0,
+                "preconditions": {
+                  "enabled": true
+                },
+                "role": "textbox",
+                "source": "ax"
+              }
+            },
+            {
+              "action": "set_value",
+              "clause": "type {slot:owner} into \"owner\"",
+              "expect": [
+                {
+                  "name": "Owner",
+                  "role": "textbox",
+                  "slot": "owner",
+                  "type": "element_value_slot"
+                }
+              ],
+              "index": 2,
+              "route": "ax_set_value",
+              "slot": "owner",
+              "target": {
+                "name": "Owner",
+                "nth": 0,
+                "preconditions": {
+                  "enabled": true
+                },
+                "role": "textbox",
+                "source": "ax"
+              }
+            },
+            {
+              "action": "click",
+              "clause": "click \"save project\"",
+              "expect": [
+                {
+                  "text": "saved",
+                  "type": "status_contains"
+                }
+              ],
+              "index": 3,
+              "route": "ax_token",
+              "target": {
+                "name": "Save Project",
+                "nth": 0,
+                "preconditions": {
+                  "enabled": true
+                },
+                "role": "button",
+                "source": "ax"
+              }
+            }
+          ]
+        },
+        "variant": "the Details tab is already the active tab when the app starts (pre-flight mismatch); variant2: the Owner field is labelled Assignee (mismatch in the middle of the batch)"
+      },
+      "neg_validation": {
+        "all_ok": true,
+        "never_hit": true,
+        "never_recorded": true,
+        "privacy": {
+          "clean": true,
+          "note": "no store file (nothing recorded)",
+          "store_exists": false
+        },
+        "record_skip_reasons": [
+          null,
+          null
+        ],
+        "runs": [
+          {
+            "act_call_wall_ms": 587,
+            "act_elapsed_ms": 554,
+            "act_reason": "The UI shows an error after the final action: 'error: invalid email address'.",
+            "act_status": "error_indicated",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 6,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "rejected:not-an-email",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 6
+            },
+            "label": "neg-1",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 3,
+            "steps_decided": 3,
+            "steps_replayed": 0,
+            "total_ms": 1141,
+            "trace": [
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 1,
+                "target_label": "Email"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 2,
+                "target_label": "Submit"
+              },
+              {
+                "action_kind": "click_candidate",
+                "outcome": "error_indicated",
+                "step": 3
+              }
+            ],
+            "values": "not-an-email",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 384,
+            "act_elapsed_ms": 382,
+            "act_reason": "The UI shows an error after the final action: 'error: invalid email address'.",
+            "act_status": "error_indicated",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 5,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "rejected:not-an-email",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 4
+            },
+            "label": "neg-2",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 3,
+            "steps_decided": 3,
+            "steps_replayed": 0,
+            "total_ms": 982,
+            "trace": [
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 1,
+                "target_label": "Email"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 2,
+                "target_label": "Submit"
+              },
+              {
+                "action_kind": "click_candidate",
+                "outcome": "error_indicated",
+                "step": 3
+              }
+            ],
+            "values": "not-an-email",
+            "variant": false
+          }
+        ],
+        "scenario": "neg_validation",
+        "store_has_recipes": false,
+        "variant": null
+      },
+      "qt6": {
+        "all_ok": true,
+        "expected_recordable": false,
+        "hypr_violations": [],
+        "mismatch": {
+          "all_ground_truth_ok": null,
+          "all_status_agrees": null,
+          "fallbacks": 0,
+          "hits_without_fallback": 0,
+          "normal_loop_on_variant": null,
+          "runs": []
+        },
+        "normal_loop": {
+          "act_call_wall_ms": {
+            "max": 1949,
+            "median": 1755.0,
+            "min": 1561,
+            "n": 2
+          },
+          "act_elapsed_ms": {
+            "max": 1948,
+            "median": 1754.0,
+            "min": 1560,
+            "n": 2
+          },
+          "correct": 2,
+          "decider_ms": {
+            "max": 237,
+            "median": 231.5,
+            "min": 226,
+            "n": 2
+          },
+          "n": 2,
+          "steps": {
+            "max": 3,
+            "median": 3.0,
+            "min": 3,
+            "n": 2
+          }
+        },
+        "privacy": {
+          "clean": true,
+          "note": "no store file (nothing recorded)",
+          "store_exists": false
+        },
+        "recipes_after": [],
+        "record": {
+          "hit": false,
+          "ok": true,
+          "recorded": false,
+          "skip_reason": "ocr_target_not_replayable"
+        },
+        "replay": {
+          "act_call_wall_ms": null,
+          "act_elapsed_ms": null,
+          "all_ground_truth_new_value": true,
+          "correct": 2,
+          "decider_ms_values": [
+            3,
+            3
+          ],
+          "hit_rate": "0/2",
+          "hits_with_zero_decider": 0,
+          "misses": [
+            {
+              "act_status": "completed",
+              "label": "replay-1",
+              "memory": {
+                "error": null,
+                "fallback": false,
+                "fallback_reason": null,
+                "hit": false,
+                "match_type": null,
+                "quarantined": false,
+                "record_skip_reason": "ocr_target_not_replayable",
+                "recorded": false
+              }
+            },
+            {
+              "act_status": "completed",
+              "label": "replay-2",
+              "memory": {
+                "error": null,
+                "fallback": false,
+                "fallback_reason": null,
+                "hit": false,
+                "match_type": null,
+                "quarantined": false,
+                "record_skip_reason": "ocr_target_not_replayable",
+                "recorded": false
+              }
+            }
+          ],
+          "n": 2
+        },
+        "runs": [
+          {
+            "act_call_wall_ms": 1640,
+            "act_elapsed_ms": 1326,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 3,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "State: Applied omega-v2",
+            "label": "record",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": "ocr_target_not_replayable",
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 3,
+            "steps_decided": 3,
+            "steps_replayed": 0,
+            "total_ms": 2637,
+            "trace": [
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_type",
+                "step": 1,
+                "target_label": "Release Tag"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 2,
+                "target_label": "Apply Export"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 3
+              }
+            ],
+            "values": "omega-v2",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 1949,
+            "act_elapsed_ms": 1948,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "typesafe-jev",
+              "local-heuristic"
+            ],
+            "decider_ms": 226,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "State: Applied sigma-v7",
+            "label": "normal-1",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 3,
+            "steps_decided": 3,
+            "steps_replayed": 0,
+            "total_ms": 2993,
+            "trace": [
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_type",
+                "step": 1,
+                "target_label": "Tag"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 2,
+                "target_label": "Apply Export"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 3
+              }
+            ],
+            "values": "sigma-v7",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 3690,
+            "act_elapsed_ms": 1708,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 3,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "State: Applied sigma-v7",
+            "label": "replay-1",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": "ocr_target_not_replayable",
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 3,
+            "steps_decided": 3,
+            "steps_replayed": 0,
+            "total_ms": 4842,
+            "trace": [
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_type",
+                "step": 1,
+                "target_label": "Release Tag"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 2,
+                "target_label": "Apply Export"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 3
+              }
+            ],
+            "values": "sigma-v7",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 1561,
+            "act_elapsed_ms": 1560,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "typesafe-jev",
+              "local-heuristic"
+            ],
+            "decider_ms": 237,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "State: Applied kappa-3",
+            "label": "normal-2",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 3,
+            "steps_decided": 3,
+            "steps_replayed": 0,
+            "total_ms": 2564,
+            "trace": [
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_type",
+                "step": 1,
+                "target_label": "Tag"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 2,
+                "target_label": "Apply Export"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 3
+              }
+            ],
+            "values": "kappa-3",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 1629,
+            "act_elapsed_ms": 1305,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic"
+            ],
+            "decider_ms": 3,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "State: Applied kappa-3",
+            "label": "replay-2",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": "ocr_target_not_replayable",
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 3,
+            "steps_decided": 3,
+            "steps_replayed": 0,
+            "total_ms": 2616,
+            "trace": [
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_type",
+                "step": 1,
+                "target_label": "Release Tag"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 2,
+                "target_label": "Apply Export"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 3
+              }
+            ],
+            "values": "kappa-3",
+            "variant": false
+          }
+        ],
+        "scenario": "qt6",
+        "variant": "the Release Tag field is pre-filled with stale text"
+      },
+      "relayout": {
+        "all_ok": true,
+        "expected_recordable": false,
+        "hypr_violations": [],
+        "mismatch": {
+          "all_ground_truth_ok": null,
+          "all_status_agrees": null,
+          "fallbacks": 0,
+          "hits_without_fallback": 0,
+          "normal_loop_on_variant": null,
+          "runs": []
+        },
+        "normal_loop": {
+          "act_call_wall_ms": {
+            "max": 1670,
+            "median": 1578.0,
+            "min": 1486,
+            "n": 2
+          },
+          "act_elapsed_ms": {
+            "max": 1667,
+            "median": 1570.5,
+            "min": 1474,
+            "n": 2
+          },
+          "correct": 2,
+          "decider_ms": {
+            "max": 182,
+            "median": 170.5,
+            "min": 159,
+            "n": 2
+          },
+          "n": 2,
+          "steps": {
+            "max": 7,
+            "median": 7.0,
+            "min": 7,
+            "n": 2
+          }
+        },
+        "privacy": {
+          "clean": true,
+          "note": "no store file (nothing recorded)",
+          "store_exists": false
+        },
+        "recipes_after": [],
+        "record": {
+          "hit": false,
+          "ok": true,
+          "recorded": false,
+          "skip_reason": "ocr_target_not_replayable"
+        },
+        "replay": {
+          "act_call_wall_ms": null,
+          "act_elapsed_ms": null,
+          "all_ground_truth_new_value": true,
+          "correct": 2,
+          "decider_ms_values": [
+            172,
+            270
+          ],
+          "hit_rate": "0/2",
+          "hits_with_zero_decider": 0,
+          "misses": [
+            {
+              "act_status": "completed",
+              "label": "replay-1",
+              "memory": {
+                "error": null,
+                "fallback": false,
+                "fallback_reason": null,
+                "hit": false,
+                "match_type": null,
+                "quarantined": false,
+                "record_skip_reason": "ocr_target_not_replayable",
+                "recorded": false
+              }
+            },
+            {
+              "act_status": "completed",
+              "label": "replay-2",
+              "memory": {
+                "error": null,
+                "fallback": false,
+                "fallback_reason": null,
+                "hit": false,
+                "match_type": null,
+                "quarantined": false,
+                "record_skip_reason": "ocr_target_not_replayable",
+                "recorded": false
+              }
+            }
+          ],
+          "n": 2
+        },
+        "runs": [
+          {
+            "act_call_wall_ms": 1471,
+            "act_elapsed_ms": 1446,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic",
+              "typesafe-jev"
+            ],
+            "decider_ms": 188,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"city\": \"City0x\", \"name\": \"omega-v2\", \"notes\": \"note omega-v2\", \"ship\": true, \"street\": \"10 Omega Road\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 16
+            },
+            "label": "record",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": "ocr_target_not_replayable",
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 7,
+            "steps_decided": 7,
+            "steps_replayed": 0,
+            "total_ms": 2002,
+            "trace": [
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "ax_set_value",
+                "step": 1,
+                "target_label": "Name"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 2,
+                "target_label": "Ship to a different address."
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 3,
+                "target_label": "Street"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 4,
+                "target_label": "City"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 5,
+                "target_label": "Notes"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 6,
+                "target_label": "Save Order"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 7
+              }
+            ],
+            "values": "omega-v2",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 1670,
+            "act_elapsed_ms": 1667,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic",
+              "typesafe-jev"
+            ],
+            "decider_ms": 182,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"city\": \"City1x\", \"name\": \"sigma-v7\", \"notes\": \"note sigma-v7\", \"ship\": true, \"street\": \"17 Sigma Road\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 17
+            },
+            "label": "normal-1",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 7,
+            "steps_decided": 7,
+            "steps_replayed": 0,
+            "total_ms": 2230,
+            "trace": [
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "ax_set_value",
+                "step": 1,
+                "target_label": "Name"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 2,
+                "target_label": "Ship to a different address."
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 3,
+                "target_label": "Street"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 4,
+                "target_label": "City"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 5,
+                "target_label": "Notes"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 6,
+                "target_label": "Save Order"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 7
+              }
+            ],
+            "values": "sigma-v7",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 1479,
+            "act_elapsed_ms": 1446,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic",
+              "typesafe-jev"
+            ],
+            "decider_ms": 172,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"city\": \"City1x\", \"name\": \"sigma-v7\", \"notes\": \"note sigma-v7\", \"ship\": true, \"street\": \"17 Sigma Road\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 15
+            },
+            "label": "replay-1",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": "ocr_target_not_replayable",
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 7,
+            "steps_decided": 7,
+            "steps_replayed": 0,
+            "total_ms": 1989,
+            "trace": [
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "ax_set_value",
+                "step": 1,
+                "target_label": "Name"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 2,
+                "target_label": "Ship to a different address."
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 3,
+                "target_label": "Street"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 4,
+                "target_label": "City"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 5,
+                "target_label": "Notes"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 6,
+                "target_label": "Save Order"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 7
+              }
+            ],
+            "values": "sigma-v7",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 1486,
+            "act_elapsed_ms": 1474,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic",
+              "typesafe-jev"
+            ],
+            "decider_ms": 159,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"city\": \"City2x\", \"name\": \"kappa-3\", \"notes\": \"note kappa-3\", \"ship\": true, \"street\": \"24 Kappa Road\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 16
+            },
+            "label": "normal-2",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": null,
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "off",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 7,
+            "steps_decided": 7,
+            "steps_replayed": 0,
+            "total_ms": 2029,
+            "trace": [
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "ax_set_value",
+                "step": 1,
+                "target_label": "Name"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 2,
+                "target_label": "Ship to a different address."
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 3,
+                "target_label": "Street"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 4,
+                "target_label": "City"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 5,
+                "target_label": "Notes"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 6,
+                "target_label": "Save Order"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 7
+              }
+            ],
+            "values": "kappa-3",
+            "variant": false
+          },
+          {
+            "act_call_wall_ms": 1598,
+            "act_elapsed_ms": 1563,
+            "act_reason": "Goal satisfied (noul=0.93, action=done).",
+            "act_status": "completed",
+            "backends_used": [
+              "local-heuristic",
+              "typesafe-jev"
+            ],
+            "decider_ms": 270,
+            "false_completed": false,
+            "ground_truth_ok": true,
+            "ground_truth_text": "{\"city\": \"City2x\", \"name\": \"kappa-3\", \"notes\": \"note kappa-3\", \"ship\": true, \"street\": \"24 Kappa Road\"}",
+            "hypr": {
+              "distinct_active_windows_seen": 1,
+              "distinct_cursor_positions_seen": 1,
+              "hidden_workspace_became_visible_or_active": [],
+              "samples": 16
+            },
+            "label": "replay-2",
+            "memory": {
+              "error": null,
+              "fallback": false,
+              "fallback_reason": null,
+              "hit": false,
+              "match_type": null,
+              "quarantined": false,
+              "record_skip_reason": "ocr_target_not_replayable",
+              "recorded": false
+            },
+            "memory_hit": false,
+            "memory_mode": "auto",
+            "ok": true,
+            "status_agrees_with_ground_truth": true,
+            "steps": 7,
+            "steps_decided": 7,
+            "steps_replayed": 0,
+            "total_ms": 2136,
+            "trace": [
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "ax_set_value",
+                "step": 1,
+                "target_label": "Name"
+              },
+              {
+                "action_kind": "click_candidate",
+                "exec_ok": true,
+                "route": "run_steps_pixel_click",
+                "step": 2,
+                "target_label": "Ship to a different address"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 3,
+                "target_label": "Street"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 4,
+                "target_label": "City"
+              },
+              {
+                "action_kind": "type_into_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "run_steps_batch_set_value",
+                "step": 5,
+                "target_label": "Notes"
+              },
+              {
+                "action_kind": "click_candidate",
+                "batched": true,
+                "exec_ok": true,
+                "route": "ax_token",
+                "step": 6,
+                "target_label": "Save Order"
+              },
+              {
+                "action_kind": "done",
+                "outcome": "completed",
+                "step": 7
+              }
+            ],
+            "values": "kappa-3",
+            "variant": false
+          }
+        ],
+        "scenario": "relayout",
+        "variant": "Ship to a different address is already checked (street/city fields already revealed)"
+      }
+    }
+  },
+  "decision": {
+    "default_memory_mode": "off",
+    "reasons": [
+      "Replay was correct in every run of the benchmark and no mismatch produced a wrong write or a false completed, and nothing sensitive was stored. Not every mismatch run finished the task: 2 of 4 GTK mismatch runs (field renamed) ended escalate_system2 with no output because the task was impossible, and both Chrome mismatch runs under-reported their status (escalate_system2 with a correct page).",
+      "But replay is not clearly faster: Tier-1 AX form median 632 ms vs 554 ms for the normal loop (1.14x slower); sandboxed browser form 271 ms vs 367 ms (about 96 ms saved, 0.74x).",
+      "The normal loop already runs with a median of 6 to 26 ms of decider time on these forms, so skipping the decider saves almost nothing; replay would only pay off with a slow model decider, which was not measured.",
+      "Only AX or CDP addressable targets can be recorded. OCR, pixel and unnamed targets (GTK4 checkbox, Qt6 in a sandbox, canvas, relayout, dark_ocr) are refused at record time."
+    ],
+    "status": "opt-in / experimental"
+  },
+  "e2e_regression_memory_off": {
+    "deciders": [
+      "hybrid"
+    ],
+    "focus_invariant": {
+      "activewindow_unchanged": true,
+      "cursorpos_unchanged": true,
+      "monitors_active_ws_unchanged": true
+    },
+    "reps": 3,
+    "rows": {
+      "chrome:hybrid": {
+        "act_elapsed_ms_median": 336,
+        "passed": 3,
+        "reps": 3,
+        "total_wall_ms_median": 1807
+      },
+      "gtk4:hybrid": {
+        "act_elapsed_ms_median": 1264,
+        "passed": 3,
+        "reps": 3,
+        "total_wall_ms_median": 1680
+      },
+      "neg_validation:hybrid": {
+        "act_elapsed_ms_median": 446,
+        "passed": 3,
+        "reps": 3,
+        "total_wall_ms_median": 828
+      },
+      "qt6:hybrid": {
+        "act_elapsed_ms_median": 1672,
+        "passed": 3,
+        "reps": 3,
+        "total_wall_ms_median": 2931
+      },
+      "relayout:hybrid": {
+        "act_elapsed_ms_median": 1542,
+        "passed": 3,
+        "reps": 3,
+        "total_wall_ms_median": 1980
+      }
+    }
+  },
+  "live_validation": {
+    "all_ok": true,
+    "checks": [
+      {
+        "check": "a1 find-failure schema",
+        "code": "not_found",
+        "failed_keys": [
+          "code",
+          "index",
+          "message",
+          "ok",
+          "phase",
+          "tool"
+        ],
+        "keys": [
+          "code",
+          "executed",
+          "failed_step",
+          "observation",
+          "ok",
+          "steps",
+          "total"
+        ],
+        "n_step_entries": 3,
+        "ok": true,
+        "phase": "find"
+      },
+      {
+        "check": "a2 failure carries a usable observation",
+        "ok": true
+      },
+      {
+        "check": "a3 expect-failure schema (action already ran)",
+        "code": "unexpected_state",
+        "ok": true,
+        "phase": "expect"
+      },
+      {
+        "check": "b1 observe with since:null returns the FULL tree",
+        "n_elements": 7,
+        "ok": true,
+        "total": 7
+      },
+      {
+        "check": "b2 observe without since returns only a DIFF (what replay used to post-check)",
+        "n_elements": 1,
+        "ok": true,
+        "since_status": "diff",
+        "total": 7
+      },
+      {
+        "app_wrote_file_after_ms": 223,
+        "check": "b3 status text exists only in the markdown rendering; effect lands after the click returned",
+        "ok": true,
+        "status_visible_after_ms": 223
+      },
+      {
+        "check": "replay-parse 0 recorded",
+        "ok": true,
+        "skip": null
+      },
+      {
+        "check": "replay-parse 1 mid-batch find failure -> exactly the executed steps are counted, residual goal starts after them",
+        "ok": true,
+        "reason": "step_2:find:not_found",
+        "status": "escalate_system2",
+        "steps_replayed": 2
+      },
+      {
+        "check": "replay-parse 2 the batch was not re-sent step by step (no repeated action)",
+        "n_run_steps_calls": 1,
+        "ok": true
+      },
+      {
+        "check": "replay-parse 3 no wrong write: nothing saved on the impossible variant",
+        "file": "",
+        "ok": true
+      },
+      {
+        "check": "replay-parse 4 batch request used full-tree observe",
+        "observe": {
+          "include_screenshot": false,
+          "max_elements": 250,
+          "since": null,
+          "tree_format": "both"
+        },
+        "ok": true
+      },
+      {
+        "check": "d0 recorded on the main desktop",
+        "ok": true,
+        "skip": null
+      },
+      {
+        "check": "d1 replay hit with zero decider calls",
+        "ok": true,
+        "status": "completed"
+      },
+      {
+        "check": "d1x main-desktop requests: background only, no foreground_fallback, no focus-taking tool",
+        "ok": true,
+        "tools": [
+          "get_window_state",
+          "run_steps"
+        ],
+        "top_level_delivery": [
+          "background"
+        ]
+      },
+      {
+        "check": "d1y ground truth correct",
+        "gt": {
+          "owner": "sigma-team",
+          "project": "sigma-v7"
+        },
+        "ok": true
+      },
+      {
+        "check": "d2x main-desktop requests: background only, no foreground_fallback, no focus-taking tool",
+        "ok": true,
+        "tools": [
+          "get_window_state",
+          "run_steps"
+        ],
+        "top_level_delivery": [
+          "background"
+        ]
+      },
+      {
+        "check": "d2y ground truth correct",
+        "gt": {
+          "owner": "kappa-team",
+          "project": "kappa-3"
+        },
+        "ok": true
+      },
+      {
+        "active_windows_seen": 1,
+        "check": "d-focus hyprctl sampling during replay: no hidden workspace visible/active, active window and workspaces unchanged",
+        "cursor_positions_seen": 1,
+        "ok": true,
+        "samples": 10
+      },
+      {
+        "check": "e0 recorded on the pinned target",
+        "ok": true,
+        "skip": null
+      },
+      {
+        "check": "e1[target_first] replay hit, every browser call pinned to the target (target_id, tab_id)",
+        "ok": true,
+        "pinned_pairs": 1
+      },
+      {
+        "check": "e2[target_first] decoy window untouched, target window shows the result",
+        "decoy_has_banner": false,
+        "ok": true,
+        "target_has_banner": true
+      },
+      {
+        "check": "e3[target_first] exactly one submission with the new values",
+        "n_submissions": 1,
+        "ok": true
+      },
+      {
+        "check": "e4[target_first] no unpinnable desktop-level input during browser replay",
+        "ok": true,
+        "tools": []
+      },
+      {
+        "check": "e1[target_second] replay hit, every browser call pinned to the target (target_id, tab_id)",
+        "ok": true,
+        "pinned_pairs": 1
+      },
+      {
+        "check": "e2[target_second] decoy window untouched, target window shows the result",
+        "decoy_has_banner": false,
+        "ok": true,
+        "target_has_banner": true
+      },
+      {
+        "check": "e3[target_second] exactly one submission with the new values",
+        "n_submissions": 1,
+        "ok": true
+      },
+      {
+        "check": "e4[target_second] no unpinnable desktop-level input during browser replay",
+        "ok": true,
+        "tools": []
+      }
+    ],
+    "checks_passed": 27,
+    "checks_total": 27
+  },
+  "schema": "memory_live/1"
+}

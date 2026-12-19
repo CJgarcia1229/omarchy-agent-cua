@@ -63,7 +63,10 @@ from .workspace_mgr import (
     stop_pool,
 )
 
-DEFAULT_MEMORY_MODE = "off"  # switched to "auto" once live replay is validated
+# Replay cache default. Validated live (docs/MEMORY.md, benchmarks/memory_live.json): replay is correct and falls back
+# safely, but it is NOT clearly faster than the normal loop (equal or slower on desktop apps, ~15-20% / ~50 ms faster on
+# a sandboxed browser form) and it can only record accessibility/CDP-addressable apps. Opt in per call with memory="auto".
+DEFAULT_MEMORY_MODE = "off"
 
 BLOCKED_MAIN_TOOLS = {"bring_to_front", "escalate_session"}
 SANDBOX_FOREGROUND_INPUT_TOOLS = {
