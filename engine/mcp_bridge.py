@@ -28,7 +28,8 @@ import time
 from contextlib import contextmanager
 from typing import Any, Iterator
 
-from .config import VALID_DECIDER_MODES, load_config, save_config, validate_endpoint_url
+from .config import VALID_DECIDER_MODES, load_config, sanitize_slug, save_config, validate_endpoint_url
+from . import realwork
 from .cua_loop import SystemOneEngine
 from .decision_models import DecisionRouter, run_decider_benchmark
 from .gate import FileGate, GateTimeout
@@ -252,6 +253,7 @@ def _build_custom_tool_schemas() -> list[dict[str, Any]]:
                     "sandbox": {"type": "string", "description": "Optional Tier-2 sandbox name (auto-created if absent)."},
                     "workspace": {"type": "string", "description": "Optional workspace inside the sandbox (default '1')."},
                     "wait_sec": {"type": "number", "description": "Seconds to wait for window creation (default 8)."},
+                    "env": {"type": "object", "description": "Per-launch environment for this app only (for example a clean HOME / XDG_* dir, GDK_BACKEND=x11, TMPDIR).", "additionalProperties": {"type": "string"}},
                 },
                 "required": ["app"],
             },
@@ -362,6 +364,13 @@ def _build_custom_tool_schemas() -> list[dict[str, Any]]:
                     "min_confidence": {"type": "number"},
                     "done_threshold": {"type": "number"},
                     "return_final_screenshot": {"type": "boolean"},
+                    "watch_dir": {
+                        "description": "Directory (or list) to watch: the result lists files created / modified / deleted under it during the call (files_changed).",
+                        "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}],
+                    },
+                    "dismiss_overlays": {"type": "boolean", "description": "Before the goal, close ONE unambiguous consent / promo banner (never an accept button). Default false."},
+                    "hover_before_click": {"type": "string", "enum": ["auto", "true", "false"], "description": "Hover OCR / pixel targets before clicking, in sandboxes only (toolkits that ignore a click on an unseen widget). Default auto."},
+                    "track_windows": {"type": "boolean", "description": "Report windows of the app that opened or closed during the call (dialogs, popups). Default true."},
                     "memory": {
                         "type": "string",
                         "enum": list(VALID_MEMORY_MODES),
@@ -373,6 +382,106 @@ def _build_custom_tool_schemas() -> list[dict[str, Any]]:
                     },
                 },
                 "required": ["goal"],
+            },
+        },
+        {
+            "name": "cua_wait_for",
+            "description": (
+                "Wait, without spending agent turns, until ALL given conditions hold in a window or browser tab: text_appears / "
+                "text_disappears (string or list; OCR is used when the accessibility tree does not carry the text), element_enabled "
+                "(a control by label), window_title / window_title_gone (a window of the app opening or closing, e.g. a dialog), "
+                "file_exists, file_stable (a file that exists and stopped growing: a render, export or download finished). Polls "
+                "locally with backoff. Returns status satisfied | timeout | error, the per-condition result and what was last seen. "
+                "A timeout is a normal result, not an error."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "text_appears": {"description": "Text (or list of texts) that must be visible.", "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]},
+                    "text_disappears": {"description": "Text (or list) that must no longer be visible (for example 'Rendering').", "oneOf": [{"type": "string"}, {"type": "array", "items": {"type": "string"}}]},
+                    "element_enabled": {"type": "string", "description": "Label of a control that must exist and be enabled."},
+                    "window_title": {"type": "string", "description": "Substring of a window title that must exist (all windows, or only pid's)."},
+                    "window_title_gone": {"type": "string", "description": "Substring of a window title that must no longer exist."},
+                    "file_exists": {"type": "string", "description": "Path that must exist."},
+                    "file_stable": {"type": "string", "description": "Path that must exist, be non-empty and not change size for stable_ms."},
+                    "stable_ms": {"type": "integer", "description": "How long file_stable must hold (default 1500)."},
+                    "timeout_ms": {"type": "integer", "description": "Give up after this long (default 30000, max 600000)."},
+                    "poll_ms": {"type": "integer", "description": "Initial poll interval (default 400, backs off to 2000)."},
+                    "use_ocr": {"type": "string", "enum": ["auto", "always", "never"], "description": "Read text from pixels when the tree lacks it (default auto)."},
+                    "pid": {"type": "integer"},
+                    "window_id": {"type": "integer"},
+                    "target_id": {"type": "string"},
+                    "tab_id": {"type": "string"},
+                    "sandbox": {"type": "string"},
+                    "backend": {"type": "string", "enum": ["wayland", "x11"]},
+                },
+            },
+        },
+        {
+            "name": "cua_files_changed",
+            "description": (
+                "Which files did a task create, change or delete under a directory? Call with {directory} to take a snapshot "
+                "(returns a token), then with {directory, token} after the task for created / modified / deleted files, sizes and "
+                "which ones are still growing. cua_act does the same in one call with watch_dir."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "directory": {"type": "string", "description": "Directory to watch (searched recursively, up to 5000 files)."},
+                    "token": {"type": "string", "description": "Token from the snapshot call; omit to take a snapshot."},
+                    "since_s": {"type": "number", "description": "Alternative to a token: report files modified in the last N seconds."},
+                },
+                "required": ["directory"],
+            },
+        },
+        {
+            "name": "cua_read_text",
+            "description": (
+                "Read the text visible in a window (or one region of it) with upscaled, multi-contrast OCR: display read-outs, small "
+                "or low-contrast text, custom-drawn UIs. Returns text, line boxes in screenshot pixels, and OCR confidence. For a "
+                "browser tab (target_id + tab_id) returns the text of the semantic page state."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "pid": {"type": "integer"},
+                    "window_id": {"type": "integer"},
+                    "target_id": {"type": "string"},
+                    "tab_id": {"type": "string"},
+                    "sandbox": {"type": "string"},
+                    "backend": {"type": "string", "enum": ["wayland", "x11"]},
+                    "region": {
+                        "type": "object",
+                        "description": "Optional {x, y, width, height} in window screenshot pixels.",
+                        "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "width": {"type": "number"}, "height": {"type": "number"}},
+                    },
+                    "scale": {"type": "number", "description": "Upscale factor before OCR (default 2.5, max 4)."},
+                    "contains": {"type": "string", "description": "Optional text to look for; adds found: true/false to the result."},
+                },
+            },
+        },
+        {
+            "name": "cua_file_dialog",
+            "description": (
+                "Fill in a native open / save / export file dialog that is already open: types the absolute path into its location "
+                "or file-name field and confirms with Return, then checks that the dialog closed (and, for mode=save, that the "
+                "file exists). Keyboard only; works on dialogs whose fields are off-screen or not readable by OCR."
+            ),
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "pid": {"type": "integer", "description": "Process id of the app that opened the dialog."},
+                    "path": {"type": "string", "description": "Absolute path to open, or to save to."},
+                    "mode": {"type": "string", "enum": ["open", "save"], "description": "save also requires the file to exist afterwards (default open)."},
+                    "dialog_window_id": {"type": "integer", "description": "Optional; default: the app's window titled like a file chooser."},
+                    "expect_file": {"type": "string", "description": "Optional file that must exist afterwards (default: path when mode=save)."},
+                    "wait_ms": {"type": "integer", "description": "How long to wait for the dialog window to exist (default 6000)."},
+                    "strategy": {"type": "string", "enum": ["direct", "name_first"], "description": "direct (default): Ctrl+L (open mode only), path and Return in one typing step. name_first: for dialogs whose path completer pops up and then refuses input (Qt file dialogs): file name first, directory typed in front of it, Return as a key."},
+                    "settle_ms": {"type": "integer", "description": "Pause after the dialog appears so it can take keyboard focus (default 900)."},
+                    "sandbox": {"type": "string"},
+                    "backend": {"type": "string", "enum": ["wayland", "x11"]},
+                },
+                "required": ["pid", "path"],
             },
         },
         {
@@ -738,8 +847,25 @@ class BridgeServer:
         return out_steps, None
 
     def _call_native(self, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
+        res = self._call_native_once(name, raw_args)
+        # A pointer / scroll call is refused BEFORE acting when the window was never read; read it once and repeat the call.
+        if (
+            res.get("isError")
+            and name in ("scroll", "click", "double_click", "right_click", "drag", "mouse_drag")
+            and raw_args.get("pid")
+            and raw_args.get("window_id")
+            and "screenshot_context_missing" in json.dumps(res.get("structuredContent") or res.get("content") or "")
+        ):
+            prep = {k: raw_args[k] for k in ("sandbox", "backend", "pid", "window_id", "session") if raw_args.get(k) is not None}
+            self._call_native_once("get_window_state", {**prep, "include_accessibility_tree": False, "include_screenshot": True})
+            res = self._call_native_once(name, raw_args)
+        return res
+
+    def _call_native_once(self, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
         args = dict(raw_args or {})
         sandbox = args.pop("sandbox", None)
+        if isinstance(sandbox, str) and sandbox:
+            sandbox = sanitize_slug(sandbox, "sb")
         backend = args.pop("backend", "wayland")
 
         if sandbox:
@@ -830,6 +956,68 @@ class BridgeServer:
             return result
         return _text_result("Tool call failed after retry", is_error=True)
 
+    _file_marks: dict[str, tuple[str, dict[str, tuple[int, int]]]] | None = None
+
+    def _files_changed(self, args: dict[str, Any]) -> dict[str, Any]:
+        directory = str(args.get("directory") or "").strip()
+        if not directory:
+            return _text_result({"error": "`directory` is required."}, is_error=True)
+        if self._file_marks is None:
+            self._file_marks = {}
+        try:
+            if args.get("since_s") is not None:
+                horizon = time.time() - max(0.0, float(args["since_s"]))
+                snap = realwork.snapshot_dir(directory)
+                recent = [{"path": p, "size": sz} for p, (mt, sz) in sorted(snap.items()) if mt / 1e9 >= horizon]
+                return _text_result({"directory": directory, "modified_or_created": recent, "count": len(recent)})
+            token = str(args.get("token") or "").strip()
+            if not token:
+                token = "fm-" + secrets.token_hex(4)
+                self._file_marks[token] = (directory, realwork.snapshot_dir(directory))
+                while len(self._file_marks) > 32:
+                    self._file_marks.pop(next(iter(self._file_marks)))
+                return _text_result({"token": token, "directory": directory, "files_at_snapshot": len(self._file_marks[token][1])})
+            mark = self._file_marks.get(token)
+            if mark is None:
+                return _text_result({"error": f"Unknown token {token!r}; take a new snapshot first."}, is_error=True)
+            return _text_result(realwork.files_report(mark[0], mark[1]))
+        except (ValueError, OSError) as exc:
+            return _text_result({"error": str(exc)}, is_error=True)
+
+    def _read_text(self, args: dict[str, Any]) -> dict[str, Any]:
+        route = {k: args[k] for k in ("sandbox", "backend") if args.get(k)}
+        if args.get("target_id") and args.get("tab_id"):
+            res = self._call_native(
+                "get_browser_state",
+                {**route, "target_id": args["target_id"], "tab_id": args["tab_id"], "snapshot_format": "semantic_v2", "include_screenshot": False},
+            )
+            if res.get("isError"):
+                return res
+            parts = realwork.collect_text(res.get("structuredContent") or {})
+            seen: set[str] = set()
+            ordered = [p for p in parts if not (p in seen or seen.add(p))]
+            out: dict[str, Any] = {"source": "browser_state", "text": "\n".join(ordered), "lines": [{"text": t} for t in ordered]}
+        else:
+            if not args.get("pid") or not args.get("window_id"):
+                return _text_result({"error": "Provide pid + window_id (or target_id + tab_id)."}, is_error=True)
+            shot = self._call_native(
+                "get_window_state",
+                {**route, "pid": int(args["pid"]), "window_id": int(args["window_id"]), "include_accessibility_tree": False, "include_screenshot": True},
+            )
+            if shot.get("isError"):
+                return shot
+            png = realwork.extract_png_from_mcp_result(shot)
+            if not png:
+                return _text_result({"error": "No screenshot returned for the window."}, is_error=True)
+            sst = shot.get("structuredContent") or {}
+            region = args.get("region") if isinstance(args.get("region"), dict) else None
+            scale = max(1.0, min(4.0, float(args.get("scale") or 2.5)))
+            out = realwork.read_text_regions(png, sst.get("screenshot_width"), sst.get("screenshot_height"), region=region, scale=scale)
+            out["source"] = "ocr"
+        if args.get("contains"):
+            out["found"] = realwork.text_present(str(args["contains"]), [out.get("text", "")], loose=True)
+        return _text_result(out)
+
     def _handle_tool_call(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         # The pool refills only while no tool call is in flight, so it never competes with an agent.
         pool = get_pool()
@@ -845,6 +1033,13 @@ class BridgeServer:
 
     def _handle_tool_call_inner(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         canonical = self._alias_to_canonical.get(name, name)
+        args = dict(args or {})
+        # One canonical sandbox name everywhere (long names are shortened with a stable hash, never silently truncated).
+        for key in ("sandbox",) + (("name",) if canonical in ("cua_sandbox_create", "cua_sandbox_destroy") else ()):
+            if isinstance(args.get(key), str) and args[key]:
+                args[key] = sanitize_slug(args[key], "sb")
+        if canonical == "cua_sandbox_focus_workspace" and isinstance(args.get("sandbox"), str):
+            args["sandbox"] = sanitize_slug(args["sandbox"], "sb")
         try:
             if canonical == "cua_status":
                 st = collect_status(self.router)
@@ -859,6 +1054,7 @@ class BridgeServer:
                     workspace=args.get("workspace"),
                     wait_sec=float(args.get("wait_sec") or 8.0),
                     window_lookup=self._window_lookup,
+                    env=args.get("env") if isinstance(args.get("env"), dict) else None,
                 )
                 return _text_result(res, is_error=not res.get("ok"))
 
@@ -1043,6 +1239,26 @@ class BridgeServer:
                 if queued_ms > 50 and isinstance(summary, dict) and isinstance(summary.get("timings"), dict):
                     summary["timings"]["queued_ms"] = queued_ms
                 return _text_result(summary, extra_content=[img] if img else None)
+
+            if canonical == "cua_wait_for":
+                try:
+                    res = realwork.run_wait_for(self.engine, self._call_native, args)
+                except ValueError as exc:
+                    return _text_result({"error": str(exc)}, is_error=True)
+                return _text_result(res, is_error=res.get("status") == "error")
+
+            if canonical == "cua_files_changed":
+                return self._files_changed(args)
+
+            if canonical == "cua_read_text":
+                return self._read_text(args)
+
+            if canonical == "cua_file_dialog":
+                try:
+                    res = realwork.run_file_dialog(self.engine, self._call_native, args)
+                except ValueError as exc:
+                    return _text_result({"error": str(exc)}, is_error=True)
+                return _text_result(res, is_error=res.get("status") in ("no_dialog", "action_error"))
 
             if canonical == "cua_memory_list":
                 res = self.memory_store.list_recipes(

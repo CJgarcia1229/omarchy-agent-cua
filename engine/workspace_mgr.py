@@ -768,6 +768,8 @@ printf '%s|%s' "$DISPLAY" "$XAUTHORITY" > "{rt_dir}/probe.tmp" && mv "{rt_dir}/p
         if xauth:
             base_meta["xauthority"] = xauth
     lap("probe_display")
+    base_meta["portal_env_primed"] = prime_activation_environment(base_meta)
+    lap("prime_activation_env")
 
     out_err: list[str] = []
 
@@ -950,6 +952,63 @@ def resolve_desktop_command(app_name: str) -> str:
     return app_name
 
 
+_ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+
+
+def env_prefix(env: dict[str, Any] | None) -> str:
+    """`env K=V ...` command prefix for a per-launch environment (clean HOME, GDK_BACKEND, TMPDIR, ...)."""
+    if not env:
+        return ""
+    if not isinstance(env, dict):
+        raise ValueError("`env` must be an object of NAME: value strings.")
+    parts: list[str] = []
+    for k, v in env.items():
+        if not _ENV_NAME_RE.match(str(k)):
+            raise ValueError(f"Invalid environment variable name: {k!r}")
+        val = str(v)
+        if "\n" in val or "\x00" in val:
+            raise ValueError(f"Environment value for {k} contains a control character.")
+        parts.append(f"{k}={shlex.quote(val)}")
+    return "env " + " ".join(parts) + " "
+
+
+_ACTIVATION_VARS = (
+    "XDG_RUNTIME_DIR",
+    "WAYLAND_DISPLAY",
+    "DISPLAY",
+    "XAUTHORITY",
+    "HYPRLAND_INSTANCE_SIGNATURE",
+    "DBUS_SESSION_BUS_ADDRESS",
+    "XDG_SESSION_TYPE",
+    "XDG_CURRENT_DESKTOP",
+)
+
+
+def prime_activation_environment(meta: dict[str, Any], run: Callable[..., Any] | None = None) -> bool:
+    """
+    Make D-Bus-activated services (xdg-desktop-portal and its file chooser, notification daemons, ...) start inside
+    the sandbox. `dbus-run-session` hands every activated service the environment of the process that started it,
+    which is the bridge's, so a portal file chooser would otherwise open on the USER'S real desktop and take its
+    focus. The sandbox bus's activation environment is overwritten with the sandbox's own values; HOME and the user's
+    other variables are deliberately left alone.
+    """
+    runner = run or subprocess.run
+    env = sandbox_env(meta, "wayland")
+    pairs = [f"{k}={env[k]}" for k in _ACTIVATION_VARS if env.get(k)]
+    if not pairs:
+        return False
+    try:
+        res = runner(
+            ["dbus-update-activation-environment", *pairs],
+            env={**os.environ, "DBUS_SESSION_BUS_ADDRESS": str(meta["dbus_address"])},
+            capture_output=True,
+            timeout=4,
+        )
+        return getattr(res, "returncode", 1) == 0
+    except (OSError, subprocess.SubprocessError, KeyError):
+        return False
+
+
 WindowLookup = Callable[[int, str | None, str], "str | int | None"]
 
 
@@ -1018,8 +1077,11 @@ def launch_isolated_app(
     workspace: str | None = None,
     wait_sec: float = 8.0,
     window_lookup: WindowLookup | None = None,
+    env: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Launch an app silently on a Tier-1 named workspace or inside a Tier-2 sandbox.
+
+    `env` is a per-launch environment (clean HOME / XDG dirs, GDK_BACKEND, TMPDIR ...) applied to this app only.
 
     Returns the window id directly when `window_lookup(pid, sandbox, backend)` is supplied
     (the bridge passes its persistent driver connection), so callers need not poll
@@ -1027,7 +1089,7 @@ def launch_isolated_app(
     """
     t0 = time.perf_counter()
     hydrate_desktop_env()
-    cmd_str = resolve_desktop_command(app)
+    cmd_str = env_prefix(env) + resolve_desktop_command(app)
 
     if sandbox:
         meta = load_sandbox(sandbox) or create_sandbox(sandbox)

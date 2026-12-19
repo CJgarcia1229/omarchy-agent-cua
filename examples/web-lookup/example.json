@@ -1,0 +1,8 @@
+{
+  "title": "Look facts up on public websites",
+  "summary": "Use Wikipedia's and docs.python.org's own search boxes in a background Chrome and read the answers off the rendered pages.",
+  "apps": ["Google Chrome"],
+  "requires": {"any_of": [["google-chrome-stable", "google-chrome", "chromium"]], "commands": ["tesseract"], "record_commands": ["grim", "ffmpeg"]},
+  "approx_seconds": 65,
+  "network": true
+}

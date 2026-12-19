@@ -1,0 +1,8 @@
+{
+  "title": "Slice an STL in OrcaSlicer",
+  "summary": "Walk through the first-run wizard, import an STL, pick a generic printer and the 0.20 mm profile, slice and export G-code.",
+  "apps": ["OrcaSlicer"],
+  "requires": {"commands": ["orca-slicer", "grim", "tesseract"], "record_commands": ["ffmpeg"]},
+  "approx_seconds": 115,
+  "network": false
+}

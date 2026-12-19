@@ -1,0 +1,8 @@
+{
+  "title": "Three errands in three apps at once",
+  "summary": "Audacity tone export, a calculator sum and a saved note, run concurrently in three private sandboxes while the desktop is watched for disturbance.",
+  "apps": ["Audacity", "omacalc", "omawrite"],
+  "requires": {"commands": ["audacity", "omacalc", "omawrite", "hyprctl", "grim", "tesseract"], "record_commands": ["ffmpeg"]},
+  "approx_seconds": 50,
+  "network": false
+}

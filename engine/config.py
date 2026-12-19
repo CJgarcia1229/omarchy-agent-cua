@@ -12,6 +12,7 @@ Security invariants:
 from __future__ import annotations
 
 import ipaddress
+import hashlib
 import json
 import os
 import re
@@ -111,6 +112,10 @@ def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]
 def sanitize_slug(raw: str, default: str = "agent", max_len: int = 24) -> str:
     cleaned = re.sub(r"[^a-z0-9._-]+", "-", (raw or "").strip().lower())
     cleaned = re.sub(r"-{2,}", "-", cleaned).strip(".-_")
+    if len(cleaned) > max_len and max_len >= 12:
+        # Never truncate silently: two long names sharing a prefix must stay two different sandboxes / slots.
+        digest = hashlib.sha1((raw or "").strip().encode("utf-8", errors="ignore")).hexdigest()[:7]
+        cleaned = f"{cleaned[: max_len - 8].rstrip('.-_')}-{digest}"
     cleaned = cleaned[:max_len]
     if not cleaned or not SLUG_RE.match(cleaned):
         return default

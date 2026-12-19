@@ -214,6 +214,31 @@ def cmd_memory(args: argparse.Namespace) -> int:
     return int(_cli_main(argv))
 
 
+def cmd_example(args: argparse.Namespace) -> int:
+    from engine import examples as ex
+
+    if args.ex_cmd == "list":
+        rows = ex.list_examples()
+        if args.json:
+            print(json.dumps(rows, indent=2))
+            return 0
+        if not rows:
+            print("No examples installed (expected examples/<name>/example.json).")
+            return 0
+        width = max(len(r["name"]) for r in rows)
+        for r in rows:
+            secs = f"~{r['approx_seconds']}s" if r.get("approx_seconds") else ""
+            net = " network" if r.get("network") else ""
+            print(f"{r['name']:<{width}}  {r['status']:<34} {secs}{net}")
+            print(f"{'':<{width}}  {r['title']}")
+        print("\nRun one:  omarchy-agent-cua example run <name> [--record out.mp4]")
+        return 0
+    code, msg = ex.run_example(args.name, record=args.record, extra_args=list(args.extra or []))
+    if msg != "ran":
+        print(msg)
+    return code
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="omarchy-agent-cua", description="Isolated multi-agent CUA & pluggable System-1 engine for Omarchy.")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -278,6 +303,17 @@ def build_parser() -> argparse.ArgumentParser:
     mc.set_defaults(func=cmd_memory)
     mems.add_parser("stats").set_defaults(func=cmd_memory)
 
+    exp = sub.add_parser("example", help="List and run the real-app examples (each declares the apps it needs; a missing app is skipped, not an error).")
+    exps = exp.add_subparsers(dest="ex_cmd", required=True)
+    exl = exps.add_parser("list")
+    exl.add_argument("--json", action="store_true")
+    exl.set_defaults(func=cmd_example)
+    exr = exps.add_parser("run")
+    exr.add_argument("name")
+    exr.add_argument("--record", metavar="OUT.mp4", default=None, help="Record the sandbox output (the example's own --record).")
+    # Any further flags (for example --keep or --name) are handed to the example itself.
+    exr.set_defaults(func=cmd_example)
+
     dec = sub.add_parser("decider")
     decs = dec.add_subparsers(dest="dec_cmd", required=True)
     decs.add_parser("status").set_defaults(func=cmd_decider)
@@ -303,7 +339,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     parser = build_parser()
-    args = parser.parse_args()
+    args, unknown = parser.parse_known_args()
+    if unknown and not (args.cmd == "example" and getattr(args, "ex_cmd", "") == "run"):
+        parser.error(f"unrecognized arguments: {' '.join(unknown)}")
+    args.extra = [u for u in unknown if u != "--"]
     return int(args.func(args))
 
 

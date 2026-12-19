@@ -1,0 +1,8 @@
+{
+  "title": "Render a frame in Blender",
+  "summary": "Set a 640x360 Workbench render, render it and save a PNG, in a private sandbox (OpenGL UI, no accessibility tree).",
+  "apps": ["Blender"],
+  "requires": {"commands": ["blender", "grim", "tesseract"], "record_commands": ["ffmpeg"]},
+  "approx_seconds": 75,
+  "network": false
+}

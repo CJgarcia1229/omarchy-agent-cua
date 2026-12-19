@@ -427,6 +427,95 @@ def ocr_png_phrases(
     return phrases, round((time.perf_counter() - t0) * 1000)
 
 
+def _tesseract_cli_phrases(proc_im: Any, sx: float, sy: float, ox: int, oy: int, psm: int) -> list[dict[str, Any]]:
+    """One tesseract CLI read with an explicit page-segmentation mode (6 = uniform block: reads grids of single-glyph keys)."""
+    buf = io.BytesIO()
+    proc_im.save(buf, format="PNG", compress_level=1)
+    env = dict(os.environ)
+    env.setdefault("OMP_THREAD_LIMIT", "1")
+    try:
+        p = subprocess.run(
+            ["tesseract", "stdin", "stdout", "--oem", "1", "--psm", str(psm), "tsv"],
+            input=buf.getvalue(),
+            capture_output=True,
+            timeout=12,
+            env=env,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return []
+    if p.returncode != 0:
+        return []
+    return _parse_tsv_phrases(p.stdout.decode("utf-8", errors="ignore"), sx, sy, ox=ox, oy=oy)
+
+
+def ocr_png_phrases_enhanced(
+    png_bytes: bytes,
+    target_width: int | None = None,
+    target_height: int | None = None,
+    *,
+    region: dict[str, Any] | None = None,
+    scale: float = 2.5,
+    max_side: int = 2800,
+    thorough: bool = True,
+) -> tuple[list[dict[str, Any]], int]:
+    """
+    Slower, more thorough OCR for small, low-contrast or custom-drawn text (GL toolkits, numeric read-outs,
+    keypads of single-glyph buttons).
+
+    The (optional) ``region`` {x, y, width, height} is cropped from the screenshot (coordinates in the
+    ``target_width`` x ``target_height`` pixel space), upscaled by ``scale``, contrast-stretched and read in several
+    passes: sparse-text mode on dark-on-light, light-on-dark and lifted (light text on mid-tone buttons) copies, and
+    uniform-block mode, which is what reads grids of single large glyphs that sparse mode drops. Results are merged
+    (first reading of a spot wins) and returned in the original screenshot's pixel space, so the centres can be
+    clicked directly. ``thorough=False`` runs the four most productive passes (used as the automatic rescue). Not cached.
+    """
+    try:
+        from PIL import Image, ImageOps, ImageStat
+    except ImportError:
+        return [], 0
+    t0 = time.perf_counter()
+    im = Image.open(io.BytesIO(png_bytes)).convert("L")
+    img_w, img_h = im.size
+    out_w = float(target_width or img_w)
+    out_h = float(target_height or img_h)
+    kx, ky = out_w / img_w, out_h / img_h  # source-image px -> output px
+    x0 = y0 = 0
+    if region:
+        rx = int(float(region.get("x") or 0) / kx)
+        ry = int(float(region.get("y") or 0) / ky)
+        rw = int(float(region.get("width") or region.get("w") or 0) / kx)
+        rh = int(float(region.get("height") or region.get("h") or 0) / ky)
+        x0, y0 = max(0, min(img_w - 1, rx)), max(0, min(img_h - 1, ry))
+        x1, y1 = max(x0 + 1, min(img_w, x0 + max(1, rw))), max(y0 + 1, min(img_h, y0 + max(1, rh)))
+        im = im.crop((x0, y0, x1, y1))
+    sc = max(1.0, min(float(scale), max_side / max(im.width, im.height, 1)))
+    if sc > 1.0:
+        im = im.resize((max(1, int(im.width * sc)), max(1, int(im.height * sc))), Image.Resampling.LANCZOS)
+    # Tesseract wants dark text on a light page; which polarity / contrast copy reads a widget best depends on the toolkit.
+    is_dark = ImageStat.Stat(im).mean[0] < 128
+    base = ImageOps.invert(im) if is_dark else im
+    stretched = ImageOps.autocontrast(base, cutoff=0)
+    sx, sy = kx / sc, ky / sc
+    ox, oy = int(round(x0 * sc)), int(round(y0 * sc))
+    lifted = im.point(lambda px: 255 if px < 140 else int(255 - (px - 140) * 255 / 115))
+    if thorough:
+        jobs: list[tuple[Any, int]] = [
+            (base, 11), (ImageOps.invert(base), 11), (stretched, 11), (lifted, 11), (ImageOps.invert(stretched), 11),
+            (base, 6), (stretched, 6), (ImageOps.invert(base), 6),
+        ]
+    else:
+        jobs = [(base, 11), (lifted, 11), (base, 6), (stretched, 6)]
+    merged: list[dict[str, Any]] = []
+    for pim, psm in jobs:
+        found = _tesseract_tsv_phrases(pim, sx, sy, ox=ox, oy=oy) if psm == 11 else _tesseract_cli_phrases(pim, sx, sy, ox, oy, psm)
+        for cand in found:
+            if any(abs(cand["cx"] - ex["cx"]) < 14 and abs(cand["cy"] - ex["cy"]) < 10 for ex in merged):
+                continue
+            merged.append(cand)
+    merged.sort(key=lambda p: (p["cy"], p["cx"]))
+    return merged, round((time.perf_counter() - t0) * 1000)
+
+
 def extract_png_from_mcp_result(result: dict[str, Any]) -> bytes | None:
     for c in result.get("content") or []:
         if c.get("type") == "image" and c.get("data"):

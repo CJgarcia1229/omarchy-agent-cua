@@ -36,6 +36,7 @@ from .perception import (
     escape_field,
     format_candidate_line,
     ocr_png_phrases,
+    ocr_png_phrases_enhanced,
     parse_ax_elements,
     parse_browser_refs,
     rank_and_cap,
@@ -43,6 +44,7 @@ from .perception import (
     warm_ocr_engine,
 )
 from .telemetry import record_decision_event
+from . import realwork
 
 ToolExecutor = Callable[[str, dict[str, Any]], dict[str, Any]]
 
@@ -54,6 +56,8 @@ BUTTON_ROLES = {"push button", "button", "link", "menu item"}
 
 # Roles whose labels may carry visible error / validation text after an action.
 _MESSAGE_ROLES = {"alert", "status", "status bar", "label", "static", "heading", "paragraph", "banner", "note", "message", "document"}
+# Fields whose value a page does not echo back (masked), so an empty read-back proves nothing.
+_MASKED_FIELD_RE = re.compile(r"\b(?:pass(?:word|code|phrase)?|secret|pin|token|otp|cvv|cvc|security\s+code)\b", re.IGNORECASE)
 # Labels of typed fields that usually open autocomplete popups / re-layout while typing.
 _AUTOCOMPLETE_LABEL_RE = re.compile(r"\b(search|find|filter|address|url|location|autocomplete|suggest|lookup|combo)\b", re.IGNORECASE)
 
@@ -91,6 +95,22 @@ _PRE_EXEC_STEP_MARKERS = (
     "screenshot_context_missing", "no such",
 )
 _PRE_EXEC_TEXT = ("blocked", "unknown tool", "no such tool", "invalid", "stale", "not found", "no such", "does not match", "has not been read", "refresh list_windows")
+
+
+def use_ocr_rescue(ocr_cands: list[dict[str, Any]], wanted: list[str]) -> bool:
+    """True when at least one target the goal names has no reading in the normal OCR pass (fuzzy, alphanumeric)."""
+    labels = [re.sub(r"[^a-z0-9]+", "", str(c.get("label") or "").lower()) for c in ocr_cands]
+    blob = "".join(labels)
+    for q in wanted:
+        qa = re.sub(r"[^a-z0-9]+", "", q.lower())
+        if not qa:
+            continue
+        if len(qa) >= 3:
+            if qa not in blob:
+                return True
+        elif qa not in labels:  # a one- or two-glyph key must be read as a phrase of its own, not found inside another
+            return True
+    return False
 
 
 class _PhaseTimer:
@@ -169,6 +189,52 @@ class SystemOneEngine:
             for k in [k for k in m if k[0] == sb]:
                 m.pop(k, None)
 
+    def _rescue_ocr(
+        self,
+        goal: str,
+        png: bytes,
+        sw: Any,
+        sh: Any,
+        ocr_cands: list[dict[str, Any]],
+        timer: _PhaseTimer | None,
+    ) -> tuple[list[dict[str, Any]], bool]:
+        """
+        Rescue read: a control the goal names that the normal pass could not read (small, low-contrast, light-on-colour or
+        single-glyph labels on custom-drawn UIs) gets one upscaled, multi-contrast, multi-segmentation pass over the same frame.
+        """
+        typed_vals = {str(_extract_field_and_value(cl)[1] or "").strip().lower() for cl in _split_goal_clauses(goal)}
+        wanted = [q for q in self._quoted_phrases(goal) if q.strip() and q.strip().lower() not in typed_vals]
+        wanted += [t for t in self._goal_click_targets(goal) if t not in wanted]
+        if not wanted or not use_ocr_rescue(ocr_cands, wanted):
+            return ocr_cands, False
+        t_enh = time.perf_counter()
+        try:
+            more = self._enhanced_ocr_cached(png, sw, sh)
+        except Exception:  # a rescue pass is best effort: an unreadable frame must not fail the action
+            return ocr_cands, False
+        if timer is not None:
+            timer.ocr_ms += (time.perf_counter() - t_enh) * 1000.0
+            timer.ocr_calls += 1
+        have = {oc["label"].strip().lower() for oc in ocr_cands}
+        added = [
+            m for m in more
+            if m["label"].strip().lower() not in have
+            and not any(abs(m["cx"] - oc["cx"]) < 14 and abs(m["cy"] - oc["cy"]) < 10 for oc in ocr_cands)
+        ]
+        return (list(ocr_cands) + added, True) if added else (ocr_cands, False)
+
+    def _enhanced_ocr_cached(self, png: bytes, sw: Any, sh: Any) -> list[dict[str, Any]]:
+        key = (hashlib.sha1(png).hexdigest(), int(sw or 0), int(sh or 0))
+        cache = self.__dict__.setdefault("_enh_cache", OrderedDict())
+        if key in cache:
+            cache.move_to_end(key)
+            return [dict(p) for p in cache[key]]
+        phrases, _ms = ocr_png_phrases_enhanced(png, sw, sh, scale=2.0, thorough=False)
+        cache[key] = [dict(p) for p in phrases]
+        while len(cache) > 8:
+            cache.popitem(last=False)
+        return phrases
+
     def _ax_meta(self, win_key: tuple[str, int, int]) -> dict[str, Any]:
         meta = self._ax_state.get(win_key)
         if meta is None:
@@ -204,6 +270,138 @@ class SystemOneEngine:
     def _toks(text: str) -> set[str]:
         return set(re.findall(r"[a-z0-9]{2,}", (text or "").lower().replace("_", " ").replace("-", " ")))
 
+    _GOAL_TYPE_VERB_RE = re.compile(r"^\W*(?:(?:and|then|also|next)\s+)?(?:type|enter|write|input|fill\s+in)\b", re.IGNORECASE)
+
+    @classmethod
+    def _goal_text_inputs(cls, goal: str, existing: dict[str, str]) -> dict[str, str]:
+        """
+        Values the goal itself states for a named field: ``Type "X" into "Field"``. The clause pairs the value
+        with the field label, which is the same affinity evidence a text_inputs key gives, so no separate
+        text_inputs entry is needed. A value the caller already passed explicitly is never duplicated.
+        """
+        out: dict[str, str] = {}
+        have_vals = {str(v) for v in existing.values()}
+        for cl in _split_goal_clauses(goal):
+            if not cls._GOAL_TYPE_VERB_RE.search(cl):
+                continue
+            fld, val = _extract_field_and_value(cl)
+            if not fld or val is None or str(val) in have_vals:
+                continue
+            fld = re.split(r"\b(?:and|then)\b|[,;.]", fld, maxsplit=1)[0].strip()
+            key = fld.lower()
+            if len(key) < 2 or key in existing or key in out:
+                continue
+            out[key] = str(val)
+        return out
+
+    @classmethod
+    def _typing_precedes_click(
+        cls,
+        goal: str,
+        cands: list[dict[str, Any]],
+        remaining: dict[str, str],
+        text_map: dict[str, str],
+        sel: dict[str, Any],
+    ) -> tuple[int, dict[str, Any], str, str] | None:
+        """The (index, candidate, key, value) to type first when the goal names a pending value BEFORE the control about to be clicked."""
+        role = str(sel.get("role") or "").lower()
+        if role in TEXT_ONLY_ROLES or role in COMBOBOX_ROLES or role in CHECK_ROLES or role in TAB_ROLES or role == "option":
+            return None
+        lbl = str(sel.get("label") or "").strip().lower()
+        if not lbl:
+            return None
+        g = goal.lower()
+        m = re.search(rf"(?<![a-z0-9]){re.escape(lbl)}(?![a-z0-9])", g)
+        if not m:
+            return None
+        order: list[tuple[int, str, str]] = []
+        for key, val in remaining.items():
+            vpos = g.find(str(val).lower()) if str(val) else -1
+            if 0 <= vpos < m.start():
+                order.append((vpos, key, val))
+        for _pos, key, val in sorted(order):
+            for idx, c in enumerate(cands):
+                if c is sel or str(c.get("role") or "").lower() not in (TEXT_ONLY_ROLES | COMBOBOX_ROLES):
+                    continue
+                if str(c.get("value") or "").strip().lower() == str(val).strip().lower():
+                    continue
+                k, v = cls._resolve_text_for_candidate(c, {key: val}, text_map, goal, all_cands=cands)
+                if k == key and v is not None:
+                    return idx, c, key, val
+        return None
+
+    _CLICK_TARGET_RE = re.compile(
+        r"^\W*(?:(?:and|then|also|next)\s+)?(?:double[- ]?click|right[- ]?click|click|press|tap|hit|push|select|choose|open|check|uncheck|toggle)\s+(?:on\s+)?(?:the\s+)?(.+?)"
+        r"(?:\s+(?:button|key|icon|tab|menu|item|link|checkbox|toggle|field|entry|option))?\s*$",
+        re.IGNORECASE,
+    )
+
+    @classmethod
+    def _goal_click_targets(cls, goal: str) -> list[str]:
+        """Names the goal gives to the things it wants clicked: quoted phrases, else the words after a click verb."""
+        out: list[str] = []
+        for cl in _split_goal_clauses(goal):
+            quotes = [q.strip() for q in cls._quoted_phrases(cl) if q.strip()]
+            fld, val = _extract_field_and_value(cl)
+            if fld is not None and val is not None and re.match(r"\s*(?:type|enter|fill|input|write|set|put)\b", cl, re.I):
+                continue  # a value-entry clause names a field to fill, not something to click
+            if quotes:
+                out.extend(quotes)
+                continue
+            m = cls._CLICK_TARGET_RE.match(cl)
+            if m and 0 < len(m.group(1).strip()) <= 40:
+                out.append(m.group(1).strip())
+        return out
+
+    @classmethod
+    def _ocr_click_has_affinity(cls, goal: str, cand: dict[str, Any]) -> bool:
+        targets = cls._goal_click_targets(goal)
+        if not targets:
+            return True  # the goal names nothing concrete: leave it to the decider
+        import difflib
+
+        label = re.sub(r"[^a-z0-9]+", "", str(cand.get("label") or "").lower())
+        if not label:
+            return False
+        for t in targets:
+            ta = re.sub(r"[^a-z0-9]+", "", t.lower())
+            if not ta:
+                continue
+            if label == ta or (len(ta) >= 3 and ta in label) or (len(label) >= 3 and label in ta):
+                return True
+            if cls._toks(t) & cls._toks(str(cand.get("label") or "")):
+                return True
+            if difflib.SequenceMatcher(None, label, ta).ratio() >= 0.72:
+                return True
+        return False
+
+    @classmethod
+    def _key_label_score(cls, label_low: str, key: str, value: Any, clauses: list[str]) -> float:
+        """Affinity of one pending text key to one control label. Exact beats containment; extra words cost."""
+        label_toks = cls._toks(label_low)
+        k_low = key.lower().replace("_", " ").replace("-", " ")
+        k_toks = cls._toks(k_low)
+        v_low = str(value).lower()
+        sc = 0.0
+        if label_low and len(label_low) >= 2 and len(k_low) >= 2:
+            if label_low == k_low:
+                sc += 20.0
+            elif k_low in label_low or label_low in k_low:
+                sc += max(2.0, 8.0 - 3.0 * len(label_toks ^ k_toks))
+        if label_toks and k_toks:
+            sc += len(label_toks & k_toks) * 4.0
+        for cl in clauses:
+            cl_low = cl.lower()
+            cl_toks = cls._toks(cl_low)
+            has_val = bool(v_low and v_low in cl_low) or bool(k_low and k_low in cl_low)
+            has_lbl = bool(re.search(rf"(?<![a-z0-9]){re.escape(label_low)}(?![a-z0-9])", cl_low))
+            if not has_lbl and label_toks:
+                has_lbl = label_toks <= cl_toks
+            if has_val and has_lbl:
+                sc += 12.0
+                break
+        return sc
+
     @classmethod
     def _resolve_text_for_candidate(
         cls,
@@ -223,40 +421,38 @@ class SystemOneEngine:
         Returns (None, None) when nothing has affinity.
         """
         label_low = str((cand or {}).get("label") or "").strip().lower()
-        label_toks = cls._toks(label_low)
         clauses = _split_goal_clauses(goal) if goal else []
 
-        best_k: str | None = None
-        best_score = 0.0
-        for k, v in remaining_texts.items():
-            k_low = k.lower().replace("_", " ").replace("-", " ")
-            k_toks = cls._toks(k_low)
-            v_low = str(v).lower()
-            sc = 0.0
-            if label_low and len(label_low) >= 2 and len(k_low) >= 2 and (label_low == k_low or k_low in label_low or label_low in k_low):
-                sc += 8.0
-            if label_toks and k_toks:
-                sc += len(label_toks & k_toks) * 4.0
+        scored: list[tuple[float, str]] = []
+        for k in remaining_texts:
             if label_low:
-                for cl in clauses:
-                    cl_low = cl.lower()
-                    cl_toks = cls._toks(cl_low)
-                    has_val = bool(v_low and v_low in cl_low) or bool(k_low and k_low in cl_low)
-                    has_lbl = bool(re.search(rf"(?<![a-z0-9]){re.escape(label_low)}(?![a-z0-9])", cl_low))
-                    if not has_lbl and label_toks:
-                        has_lbl = label_toks <= cl_toks
-                    if has_val and has_lbl:
-                        sc += 12.0
-                        break
-            elif cand is not None and cls._nameless_field_matches(cand, k, k_toks, v_low, clauses, all_cands, multi=len(remaining_texts) > 1):
-                sc += 5.0
+                sc = cls._key_label_score(label_low, k, remaining_texts[k], clauses)
+            elif cand is not None and cls._nameless_field_matches(
+                cand, k, cls._toks(k.lower().replace("_", " ").replace("-", " ")), str(remaining_texts[k]).lower(), clauses, all_cands, multi=len(remaining_texts) > 1
+            ):
+                sc = 5.0
+            else:
+                sc = 0.0
             if sc > 0 and text_key_hint and k == text_key_hint:
                 sc += 3.5
-            if sc > best_score:
-                best_score = sc
-                best_k = k
-        if best_k is not None:
-            return best_k, remaining_texts[best_k]
+            if sc > 0:
+                scored.append((sc, k))
+        scored.sort(key=lambda t: -t[0])
+        # A key belongs to the control it matches best: if another labelled text/select control in the window
+        # answers to this key clearly better ("Password" vs "Confirm password"), it is not typed here.
+        rivals = [
+            c for c in (all_cands or [])
+            if c is not cand
+            and str(c.get("role") or "").lower() in (TEXT_ONLY_ROLES | COMBOBOX_ROLES)
+            and str(c.get("label") or "").strip()
+            and str(c.get("label") or "").strip().lower() != label_low
+        ]
+        for sc, k in scored:
+            if label_low and any(
+                cls._key_label_score(str(r.get("label")).strip().lower(), k, remaining_texts[k], clauses) > sc + 0.5 for r in rivals
+            ):
+                continue
+            return k, remaining_texts[k]
 
         # A combobox option stated only in the goal ("Select \"X\" in \"Label\""): the clause must name this label
         # AND carry a selection/input verb so an unrelated quote in a navigation clause is never typed.
@@ -505,6 +701,7 @@ class SystemOneEngine:
                     meta["degraded"] = False
                     meta["skips"] = 0
 
+        last_png = b""
         need_ocr = skip_ax or use_ocr == "always" or (use_ocr == "auto" and (degraded or ax_incomplete or len(cands) < 2))
         screenshot_ready = False
         if need_ocr:
@@ -530,6 +727,7 @@ class SystemOneEngine:
                 png = extract_png_from_mcp_result(shot_res)
                 if png:
                     screenshot_ready = True
+                    last_png = png
                     self._last_ocr_hash[win_key] = hashlib.sha1(png).hexdigest()
                     t_ocr = time.perf_counter()
                     ocr_cands, ocr_ms = ocr_png_phrases(png, sw, sh, cache_key=win_key)
@@ -562,6 +760,7 @@ class SystemOneEngine:
                             sh = shot_st2.get("screenshot_height") or sh
                             png2 = extract_png_from_mcp_result(shot_res2)
                             if png2:
+                                last_png = png2
                                 self._last_ocr_hash[win_key] = hashlib.sha1(png2).hexdigest()
                                 t_ocr2 = time.perf_counter()
                                 ocr_cands, ms2 = ocr_png_phrases(png2, sw, sh, cache_key=win_key)
@@ -569,6 +768,7 @@ class SystemOneEngine:
                                     timer.ocr_ms += (time.perf_counter() - t_ocr2) * 1000.0
                                     timer.ocr_calls += 1
                                 ocr_ms += ms2
+                    ocr_cands, _rescued = self._rescue_ocr(goal, last_png, sw, sh, ocr_cands, timer)
                     seen_labels = {c["label"].strip().lower() for c in cands if c.get("label")}
                     for oc in ocr_cands:
                         if oc["label"] not in status_lines and len(status_lines) < 30:
@@ -728,6 +928,7 @@ class SystemOneEngine:
                 if not png3:
                     break
                 h3 = hashlib.sha1(png3).hexdigest()
+                png = png3
                 frame_changed = h3 != prev_hash
                 prev_hash = h3
                 shot_st = shot_st3
@@ -748,6 +949,11 @@ class SystemOneEngine:
                 if not frame_changed:
                     break
 
+        # Rescue read: a control the goal names that the normal pass could not read (small, low-contrast or
+        # light-on-colour text on custom-drawn UIs) gets one upscaled, multi-contrast pass over the same frame.
+        ocr_cands, rescued = self._rescue_ocr(goal, png, sw, sh, ocr_cands, timer)
+        if rescued:
+            obs["enhanced_ocr"] = True
         obs["ocr_ms"] = int(obs.get("ocr_ms") or 0) + ocr_ms
         obs["md_widget_roles"] = md_widget_roles
 
@@ -1340,6 +1546,7 @@ class SystemOneEngine:
             if prefer_pixel or cand.get("source") == "ocr":
                 pt = self._resolve_candidate_px(exec_tool, params, obs, cand, timer=timer)
                 if pt is not None:
+                    self._hover_before_click(exec_tool, params, cand, pt)
                     # Use run_steps without observe to avoid cua-driver's 450-700ms post-action AT-SPI walk!
                     res = exec_tool(
                         "run_steps",
@@ -1473,6 +1680,36 @@ class SystemOneEngine:
             return {"ok": not tr.get("isError"), "route": "click_then_type", "detail": self._err_text(tr)}
 
         return {"ok": False, "error": f"Unsupported action_kind: {action_kind}"}
+
+    def _hover_before_click(self, exec_tool: ToolExecutor, params: dict[str, Any], cand: dict[str, Any], pt: tuple[int, int]) -> bool:
+        """
+        Some toolkits (immediate-mode / GL UIs) only activate a widget the pointer has already been seen over, so a
+        click that arrives together with the pointer merely hovers. In a private sandbox the pointer is the sandbox's own,
+        so an OCR / pixel target is hovered first. Never on the user's desktop (``hover_before_click`` is ignored there).
+        """
+        mode = params.get("hover_before_click", "auto")
+        if not params.get("sandbox") or mode in (False, "false", "off", "never"):
+            return False
+        if mode == "auto" and cand.get("source") != "ocr":
+            return False
+        route = self._base_route(params)
+        try:
+            lw = exec_tool("list_windows", dict(route))
+            bx = by = None
+            for w in (lw.get("structuredContent") or {}).get("windows") or []:
+                if int(w.get("window_id") or -1) == int(params["window_id"]):
+                    b = w.get("bounds") or w
+                    bx, by = float(b.get("x") or 0), float(b.get("y") or 0)
+                    break
+            if bx is None:
+                return False
+            res = exec_tool("move_cursor", {**route, "scope": "desktop", "x": bx + pt[0], "y": by + pt[1]})
+            if res.get("isError"):
+                return False
+            time.sleep(0.12)
+            return True
+        except Exception:
+            return False
 
     def _build_run_steps_item(
         self,
@@ -1713,9 +1950,45 @@ class SystemOneEngine:
                 consider(c.get("label"))
         return out
 
+    @staticmethod
+    def _validation_signals(obs: dict[str, Any], typed_values: list[str] | None = None) -> set[str]:
+        """Lower-cased message lines that read like form validation text ('must be at least', 'do not match', ...)."""
+        masks = [str(v).strip().lower() for v in (typed_values or []) if str(v).strip()]
+        out: set[str] = set()
+
+        def consider(text: Any) -> None:
+            t = str(text or "").strip().lower()
+            if not t:
+                return
+            for m in masks:
+                t = t.replace(m, " ")
+            if realwork.validation_message(t):
+                out.add(str(text).strip().lower())
+
+        for line in obs.get("status_lines") or []:
+            consider(line)
+        for c in obs.get("candidates") or []:
+            if str(c.get("role") or "").lower() in _MESSAGE_ROLES:
+                consider(c.get("label"))
+        return out
+
+    @staticmethod
+    def _form_still_visible(obs: dict[str, Any], acted_labels: list[str]) -> bool:
+        """True when a control the last action touched is still on screen (the page did not move on)."""
+        want = {str(x).strip().lower() for x in acted_labels if str(x or "").strip()}
+        if not want:
+            return False
+        have = {str(c.get("label") or "").strip().lower() for c in obs.get("candidates") or []}
+        return bool(want & have)
+
     def _judge_post_state(self, obs: dict[str, Any], goal: str, st: dict[str, Any]) -> tuple[str, str, dict[str, Any]]:
         """Judge ONE post-action observation: (status, reason, evidence)."""
         new_errors = sorted(self._error_signals(obs, st.get("texts")) - set(st.get("baseline") or ()))
+        if not new_errors and self._form_still_visible(obs, list(st.get("acted_labels") or [])):
+            # Natural validation wording only counts while the form the action touched is still showing (a
+            # wizard that moved on may legitimately carry help text such as "must be at least 8 characters").
+            known = set(st.get("baseline") or ()) | set(st.get("pre_validation") or ())
+            new_errors = sorted(self._validation_signals(obs, st.get("texts")) - known)
         evidence: dict[str, Any] = {"fingerprint_changed": obs["fingerprint"] != st.get("pre_fp"), "new_errors": new_errors[:3]}
         if new_errors:
             return "error_indicated", f"The UI shows an error after the final action: {new_errors[0][:120]!r}.", evidence
@@ -1728,6 +2001,16 @@ class SystemOneEngine:
                     if shown and text.strip().lower() not in shown.lower():
                         evidence["field_mismatch"] = lbl
                         return "unconfirmed", f"Field {lbl!r} shows {shown[:60]!r}, not the text that was typed.", evidence
+                    if (
+                        not shown
+                        and text.strip()
+                        and c.get("source") == "browser"
+                        and not _MASKED_FIELD_RE.search(lbl)
+                        and not _MASKED_FIELD_RE.search(str(c.get("role") or ""))
+                    ):
+                        # A page field reports its value; one that is still empty after typing did not take the text.
+                        evidence["field_mismatch"] = lbl
+                        return "unconfirmed", f"Field {lbl!r} is still empty after typing into it.", evidence
         if evidence["fingerprint_changed"]:
             return "completed", "", evidence
         clauses = _split_goal_clauses(goal)
@@ -2131,8 +2414,18 @@ class SystemOneEngine:
             text_map = {f"text_{i}": str(v) for i, v in enumerate(raw_texts)}
         elif isinstance(raw_texts, str) and raw_texts:
             text_map = {"text_0": raw_texts}
+        implicit_texts = self._goal_text_inputs(goal, text_map)
+        text_map.update(implicit_texts)
         remaining_texts = dict(text_map)
         extra_text = " ".join(list(text_map.keys()) + list(text_map.values()))
+        watch_dirs = [str(d) for d in (params.get("watch_dir") if isinstance(params.get("watch_dir"), list) else [params.get("watch_dir")]) if d]
+        files_before: dict[str, dict[str, tuple[int, int]]] = {}
+        files_error: str | None = None
+        for wd in watch_dirs:
+            try:
+                files_before[wd] = realwork.snapshot_dir(wd)
+            except (ValueError, OSError) as exc:
+                files_error = f"{wd}: {exc}"
 
         t_start = time.perf_counter()
         timer = _PhaseTimer()
@@ -2153,9 +2446,23 @@ class SystemOneEngine:
         last_effect_typed: list[tuple[str, str]] = []
         first_dispatch_pre_fp: str | None = None  # set once any action was dispatched (ok, failed or uncertain)
         baseline_errors: set[str] | None = None
+        last_effect_pre_val: set[str] = set()
+        last_effect_labels: list[str] = []
         batch_recoveries = 0
         typed_retries = 0
         completion_note: dict[str, Any] | None = None
+        overlays_dismissed: list[dict[str, Any]] = []
+        click_streak: tuple[str, int] = ("", 0)
+        fr_obs: dict[str, Any] | None = None
+        fr_results: dict[str, Any] | None = None
+        win_route = self._base_route(params)
+        track_windows = bool(params.get("pid")) and not params.get("target_id") and params.get("track_windows", True) is not False
+        windows_before: dict[int, dict[str, Any]] = {}
+        if track_windows:
+            try:
+                windows_before = realwork.list_pid_windows(exec_timed, win_route, int(params["pid"]))
+            except Exception:
+                track_windows = False
 
         def _build_state_and_questions(
             cur_obs: dict[str, Any],
@@ -2309,6 +2616,24 @@ class SystemOneEngine:
 
         eff_mode = (decider_override or self.router.mode).strip().lower()
         max_cands = int(ex_cfg.get("max_candidates") or 28)
+        if params.get("dismiss_overlays"):
+            # Opt-in: clear one consent / promo banner before the goal starts, only when it is unambiguous.
+            for _ in range(2):
+                try:
+                    o0 = self._observe(
+                        exec_timed, params, goal=goal, extra_text=extra_text + " close dismiss no thanks not now reject got it", use_ocr=use_ocr, timer=timer
+                    )
+                except DecisionError:
+                    break
+                tgt = realwork.find_overlay_dismiss(o0["candidates"], o0["status_lines"], goal, self._quoted_phrases(goal))
+                if tgt is None:
+                    prefetched_obs = o0 if not overlays_dismissed else None
+                    break
+                r0 = self._execute_action(exec_timed, params, o0, "click_candidate", tgt, timer=timer)
+                overlays_dismissed.append({"label": tgt.get("label"), "ok": bool(r0.get("ok"))})
+                if not r0.get("ok"):
+                    break
+                time.sleep(min(0.4, settle_max_ms / 1000.0 + 0.15))
         step_num = 0
         while step_num < max_steps:
             step_num += 1
@@ -2320,7 +2645,7 @@ class SystemOneEngine:
                 total_ocr_ms += obs["ocr_ms"]
             cands = obs["candidates"]
             if baseline_errors is None:
-                baseline_errors = self._error_signals(obs, list(text_map.values()))
+                baseline_errors = self._error_signals(obs, list(text_map.values())) | self._validation_signals(obs, list(text_map.values()))
 
             state_text, questions = _build_state_and_questions(obs, remaining_texts, history_lines)
             t_dec = time.perf_counter()
@@ -2349,6 +2674,7 @@ class SystemOneEngine:
             cand_conf = float(cc.get("confidence") or 0.0)
             gc = r.get("goal_complete") or {}
             g_noul = float(gc.get("noul") if gc.get("noul") is not None else (gc.get("distribution") or {}).get("yes", 0.0))
+            fr_obs, fr_results = obs, r
 
             step_rec: dict[str, Any] = {
                 "step": step_num,
@@ -2381,6 +2707,8 @@ class SystemOneEngine:
                             "pre_fp": last_effect_pre_fp or first_dispatch_pre_fp or "",
                             "typed": list(last_effect_typed),
                             "texts": list(text_map.values()),
+                            "pre_validation": set(last_effect_pre_val),
+                            "acted_labels": list(last_effect_labels),
                         },
                         max(settle_max_ms, scaled_ms(300, cap_ms=1200)),
                         timer,
@@ -2470,6 +2798,7 @@ class SystemOneEngine:
                 cand_conf = float(cc.get("confidence") or 0.0)
                 gc = r.get("goal_complete") or {}
                 g_noul = float(gc.get("noul") if gc.get("noul") is not None else (gc.get("distribution") or {}).get("yes", 0.0))
+                fr_obs, fr_results = obs, r
                 step_rec.update(
                     {
                         "backend": bname,
@@ -2507,6 +2836,36 @@ class SystemOneEngine:
                 stop_reason = f"Low confidence or visual handoff requested (action={action_kind}, conf={ak_conf:.2f})."
                 break
 
+            # 2b. Order inside a goal is part of its meaning: a click named AFTER a value that is still waiting to be
+            #     typed must not run first (a form submitted before its last field is filled).
+            if action_kind == "click_candidate" and selected_cand is not None and remaining_texts:
+                redirect = self._typing_precedes_click(goal, cands, remaining_texts, text_map, selected_cand)
+                if redirect is not None:
+                    r_idx, r_cand, r_key, r_val = redirect
+                    step_rec["redirected_from"] = f"click {selected_cand.get('label')!r}"
+                    action_kind, selected_cand, cand_choice, cand_conf = "type_into_candidate", r_cand, str(r_idx), max(cand_conf, 0.9)
+                    text_key_used, text_to_type = r_key, r_val
+                    step_rec["action_kind"] = action_kind
+                    step_rec["candidate"] = cand_choice
+
+            # 2c. A pixel click on a text the OCR read must be on something the goal actually names: a misread or
+            #     unrelated label ("Click AC" landing on "4") is refused instead of executed and then called done.
+            if (
+                action_kind == "click_candidate"
+                and selected_cand is not None
+                and selected_cand.get("source") == "ocr"
+                and not self._ocr_click_has_affinity(goal, selected_cand)
+            ):
+                step_rec["outcome"] = "escalate_system2"
+                trace.append(step_rec)
+                final_status = "escalate_system2"
+                stop_reason = (
+                    f"The best readable control ({selected_cand.get('label')!r}, read by OCR) does not match any target the goal names "
+                    f"({', '.join(repr(t) for t in self._goal_click_targets(goal)[:3])}); not clicking it. The target may be unreadable by OCR "
+                    "(try cua_read_text on a region, or click it by coordinates)."
+                )
+                break
+
             # 3. Validate candidate
             if action_kind in ("click_candidate", "type_into_candidate"):
                 if action_kind == "type_into_candidate" and selected_cand is not None and text_to_type is None:
@@ -2525,6 +2884,20 @@ class SystemOneEngine:
                     stop_reason = f"Ambiguous candidate ({cand_choice}, conf={cand_conf:.2f})."
                     break
                 step_rec["target_label"] = selected_cand.get("label") or selected_cand.get("role")
+
+            # 3b. No-progress guard: the same control chosen a third time in a row is never a plan, even when the
+            #     window keeps changing underneath (focus rings, suggestion lists, animations).
+            streak_key = f"{action_kind}:{str((selected_cand or {}).get('label') or cand_choice).strip().lower()}"
+            click_streak = (streak_key, click_streak[1] + 1) if click_streak[0] == streak_key else (streak_key, 1)
+            if click_streak[1] >= 3 and action_kind in ("click_candidate", "type_into_candidate"):
+                step_rec["outcome"] = "no_progress_stop"
+                trace.append(step_rec)
+                final_status = "escalate_system2"
+                hint = ""
+                if action_kind == "click_candidate" and str((selected_cand or {}).get("role") or "").lower() in TEXT_ONLY_ROLES:
+                    hint = " The control is a text field: pass the text in text_inputs (or write it as Type \"...\" into \"<field label>\")."
+                stop_reason = f"The same control ({streak_key.split(':', 1)[1]!r}) was chosen {click_streak[1]} times in a row without progress.{hint}"
+                break
 
             # 4. Anti-loop guard (same state fingerprint + same action repeated)
             cand_sig = (
@@ -2740,6 +3113,8 @@ class SystemOneEngine:
                     history_lines.append(f'step {item["step_num"]}: typed "{escape_field(val_desc)}" into "{label_esc}" (ok=True)')
                     effects_ok += 1
                     last_effect_pre_fp = item.get("pre_fp") or obs["fingerprint"]
+                    last_effect_pre_val = self._validation_signals(obs, list(text_map.values()))
+                    last_effect_labels = [str((ic or {}).get("label") or "")]
                     if item["text_to_type"] is not None and ic is not None:
                         last_effect_typed.append((str(ic.get("label") or ""), str(item["text_to_type"])))
                 else:
@@ -2749,6 +3124,8 @@ class SystemOneEngine:
                     if ex_res.get("ok") and item["action_kind"] in ("click_candidate", "press_return", "press_enter", "press_escape", "scroll_down", "scroll_up"):
                         effects_ok += 1
                         last_effect_pre_fp = item.get("pre_fp") or obs["fingerprint"]
+                        last_effect_pre_val = self._validation_signals(obs, list(text_map.values()))
+                        last_effect_labels = [str((ic or {}).get("label") or "")] + [lbl for lbl, _t in last_effect_typed]
                         last_effect_typed = []
 
                 if not ex_res.get("ok"):
@@ -2806,7 +3183,8 @@ class SystemOneEngine:
                     typed_retries += n_retyped
                     last_item["step_rec"]["typed_retry"] = True
 
-        final_img = self._take_final_screenshot(exec_timed, params, timer=timer) if want_final_shot else None
+        shot_img = self._take_final_screenshot(exec_timed, params, timer=timer) if (want_final_shot or final_status != "completed") else None
+        final_img = shot_img if want_final_shot else None
         summary = {
             "status": final_status,
             "reason": stop_reason,
@@ -2824,4 +3202,50 @@ class SystemOneEngine:
             summary["completion"] = completion_note
         if typed_retries:
             summary["typed_retries"] = typed_retries
+        if implicit_texts:
+            summary["implicit_text_inputs"] = sorted(implicit_texts)
+        if overlays_dismissed:
+            summary["overlays_dismissed"] = overlays_dismissed
+        opened: list[dict[str, Any]] = []
+        if track_windows:
+            try:
+                opened, closed = realwork.diff_windows(windows_before, realwork.list_pid_windows(exec_timed, win_route, int(params["pid"])))
+                if opened:
+                    summary["windows_opened"] = opened
+                if closed:
+                    summary["windows_closed"] = closed
+            except Exception:
+                pass
+        if files_before:
+            reports: list[dict[str, Any]] = []
+            for wd, snap in files_before.items():
+                try:
+                    reports.append(realwork.files_report(wd, snap))
+                except (ValueError, OSError) as exc:
+                    files_error = f"{wd}: {exc}"
+            if reports:
+                summary["files_changed"] = reports[0] if len(reports) == 1 else reports
+        if files_error:
+            summary["files_changed_error"] = files_error
+        if final_status != "completed":
+            try:
+                expected_clause = None
+                if fr_obs is not None:
+                    st_text, _q = _build_state_and_questions(fr_obs, remaining_texts, history_lines)
+                    expected_clause = self._current_substep(_split_goal_clauses(goal), _parse_serialized_state(st_text))
+                summary["failure_report"] = realwork.build_failure_report(
+                    status=final_status,
+                    reason=stop_reason,
+                    goal=goal,
+                    trace=trace,
+                    obs=fr_obs,
+                    results=fr_results,
+                    expected_clause=expected_clause,
+                    new_errors=list((completion_note or {}).get("new_errors") or []),
+                    screenshot_path=realwork.save_failure_screenshot(shot_img),
+                    pending_texts=remaining_texts,
+                    windows_opened=opened,
+                )
+            except Exception as exc:  # the report is advice; it must never turn a result into a crash
+                summary["failure_report"] = {"outcome": final_status, "reason": stop_reason, "note": f"report unavailable: {exc}"}
         return summary, final_img

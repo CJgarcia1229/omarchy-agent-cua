@@ -1,0 +1,62 @@
+[
+  {
+    "case": "blender-render",
+    "app": "Blender",
+    "verdict": "works_with_fallbacks",
+    "passes": 3,
+    "runs": 3,
+    "median_seconds": 57.0,
+    "steps_needing_fallback": 30,
+    "date": "2026-12-19"
+  },
+  {
+    "case": "freecad-box-stl",
+    "app": "FreeCAD",
+    "verdict": "works_with_fallbacks",
+    "passes": 3,
+    "runs": 3,
+    "median_seconds": 37.2,
+    "steps_needing_fallback": 42,
+    "date": "2026-12-18"
+  },
+  {
+    "case": "orca-slice-stl",
+    "app": "OrcaSlicer",
+    "verdict": "works_with_fallbacks",
+    "passes": 3,
+    "runs": 3,
+    "median_seconds": 95.2,
+    "steps_needing_fallback": 2,
+    "date": "2026-12-19"
+  },
+  {
+    "case": "three-errands",
+    "app": "Audacity + omacalc + omawrite",
+    "verdict": "works_with_fallbacks",
+    "passes": 3,
+    "runs": 3,
+    "median_seconds": 35.8,
+    "steps_needing_fallback": 46,
+    "date": "2026-12-19"
+  },
+  {
+    "case": "web-lookup",
+    "app": "Chromium (public website)",
+    "verdict": "flaky",
+    "passes": 2,
+    "runs": 3,
+    "median_seconds": 53.7,
+    "steps_needing_fallback": 2,
+    "date": "2026-12-18"
+  },
+  {
+    "case": "webapp-qa",
+    "app": "Chromium (local test web app)",
+    "verdict": "works_with_fallbacks",
+    "passes": 3,
+    "runs": 3,
+    "median_seconds": 9.7,
+    "steps_needing_fallback": 1,
+    "date": "2026-12-18"
+  }
+]

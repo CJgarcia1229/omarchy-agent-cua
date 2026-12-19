@@ -168,3 +168,10 @@ GTK4, Qt6, relayout and dark-canvas flows cannot be recorded (OCR or pixel targe
 4. **Observation reuse and confirmed-write zero wait:** the loop reuses the observation taken during adaptive settle (20 ms polling) and skips settling after a synchronous `set_value`.
 5. **Inline OCR self-heal:** controls missing from the accessibility tree trigger OCR on a window crop (at most 1600 px) without costing a retry turn.
 6. **Warm sandbox pool, batching and concurrency gates:** a pre-booted empty sandbox is handed out in a few milliseconds; independent steps are batched; machine-wide gates queue extra agents instead of overloading the machine.
+
+## Real-world examples
+
+`benchmarks/real_world_examples.json` holds the verdict, passes/runs, median seconds and the number of steps that still
+needed a native tool for each of the six examples in `examples/`. Reproduce with
+`python3 scripts/run_examples.py --reps 3` (apps that are not installed are reported as skipped). Every example
+verifies its result against ground truth (exported file, rendered image, page state), not against the tool's own status.

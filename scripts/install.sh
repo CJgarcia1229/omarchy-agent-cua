@@ -23,7 +23,7 @@ chmod 700 "$CFG_DIR" "$STATE_DIR"
 # Copy plugin runtime files cleanly when running from an external clone
 # (skip self-copy when invoked in-place after `omarchy plugin add`)
 if [[ "$(realpath "$REPO_DIR")" != "$(realpath -m "$PLUGIN_DEST")" ]]; then
-  rm -rf "$PLUGIN_DEST/engine" "$PLUGIN_DEST/bin" "$PLUGIN_DEST/i18n" "$PLUGIN_DEST/scripts" "$PLUGIN_DEST/skill" "$PLUGIN_DEST/systemd"
+  rm -rf "$PLUGIN_DEST/engine" "$PLUGIN_DEST/bin" "$PLUGIN_DEST/i18n" "$PLUGIN_DEST/scripts" "$PLUGIN_DEST/skill" "$PLUGIN_DEST/systemd" "$PLUGIN_DEST/examples" "$PLUGIN_DEST/tests"
   cp -f "$REPO_DIR/manifest.json" \
         "$REPO_DIR/BarWidget.qml" \
         "$REPO_DIR/MissionControlCard.qml" \
@@ -36,9 +36,14 @@ if [[ "$(realpath "$REPO_DIR")" != "$(realpath -m "$PLUGIN_DEST")" ]]; then
   cp -r "$REPO_DIR/scripts" "$PLUGIN_DEST/scripts"
   cp -r "$REPO_DIR/skill" "$PLUGIN_DEST/skill"
   cp -r "$REPO_DIR/systemd" "$PLUGIN_DEST/systemd"
+  # Runnable examples (omarchy-agent-cua example list|run) and the stdlib MCP client they import from tests/.
+  cp -r "$REPO_DIR/examples" "$PLUGIN_DEST/examples"
+  mkdir -p "$PLUGIN_DEST/tests"
+  cp -f "$REPO_DIR/tests/e2e_benchmark.py" "$PLUGIN_DEST/tests/e2e_benchmark.py"
 fi
 find "$PLUGIN_DEST" -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
 chmod +x "$PLUGIN_DEST/bin/omarchy-agent-cua" "$PLUGIN_DEST/bin/omarchy-cua-mcp" "$PLUGIN_DEST/bin/plugin-helper.py" "$PLUGIN_DEST/scripts/install.sh"
+chmod +x "$PLUGIN_DEST"/examples/*/run.py 2>/dev/null || true
 
 if command -v omarchy >/dev/null 2>&1; then
   omarchy plugin validate "$PLUGIN_DEST"
@@ -86,8 +91,9 @@ Installed $PLUGIN_ID successfully!
 Next steps:
   1. Register the MCP server in your AI harness using command:
        $BIN_DIR/omarchy-cua-mcp
-  2. Check system health:
+  2. Check system health, then watch it do a real task:
        omarchy-agent-cua doctor
+       omarchy-agent-cua example list
   3. Optional: Configure a neural decision model (Hybrid works offline out of the box):
        - TypeSafe Jev:  printf '%s' "\$KEY" > "$CFG_DIR/typesafe-key" && chmod 600 "$CFG_DIR/typesafe-key"
        - Local Ollama:  omarchy-agent-cua decider set ollama --model qwen2.5:1.5b

@@ -30,7 +30,7 @@ SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("Private RFC1918 LAN IP", re.compile(r"\b(?:192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3})\b")),
     ("Tailscale domain", re.compile(r"\b[a-z0-9-]+\.ts\.net\b", re.IGNORECASE)),
     ("Personal machine or private project name", re.compile(r"\b(?:spark-cua|spark_jev|mainrig|belac|rinth|entropyx|quintus|zbrush)\b", re.IGNORECASE)),
-    ("Email address", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
+    ("Email address", re.compile(r"\b[A-Za-z0-9._%+-]+@(?![A-Za-z0-9.-]*\.(?:test|example|invalid|localhost)\b)[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b", re.IGNORECASE)),  # RFC 2606 reserved names are fake by definition
 ]
 
 SECURITY_PATTERNS: list[tuple[str, re.Pattern[str], tuple[str, ...]]] = [

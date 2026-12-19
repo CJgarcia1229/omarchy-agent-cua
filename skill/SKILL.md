@@ -87,6 +87,74 @@ a mode pill directly in the **Agent CUA** Omarchy top-bar widget):
 - `openai-compat`: Any OpenAI-compatible server (`llama-server`, vLLM, LM Studio, Groq, OpenRouter).
 - `local-heuristic`: Fully offline hand-written rule-based scorer (well under 1 ms per decision, no GPU, no API cost). It is the weakest decider: 63/80 on an 80-case test set with 10 harmful errors, and 2/8 on non-English UIs. Use it for simple, exactly labelled UIs and avoid destructive goals with it.
 
+## Long, real-world tasks
+
+These tools exist because real apps (CAD, slicers, DAWs, web apps, wizards) are slow, modal and only partly readable. Prefer them
+to improvising with `get_window_state` polling or fixed sleeps.
+
+### Wait for something without burning turns: `cua_wait_for`
+
+```text
+cua_wait_for {
+  "pid": 123, "window_id": 456, "sandbox": "my-sb",          // or target_id + tab_id for a browser tab
+  "text_disappears": ["Slicing", "Rendering"],                // string or list
+  "text_appears": "Slice complete",                           // OCR is used when the accessibility tree lacks the text
+  "file_stable": "/tmp/out/part.gcode", "stable_ms": 2000,    // exists, non-empty and no longer growing
+  "timeout_ms": 300000                                        // default 30000, max 600000
+}
+```
+
+All given conditions must hold at once. Other conditions: `element_enabled` (a control label), `window_title` / `window_title_gone`
+(a dialog or wizard window of the app opens or closes; `pid` or `sandbox` is required, it never scans the main desktop), `file_exists`. It polls locally with backoff (400 ms growing to 2 s),
+so a 5-minute render costs one tool call. The result is `status: satisfied | timeout | error`, one entry per condition, `waited_ms`, and the
+last text it saw. **A timeout is a normal result** (`satisfied: false`): look at `unmet` and `last_text_sample`, do not just wait again.
+
+### What did the task produce: `watch_dir` and `cua_files_changed`
+
+`cua_act { ..., "watch_dir": "/tmp/out" }` adds `files_changed` to the result: `created`, `modified`, `deleted` (absolute path, size) and
+`still_growing` for files that were still being written (follow with `cua_wait_for file_stable`). For a task that spans many calls:
+`cua_files_changed {directory}` returns a `token`; `cua_files_changed {directory, token}` later returns the diff.
+`cua_files_changed {directory, since_s: 60}` lists what changed in the last minute.
+
+### When `cua_act` does not complete: `failure_report`
+
+Any status other than `completed` carries `failure_report`: `stopped_on_step`, `expected` (the goal clause it was working on), `saw`,
+`candidates_considered` (top 3 with scores), `visible_controls`, `visible_text`, `new_errors`, `text_inputs_not_typed`, `windows_opened`, a
+`screenshot_path` (a private PNG, mode 0600, newest 30 kept) and a `next_step` suggestion. Read it before re-observing the app. Nothing is retried for you:
+`unconfirmed` and `action_error` mean the action may already have landed.
+
+### Dialogs, wizards and popups
+
+- `cua_act` reports `windows_opened` / `windows_closed` (windows of the same app) so a modal that appeared mid-task is visible without another call. Act on it with its `window_id`.
+- Native file dialogs: open the dialog (hotkey or menu), then `cua_file_dialog {pid, path, mode: "open"|"save", strategy?, wait_ms?, settle_ms?, use_location_shortcut?, expect_file?}`.
+  It finds the dialog window (also a portal chooser owned by another process, inside a sandbox), types the path and Return in ONE typing step (Ctrl+L first in `open` mode, for GTK-style
+  choosers), and only reports `completed` when the dialog closed (and, for `save`, the file is new or changed since before the call). A dialog is a window whose title starts with a dialog verb (Open, Save, Export, Import, Choose, Select, Browse, Upload) and is not shaped like `<document> - <app>`; two candidates give `ambiguous_dialog` (pass `dialog_window_id`) and nothing is typed. If a new window appears (overwrite prompt) it does not press anything else; if the dialog is still open after 2.5 s it sends Return once more (`return_resent: true`; disable with `resend_return: false`).
+  Qt dialogs whose path completer pops up and then refuses input (`primary_target_busy`): pass `strategy: "name_first"` (file name first, directory typed in front, Return as a key).
+- Consent / fundraising banners: `cua_act { ..., "dismiss_overlays": true }` closes ONE unambiguous banner first (a single `Close` / `Dismiss` / `No thanks` / `Reject all`
+  style control next to cookie, consent or promo wording). It never presses an accept button and ignores controls the goal names. Off by default.
+- Typing: `Type "text" into "Field"` in the goal is enough; no `text_inputs` entry is needed when the clause names both the value and the field. Order inside a goal is honoured:
+  a value named before a click is typed before that click.
+- Per-launch environment: `cua_launch_app {app, sandbox, env: {"HOME": "/tmp/clean", "GDK_BACKEND": "x11"}}` applies only to that app.
+
+### Reading small or custom-drawn text: `cua_read_text`
+
+`cua_read_text {pid, window_id, sandbox, region: {x, y, width, height}, scale: 2.5}` runs upscaled, multi-contrast OCR (dark-on-light, light-on-dark, lifted
+light-on-colour) over the window or one region and returns `text`, line boxes in screenshot pixels and confidence. Use it for a calculator display, a numeric
+field, a status line. `contains: "text"` adds `found`. `cua_act` and `cua_locate` use the same pass automatically as a rescue when a control the goal names was not read by the normal pass.
+For OpenGL / custom-drawn UIs in sandboxes, `cua_act` hovers an OCR target before clicking it (`hover_before_click`, default `auto`; sandboxes only).
+
+### Run the shipped examples
+
+`omarchy-agent-cua example list` shows the six end-to-end examples (web app QA, web lookup, FreeCAD, Blender, OrcaSlicer, three apps at once); `omarchy-agent-cua example run <name> [--record out.mp4]` runs one and checks the result against ground truth. They are good templates for long tasks.
+
+### Known limits to plan around
+
+- Open Qt / GTK popup menus and combo lists are separate surfaces; input addressed to the main window may be refused while one is open (`primary_target_busy`). Prefer keyboard
+  paths (`cua_file_dialog`, hotkeys) and relaunch is the recovery of last resort.
+- Icon-only toolbars have no label for OCR or accessibility to find: use `cua_read_text`/screenshot, then a native click at coordinates.
+- Apps that deadlock with accessibility enabled (observed with a large Qt CAD app) must be driven by pixels and keys only.
+- `cua_verify` cannot judge picture content, only text it can read.
+
 ## Reading `cua_act` results honestly
 
 - `completed` means a post-action observation confirmed the goal. `error_indicated` means the app showed an error (for example a validation message); do not retry blindly. `unconfirmed`, `escalate_system2` and `busy` (retryable, nothing executed) mean: check the screen or retry later; do not assume success.

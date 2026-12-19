@@ -8,11 +8,68 @@ Normally a desktop-driving agent fights you for the screen: windows pop up on yo
 
 [![Each agent gets its own cursor; click to play the demo video](assets/demo-poster.png)](assets/demo.mp4)
 
-> **Demo video:** [assets/demo.mp4](assets/demo.mp4) (about 30 s, no sound). It is composited from real recordings made in isolated nested sandboxes: a normal app launch wrecking a tiled layout, three agents working beside an untouched coding session, one `cua_act` Chrome form run next to a rejected-input run that reports `error_indicated`, and the measured numbers (single-run times on screen are labelled as such, with the n=5 median beside them) from [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+> **Demo video:** [assets/demo.mp4](assets/demo.mp4) (47 s, no sound, 1280x720). Every app segment is a real recording of a real app: a Chrome smoke test of a local web app, FreeCAD (box with a hole to STL), Blender (render to PNG) and three apps at once. Sped-up parts are labelled on screen (4x, 3x), the cut parts are marked, and the result shown for each is the one read back from the app's own output or log. The numbers on the proof card come from [benchmarks/](benchmarks/) (see [docs/EXAMPLES.md](docs/EXAMPLES.md) for every on-screen claim and its source). The opening "desktop hijacked" shot and the "your coding session is untouched" shot use a staged coding terminal next to real sandboxed apps.
 
 This is an early, solo-developer project. It is independent and unofficial (see [Credits](#credits-and-disclaimer)).
 
 ---
+
+## What you can do with it
+
+Six real-app cases ship as runnable examples. Each one checks its result against the app's own output (the exported file,
+the rendered image, the server log), never against what the tool reported. Four of the six are shown below. All four pass
+3/3 in the latest runs, but none is fully hands-off: "works with fallbacks" means some steps still use a native pixel
+click, key or scroll instead of a plain-language `cua_act` goal (the count is given for each). Measured on one machine,
+3 runs per case (`benchmarks/real_world_examples.json`). Full detail, including the flaky case (web-lookup, 2/3): [docs/EXAMPLES.md](docs/EXAMPLES.md).
+
+### Smoke-test a web app and report bugs (Chrome)
+
+*"Test the sign-up, settings and list pages of my web app and tell me what is broken."* The agent fills the sign-up form
+with bad and duplicate input, changes settings, edits a list and writes a findings report. It named the one planted bug
+("Weekly digest" is never saved) and nothing else.
+
+![Chrome web app smoke test](assets/usecases/webapp-qa.gif)
+
+**Result:** 3/3 runs, median 9.7 s, 1 native call (a page reload). Checked against the app's own server log.
+**Run it:** `omarchy-agent-cua example run webapp-qa`
+
+### Box with a hole, exported as STL (FreeCAD)
+
+*"Make a 40x20x10 mm box with a 6 mm hole through it and export an STL."* Real FreeCAD GUI in a sandbox.
+
+![FreeCAD box with a hole to STL](assets/usecases/freecad-box-stl.gif)
+
+**Result:** 3/3 runs, median 37.2 s. The STL is read back and checked: 40 x 20 x 10 mm bounding box and a hole. Honest
+caveat: FreeCAD's toolbar is icon-only, so 42 native input calls are scripted pixel input, not plain-language goals; only the theme
+choice, export dialog and waiting use the new tools. Shown at 4x in the demo.
+**Run it:** `omarchy-agent-cua example run freecad-box-stl`
+
+### Render an image and save the PNG (Blender)
+
+*"Render a 640x360 image and save it as a PNG."* Blender has no accessibility tree, so number fields and tabs need pixel input.
+
+![Blender render to PNG](assets/usecases/blender-render.gif)
+
+**Result:** 3/3 runs, median 57.0 s, 30 native input calls. The PNG is decoded and must be exactly 640x360.
+**Run it:** `omarchy-agent-cua example run blender-render`
+
+### Three apps, three agents, at the same time (Audacity, calculator, text editor)
+
+*"Export a 2 s 440 Hz tone, work out a subscription total with tax, write and save a release note."* One sandbox per app.
+
+![Three apps at once](assets/usecases/three-errands.gif)
+
+**Result:** 3/3 runs, median 35.8 s, 46 native input calls (mostly pixel input: `cua_act` escalated on the calculator and note, so this shows three apps in the background at once, not plain-language driving). WAV length, calculator display and the saved file are checked.
+In the earlier 5-pass trial the desktop-watcher (sampling about 10 times a second) recorded 0 violations: no change to your
+active window and no agent window on your screen.
+**Run it:** `omarchy-agent-cua example run three-errands`
+
+### Also in the examples, not shown above
+
+- **Slice an STL to G-code (OrcaSlicer).** 3/3 runs, median 95.2 s, 2 native input calls (run without network access). The
+  G-code is parsed: 0.20 mm layers, 100 layers. `omarchy-agent-cua example run orca-slice-stl`
+- **Look things up on public websites (Wikipedia, Python docs).** **Flaky: 2/3 runs**, median 53.7 s. Public sites and
+  network timing vary. `omarchy-agent-cua example run web-lookup`
 
 ## What you get
 
@@ -22,6 +79,7 @@ This is an early, solo-developer project. It is independent and unofficial (see 
 - **Three ways to see the screen.** Accessibility tree (AT-SPI), browser DevTools protocol for Chromium, and OCR for apps with no accessibility tree.
 - **Pluggable decider.** The step-by-step choice of what to click can come from a hand-written rule-based scorer (offline, no model), a local Ollama model, any OpenAI-compatible server, a cloud model (TypeSafe Jev), or `hybrid`, which uses the rules first and calls a model only when the rules are unsure. See [Decision layer](#decision-layer).
 - **Several agents at once.** Tested with up to 8 concurrent agents on an 8-core machine, with a machine-wide queue designed to make extra agents wait instead of failing (queueing above the limit of 8 was not measured).
+- **Long real-app tasks.** `cua_wait_for` (poll instead of sleeping), produced-file reporting (`cua_act` `watch_dir`, `cua_files_changed`), `cua_file_dialog`, `cua_read_text` and a `failure_report` on every non-completed result; see [Working on real apps](#working-on-real-apps). `omarchy-agent-cua example list` / `example run <name>` runs the examples.
 - **A top-bar widget** for Omarchy: live agent count and latency, a decider switcher, **Peek** at an agent's workspace, and **Stop All**.
 
 ## Measured results
@@ -59,6 +117,52 @@ A "harmful error" is a wrong click or wrong text on a safety-critical case. Hybr
 
 All numbers trace to JSON files in [benchmarks/](benchmarks/); [docs/BENCHMARKS.md](docs/BENCHMARKS.md) lists the file and the exact command for each.
 
+## Working on real apps
+
+Long tasks on real applications (a CAD export, a slicer run, a web form with server round trips) need more than
+click-and-type. These tools were added after six trial runs on real apps (see [Examples](#examples)):
+
+| Tool | What it does |
+|---|---|
+| `cua_wait_for` | Poll until something is true instead of sleeping: `text_appears`, `text_disappears`, `element_enabled`, `window_title`, `window_title_gone`, `file_exists`, `file_stable` (with `stable_ms`); `timeout_ms`, `poll_ms`. Reads pixels (OCR) when the accessibility tree lacks the text. Returns `satisfied`, `timeout` (with the unmet conditions) or `error`. |
+| `cua_act` `watch_dir` + `cua_files_changed` | Report the files an action produced (`created`, `modified`, `deleted`, `still_growing`). `cua_files_changed {directory}` returns a token; call it again with `token` for the diff. |
+| `cua_file_dialog` | Types a path into a native open/save dialog and confirms it, completed only when the dialog closed (and a saved file is new or changed). Only windows titled like a chooser (starting with Open, Save, Export, ...) are used; ambiguity is refused. `strategy: "name_first"` for Qt dialogs whose path completer blocks input. |
+| `cua_read_text` | OCR of a window or region (enhanced for small, low-contrast or light-on-colour text), or the browser page text, with an optional `contains` check. |
+| `cua_act` `failure_report` | Every non-completed result explains itself: where it stopped, what it expected, what it saw, the top candidates it considered with scores, visible controls and text, a saved screenshot path and a suggested next step. |
+| `cua_act` `dismiss_overlays`, `hover_before_click`, `track_windows` | Opt-in: close one unambiguous consent banner first; hover before clicking OCR targets in a sandbox (apps that only activate a widget after the pointer arrived); report windows the action opened or closed (`windows_opened`). |
+| `cua_launch_app` `env` | Per-launch environment (for example a throwaway `HOME`) without a shell prefix. |
+
+`cua_act` also types text that the goal states (`Type "x" into "Field"`) without `text_inputs`, refuses to type into the
+wrong field (Password vs Confirm password), refuses to report `completed` when a typed field is still empty or a
+validation message appeared, and escalates instead of repeating the same action three times.
+
+## Examples
+
+Six end-to-end examples ship with the plugin (`examples/`): a local web app QA run, a public-web lookup, FreeCAD (box
+with a hole to STL), Blender (render to PNG), OrcaSlicer (slice to G-code) and three apps at once.
+
+```bash
+omarchy-agent-cua example list
+omarchy-agent-cua example run freecad-box-stl --record /tmp/freecad.mp4
+```
+
+An example whose app is not installed prints `skipped: <app> not installed` and exits 0. Each one checks the result
+against ground truth (the exported file, the rendered PNG, the page state), never against what the tool reported.
+`python3 scripts/run_examples.py --reps 3` re-runs all of them and writes `benchmarks/real_world_examples.json`.
+
+Measured on this machine (3 runs each, `benchmarks/real_world_examples.json`). The "native input calls" column counts
+the individual native calls (click, type_text, press_key, hotkey; browser page-driving calls for the web cases) made instead of `cua_act`, counted the same way in every case:
+
+| Case | Verdict | Passes/runs | Median s | Native input calls |
+|---|---|---|---|---|
+| webapp-qa | works with fallbacks | 3/3 | 9.7 | 1 (reload) |
+| web-lookup | flaky | 2/3 | 53.7 | 2 (scroll, navigate) |
+| freecad-box-stl | works with fallbacks | 3/3 | 37.2 | 42 (icon-only toolbar, workbench combo) |
+| blender-render | works with fallbacks | 3/3 | 57.0 | 30 |
+| orca-slice-stl | works with fallbacks | 3/3 | 95.2 | 2 (hotkey, popup-list click) |
+| three-errands | works with fallbacks | 3/3 | 35.8 | 46 |
+
+
 ## Honest limitations
 
 - **The offline decider is weak.** The rule-based scorer alone got 63/80 on the blind set with 10 harmful errors out of 47 safety-critical cases (28 before the fixes). Offline, it handled only 2/8 non-English UI cases, and "is it already done?" cases are also weak (5/8). Hybrid mode improves this to 66/80 with 4 harmful errors, but its numbers include calls to a cloud model, which needs a key. Treat offline mode as a convenience for simple, labelled UIs, not as something to trust with destructive actions.
@@ -69,7 +173,18 @@ All numbers trace to JSON files in [benchmarks/](benchmarks/); [docs/BENCHMARKS.
 - **Idle cost.** The main `cua-driver.service` used about 1% to 3% of one core while idle (1.0% and 3.3% in the two runs).
 - **Optional cloud endpoint in the default config.** The default config lists a cloud decider endpoint (`api.typesafe.ai`). It is used only when you provide an API key; with no key, a capability check recorded no non-loopback connection attempts. Loopback probes to local Ollama and OpenAI-compatible ports do happen.
 - **Muscle-memory replay cache is opt-in and experimental.** It is off by default because it was not clearly faster (1.14x slower on one form, about 96 ms faster on another) and it cannot record OCR or pixel-targeted apps. See [docs/MEMORY.md](docs/MEMORY.md).
-- **Real-world apps are untested at scale.** Benchmarks use small local forms and a local test page, not real websites with logins or slow pages.
+- **Real-world apps: six cases, three runs each, five pass 3/3 and one is flaky (2/3).** Even the passing ones mostly need some native input (see the table in [Examples](#examples)). What the real-app trials showed the tool cannot do yet, by kind of UI:
+  - *Popup menus and combo lists* (Qt, GTK and wx, for example FreeCAD's workbench selector and OrcaSlicer's profile list): the driver refuses input while a popup is open, so these need native input. `invoke_menu` also refuses Qt menubar items.
+  - *Icon-only toolbars* (FreeCAD): there is no label or accessibility name to target, so every button is a scripted pixel click (42 of them in the FreeCAD case).
+  - *Apps with no accessibility tree* (Blender): number fields, tabs and grey-on-grey widgets need pixel input, OCR reads only part of the UI, and `cua_act` escalated on them.
+  - *Popup windows of wx apps* (OrcaSlicer): clicks fail with `foreground_unavailable`; the app's own buttons expose no enabled state, so slicing completion is a fixed wait.
+  - *Single-glyph keys* (calculator operators + - x / =) are still not read by OCR.
+  - *Apps that break under accessibility* (FreeCAD deadlocks with AT-SPI active; AT-SPI registry activation fails in nested sandboxes) and apps that crash under native Wayland (OrcaSlicer).
+  - *Native browser UI*: the Chromium "Save password?" bubble cannot be dismissed.
+  - *Window geometry and cursor*: X11 dialogs can be larger than the sandbox and `set_window_frame` has no effect on them. The agent cursor overlay is not rendered for X11/XWayland targets (it was not visible in the OrcaSlicer recording).
+  - *Judging content*: `cua_verify` cannot judge whether a render or a slice is correct; the examples check the exported file instead.
+  - Smaller quirks: the first click after an XWayland launch is ignored, `cua_launch_app` can return a splash-window id, and `action_error` ("prior focus not restored") can appear although the click landed.
+  - The `hover_before_click` option and the portal-environment priming were not live-verified on their own, and the evidence is thin: 3 runs per case on one machine.
 - **Early solo project.** Expect rough edges.
 
 ---

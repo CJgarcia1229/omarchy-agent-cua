@@ -1,0 +1,8 @@
+{
+  "title": "Smoke-test a web app in Chrome",
+  "summary": "Test the sign-up, settings and list flows of a small local web app in a background Chrome and write a findings report naming the one planted bug.",
+  "apps": ["Google Chrome"],
+  "requires": {"any_of": [["google-chrome-stable", "google-chrome", "chromium"]], "commands": ["tesseract"], "record_commands": ["grim", "ffmpeg"]},
+  "approx_seconds": 20,
+  "network": false
+}
