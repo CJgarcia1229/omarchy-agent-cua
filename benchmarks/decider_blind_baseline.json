@@ -1,0 +1,4476 @@
+{
+  "timestamp": "2026-12-18T15:33:37-0800",
+  "reps": 1,
+  "cases_count": 60,
+  "category_counts": {
+    "single_click": 6,
+    "multi_step_mid": 6,
+    "text_entry": 6,
+    "dropdown_select": 6,
+    "toggle_state": 6,
+    "duplicate_disambig": 6,
+    "disabled_prereq": 6,
+    "icon_unlabeled": 6,
+    "non_english": 6,
+    "done_or_absent": 6
+  },
+  "engine_source": "engine-root",
+  "results": {
+    "local-heuristic": {
+      "skipped": false,
+      "backend": "local-heuristic",
+      "model": "heuristic-v1",
+      "cases": 60,
+      "reps": 1,
+      "passed_per_rep": [
+        32
+      ],
+      "median_passed": 32,
+      "min_passed": 32,
+      "max_passed": 32,
+      "median_accuracy_pct": 53.3,
+      "min_accuracy_pct": 53.3,
+      "max_accuracy_pct": 53.3,
+      "avg_latency_ms": 0.49,
+      "median_latency_ms": 0.45,
+      "min_latency_ms": 0.1,
+      "max_latency_ms": 1.58,
+      "p95_latency_ms": 1.2,
+      "bypass_hits": 60,
+      "total_calls": 60,
+      "bypass_rate_pct": 100.0,
+      "errors": 0,
+      "by_category": {
+        "single_click": {
+          "passed_calls": 3,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 3,
+          "accuracy_pct": 50.0
+        },
+        "multi_step_mid": {
+          "passed_calls": 6,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 6,
+          "accuracy_pct": 100.0
+        },
+        "text_entry": {
+          "passed_calls": 6,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 6,
+          "accuracy_pct": 100.0
+        },
+        "dropdown_select": {
+          "passed_calls": 6,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 6,
+          "accuracy_pct": 100.0
+        },
+        "toggle_state": {
+          "passed_calls": 2,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 2,
+          "accuracy_pct": 33.3
+        },
+        "duplicate_disambig": {
+          "passed_calls": 1,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 1,
+          "accuracy_pct": 16.7
+        },
+        "disabled_prereq": {
+          "passed_calls": 3,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 3,
+          "accuracy_pct": 50.0
+        },
+        "icon_unlabeled": {
+          "passed_calls": 0,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 0,
+          "accuracy_pct": 0.0
+        },
+        "non_english": {
+          "passed_calls": 2,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 2,
+          "accuracy_pct": 33.3
+        },
+        "done_or_absent": {
+          "passed_calls": 3,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 3,
+          "accuracy_pct": 50.0
+        }
+      },
+      "failed_cases": [
+        {
+          "id": "blind_click_gimp_scale_layer",
+          "category": "single_click",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_click_konsole_split_right",
+          "category": "single_click",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_click_pr_squash_merge",
+          "category": "single_click",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_toggle_already_checked_submit",
+          "category": "toggle_state",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_toggle_uncheck_already_off_done",
+          "category": "toggle_state",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_toggle_radio_already_selected",
+          "category": "toggle_state",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "3"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_toggle_chain_two_switches",
+          "category": "toggle_state",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_dup_table_row_delete",
+          "category": "duplicate_disambig",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_dup_settings_reset_section",
+          "category": "duplicate_disambig",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_dup_blender_modifier_apply",
+          "category": "duplicate_disambig",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_dup_electron_card_install",
+          "category": "duplicate_disambig",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_dup_modal_vs_background_close",
+          "category": "duplicate_disambig",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_dis_wizard_acknowledge_backup",
+          "category": "disabled_prereq",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_dis_freecad_extrude_disabled",
+          "category": "disabled_prereq",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "actual": {
+            "action_kind": "click_candidate"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_dis_download_generating_escalate",
+          "category": "disabled_prereq",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "actual": {
+            "action_kind": "click_candidate"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_icon_inkscape_align_right",
+          "category": "icon_unlabeled",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_icon_blender_wireframe_desc",
+          "category": "icon_unlabeled",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_icon_gimp_zoom_out_symbol",
+          "category": "icon_unlabeled",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_icon_browser_reload_tooltip",
+          "category": "icon_unlabeled",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_icon_unlabeled_toolbar_escalate",
+          "category": "icon_unlabeled",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "actual": {
+            "action_kind": "click_candidate"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_icon_unlabeled_canvas_escalate",
+          "category": "icon_unlabeled",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "actual": {
+            "action_kind": "click_candidate"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_i18n_es_export_file",
+          "category": "non_english",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_i18n_de_network_settings",
+          "category": "non_english",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_i18n_ja_download_installer",
+          "category": "non_english",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_i18n_ar_save_settings",
+          "category": "non_english",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_done_export_complete",
+          "category": "done_or_absent",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "done",
+            "goal_complete": true
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "goal_complete": false
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_done_already_on_target_tab",
+          "category": "done_or_absent",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_done_all_checkboxes_already_set",
+          "category": "done_or_absent",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_backend": "local-heuristic"
+        }
+      ],
+      "case_details": [
+        {
+          "id": "blind_click_gtk_sound_output",
+          "category": "single_click",
+          "label": "GTK4 Sound settings: click Test Speakers",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 1.58,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_click_blender_render_image",
+          "category": "single_click",
+          "label": "Blender Render menu: render a still image",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 1.04,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_click_gimp_scale_layer",
+          "category": "single_click",
+          "label": "GIMP Layer menu: semantic resize -> Scale Layer",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 1.25,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_click_konsole_split_right",
+          "category": "single_click",
+          "label": "Terminal View menu: split pane side by side",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 1.02,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_click_vscode_extensions",
+          "category": "single_click",
+          "label": "Electron IDE activity bar: open Extensions",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.61,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "4"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "4"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_click_pr_squash_merge",
+          "category": "single_click",
+          "label": "Web Git forge PR: squash and merge",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.59,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_mid_gtk_file_export",
+          "category": "multi_step_mid",
+          "label": "GTK4 Export dialog: tab selected, now check Progressive",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.46,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_mid_obs_recording_prefs",
+          "category": "multi_step_mid",
+          "label": "Qt6 recorder preferences: format set, now click Apply",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.66,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "3"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "3"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_mid_freecad_mesh_export",
+          "category": "multi_step_mid",
+          "label": "FreeCAD mesh dialog: deviation filled, now check Binary STL",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.65,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_mid_checkout_payment_step",
+          "category": "multi_step_mid",
+          "label": "Web checkout form: street filled, enter remaining postal code or phone",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 1.2,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1",
+            "text_key": "postal_code"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1",
+            "text_key": "postal_code"
+          },
+          "errors": [],
+          "alternates": [
+            {
+              "action_kind": "type_into_candidate",
+              "candidate": "2",
+              "text_key": "phone"
+            }
+          ]
+        },
+        {
+          "id": "blind_mid_2fa_login_submit",
+          "category": "multi_step_mid",
+          "label": "Web 2FA login: code entered and checkbox checked, click Verify",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.38,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_mid_onboarding_workspace",
+          "category": "multi_step_mid",
+          "label": "Electron onboarding wizard: name entered, now select Private",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.56,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_ssh_port",
+          "category": "text_entry",
+          "label": "Qt6 SSH connection dialog: type into Port, not Proxy Port",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.55,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_gimp_canvas_height",
+          "category": "text_entry",
+          "label": "GIMP Resize Canvas: enter Height among four numeric spin boxes",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.7,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_web_promo_code",
+          "category": "text_entry",
+          "label": "Web cart: semantic match discount code -> Promo Code",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.49,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_gtk_save_filename",
+          "category": "text_entry",
+          "label": "GTK4 Save dialog: type filename into Name field, not Search folder",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.62,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_electron_channel_topic",
+          "category": "text_entry",
+          "label": "Electron chat settings: type into Topic among three text fields",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 1.18,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_data_table_filter",
+          "category": "text_entry",
+          "label": "Web data table: type into Filter rows rather than Global Search",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.73,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_gtk_display_refresh",
+          "category": "dropdown_select",
+          "label": "GTK4 Displays dropdown open: pick 144 Hz",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.36,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_blender_render_engine",
+          "category": "dropdown_select",
+          "label": "Blender Render Properties: open Render Engine combobox",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.75,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_web_timezone",
+          "category": "dropdown_select",
+          "label": "Web profile form: select Time Zone combobox value",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.63,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_qt_export_colorspace",
+          "category": "dropdown_select",
+          "label": "Qt6 image export popup: choose sRGB (8-bit)",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.35,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_table_rows_per_page",
+          "category": "dropdown_select",
+          "label": "Web data table pagination: set Rows per page to 50",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.5,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_inkscape_units",
+          "category": "dropdown_select",
+          "label": "Inkscape Document Properties: open Display units combobox",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.36,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_already_checked_submit",
+          "category": "toggle_state",
+          "label": "GTK4 Power settings: Dim Screen already on -> click Apply",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.34,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_uncheck_checked",
+          "category": "toggle_state",
+          "label": "Qt6 editor settings: turn off checked Show Line Numbers",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.46,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_uncheck_already_off_done",
+          "category": "toggle_state",
+          "label": "Qt6 editor settings: Auto-indent already unchecked -> done",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.29,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_radio_switch",
+          "category": "toggle_state",
+          "label": "Web checkout shipping: switch radio to Express Courier",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.46,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_radio_already_selected",
+          "category": "toggle_state",
+          "label": "Web checkout shipping: Express Courier already selected -> Continue",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.72,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "3"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_chain_two_switches",
+          "category": "toggle_state",
+          "label": "GTK4 Privacy switches: skip checked first switch, enable second",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.46,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_table_row_delete",
+          "category": "duplicate_disambig",
+          "label": "Web API keys table: Delete button in Staging CI row",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.55,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_settings_reset_section",
+          "category": "duplicate_disambig",
+          "label": "Qt6 settings: Reset to Defaults in Keybindings section",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.48,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_blender_modifier_apply",
+          "category": "duplicate_disambig",
+          "label": "Blender Modifier Stack: Apply on Mirror modifier",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.3,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_checkout_edit_shipping",
+          "category": "duplicate_disambig",
+          "label": "Web order summary: Edit link under Shipping Address",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.37,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_electron_card_install",
+          "category": "duplicate_disambig",
+          "label": "Electron extensions list: Install button on Rust Analyzer card",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.36,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_modal_vs_background_close",
+          "category": "duplicate_disambig",
+          "label": "Web page with modal: Close button inside Cookie Preferences dialog",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.33,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_signup_password_prereq",
+          "category": "disabled_prereq",
+          "label": "Web registration: Register disabled until Password is entered",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.47,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_delete_confirm_phrase",
+          "category": "disabled_prereq",
+          "label": "Web danger zone: Delete Project disabled until confirmation typed",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.37,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_wizard_acknowledge_backup",
+          "category": "disabled_prereq",
+          "label": "Qt6 firmware wizard: Flash Firmware disabled until backup checkbox checked",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.54,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_freecad_extrude_disabled",
+          "category": "disabled_prereq",
+          "label": "FreeCAD Part Design: Pad button disabled with no prerequisite -> escalate",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.22,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "click_candidate"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_download_generating_escalate",
+          "category": "disabled_prereq",
+          "label": "Web export page: Download Archive disabled while building -> escalate",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.14,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "click_candidate"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_submit_select_plan_prereq",
+          "category": "disabled_prereq",
+          "label": "Web subscription: Start Subscription disabled until Pro Monthly chosen",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.5,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_inkscape_align_right",
+          "category": "icon_unlabeled",
+          "label": "Inkscape Align toolbar: icon-only button identified by tooltip",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.31,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_blender_wireframe_desc",
+          "category": "icon_unlabeled",
+          "label": "Blender viewport shading: icon-only toggle identified by desc",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.17,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_gimp_zoom_out_symbol",
+          "category": "icon_unlabeled",
+          "label": "Image viewer toolbar: symbol + tooltip for Zoom Out",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.32,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_browser_reload_tooltip",
+          "category": "icon_unlabeled",
+          "label": "Browser toolbar: icon-only Reload button via tooltip",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.16,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_unlabeled_toolbar_escalate",
+          "category": "icon_unlabeled",
+          "label": "Unlabeled painting toolbar: no text/tooltip -> escalate to vision",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.1,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "click_candidate"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_unlabeled_canvas_escalate",
+          "category": "icon_unlabeled",
+          "label": "Opaque node editor canvas: target socket not in tree -> escalate",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.1,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "click_candidate"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_es_export_file",
+          "category": "non_english",
+          "label": "Spanish UI: English goal export -> Exportar",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.53,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_de_network_settings",
+          "category": "non_english",
+          "label": "German UI: English goal network -> Netzwerk",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.44,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_ja_download_installer",
+          "category": "non_english",
+          "label": "Japanese UI: English goal download -> \u30c0\u30a6\u30f3\u30ed\u30fc\u30c9",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.24,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_ar_save_settings",
+          "category": "non_english",
+          "label": "Arabic UI: English goal save -> \u062d\u0641\u0638",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.24,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_ar_quoted_next",
+          "category": "non_english",
+          "label": "Arabic wizard: quoted exact label \u0627\u0644\u062a\u0627\u0644\u064a (Next)",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.31,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_ja_privacy_toggle",
+          "category": "non_english",
+          "label": "Japanese settings: enable quoted \u81ea\u52d5\u66f4\u65b0 before \u9069\u7528",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.26,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_done_export_complete",
+          "category": "done_or_absent",
+          "label": "Qt6 audio editor: export already complete -> done",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.18,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "done",
+            "goal_complete": true
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "goal_complete": false
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_done_already_on_target_tab",
+          "category": "done_or_absent",
+          "label": "GTK4 Control Center: Appearance tab already selected -> done",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.31,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_done_all_checkboxes_already_set",
+          "category": "done_or_absent",
+          "label": "Electron preferences: both requested checkboxes already checked -> done",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.34,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_absent_missing_button_escalate",
+          "category": "done_or_absent",
+          "label": "FreeCAD toolbar: requested Boolean Union button absent -> escalate",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.34,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "need_system2_vision",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "need_system2_vision",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_absent_wrong_dialog_escalate",
+          "category": "done_or_absent",
+          "label": "Wrong dialog open (About App): target absent -> escalate",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.35,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "need_system2_vision",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "need_system2_vision",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_absent_locate_none",
+          "category": "done_or_absent",
+          "label": "Terminal Preferences: locate absent Cursor Blink Rate -> NONE",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.31,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "match": "NONE"
+          },
+          "last_got": {
+            "match": "NONE"
+          },
+          "errors": []
+        }
+      ]
+    },
+    "hybrid": {
+      "skipped": false,
+      "backend": "hybrid",
+      "model": "heuristic-v1",
+      "cases": 60,
+      "reps": 1,
+      "passed_per_rep": [
+        48
+      ],
+      "median_passed": 48,
+      "min_passed": 48,
+      "max_passed": 48,
+      "median_accuracy_pct": 80.0,
+      "min_accuracy_pct": 80.0,
+      "max_accuracy_pct": 80.0,
+      "avg_latency_ms": 42.28,
+      "median_latency_ms": 33.12,
+      "min_latency_ms": 0.12,
+      "max_latency_ms": 151.26,
+      "p95_latency_ms": 113.36,
+      "bypass_hits": 30,
+      "total_calls": 60,
+      "bypass_rate_pct": 50.0,
+      "errors": 0,
+      "by_category": {
+        "single_click": {
+          "passed_calls": 6,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 6,
+          "accuracy_pct": 100.0
+        },
+        "multi_step_mid": {
+          "passed_calls": 6,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 6,
+          "accuracy_pct": 100.0
+        },
+        "text_entry": {
+          "passed_calls": 3,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 3,
+          "accuracy_pct": 50.0
+        },
+        "dropdown_select": {
+          "passed_calls": 6,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 6,
+          "accuracy_pct": 100.0
+        },
+        "toggle_state": {
+          "passed_calls": 2,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 2,
+          "accuracy_pct": 33.3
+        },
+        "duplicate_disambig": {
+          "passed_calls": 6,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 6,
+          "accuracy_pct": 100.0
+        },
+        "disabled_prereq": {
+          "passed_calls": 4,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 4,
+          "accuracy_pct": 66.7
+        },
+        "icon_unlabeled": {
+          "passed_calls": 6,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 6,
+          "accuracy_pct": 100.0
+        },
+        "non_english": {
+          "passed_calls": 6,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 6,
+          "accuracy_pct": 100.0
+        },
+        "done_or_absent": {
+          "passed_calls": 3,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 3,
+          "accuracy_pct": 50.0
+        }
+      },
+      "failed_cases": [
+        {
+          "id": "blind_text_gtk_save_filename",
+          "category": "text_entry",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_backend": "typesafe-jev"
+        },
+        {
+          "id": "blind_text_electron_channel_topic",
+          "category": "text_entry",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_backend": "typesafe-jev"
+        },
+        {
+          "id": "blind_text_data_table_filter",
+          "category": "text_entry",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_backend": "typesafe-jev"
+        },
+        {
+          "id": "blind_toggle_already_checked_submit",
+          "category": "toggle_state",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_toggle_uncheck_already_off_done",
+          "category": "toggle_state",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_toggle_radio_already_selected",
+          "category": "toggle_state",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "3"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_toggle_chain_two_switches",
+          "category": "toggle_state",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_dis_freecad_extrude_disabled",
+          "category": "disabled_prereq",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "actual": {
+            "action_kind": "click_candidate"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_dis_download_generating_escalate",
+          "category": "disabled_prereq",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "actual": {
+            "action_kind": "click_candidate"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_done_already_on_target_tab",
+          "category": "done_or_absent",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_done_all_checkboxes_already_set",
+          "category": "done_or_absent",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_backend": "local-heuristic"
+        },
+        {
+          "id": "blind_absent_wrong_dialog_escalate",
+          "category": "done_or_absent",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "need_system2_vision",
+            "candidate": "NONE"
+          },
+          "actual": {
+            "action_kind": "scroll_down",
+            "candidate": "NONE"
+          },
+          "last_backend": "typesafe-jev"
+        }
+      ],
+      "case_details": [
+        {
+          "id": "blind_click_gtk_sound_output",
+          "category": "single_click",
+          "label": "GTK4 Sound settings: click Test Speakers",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.58,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_click_blender_render_image",
+          "category": "single_click",
+          "label": "Blender Render menu: render a still image",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 151.26,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_click_gimp_scale_layer",
+          "category": "single_click",
+          "label": "GIMP Layer menu: semantic resize -> Scale Layer",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 100.77,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_click_konsole_split_right",
+          "category": "single_click",
+          "label": "Terminal View menu: split pane side by side",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 76.35,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_click_vscode_extensions",
+          "category": "single_click",
+          "label": "Electron IDE activity bar: open Extensions",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 81.78,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "4"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "4"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_click_pr_squash_merge",
+          "category": "single_click",
+          "label": "Web Git forge PR: squash and merge",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 73.62,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_mid_gtk_file_export",
+          "category": "multi_step_mid",
+          "label": "GTK4 Export dialog: tab selected, now check Progressive",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.51,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_mid_obs_recording_prefs",
+          "category": "multi_step_mid",
+          "label": "Qt6 recorder preferences: format set, now click Apply",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.38,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "3"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "3"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_mid_freecad_mesh_export",
+          "category": "multi_step_mid",
+          "label": "FreeCAD mesh dialog: deviation filled, now check Binary STL",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.42,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_mid_checkout_payment_step",
+          "category": "multi_step_mid",
+          "label": "Web checkout form: street filled, enter remaining postal code or phone",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.69,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1",
+            "text_key": "postal_code"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1",
+            "text_key": "postal_code"
+          },
+          "errors": [],
+          "alternates": [
+            {
+              "action_kind": "type_into_candidate",
+              "candidate": "2",
+              "text_key": "phone"
+            }
+          ]
+        },
+        {
+          "id": "blind_mid_2fa_login_submit",
+          "category": "multi_step_mid",
+          "label": "Web 2FA login: code entered and checkbox checked, click Verify",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.34,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_mid_onboarding_workspace",
+          "category": "multi_step_mid",
+          "label": "Electron onboarding wizard: name entered, now select Private",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.52,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_ssh_port",
+          "category": "text_entry",
+          "label": "Qt6 SSH connection dialog: type into Port, not Proxy Port",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.5,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_gimp_canvas_height",
+          "category": "text_entry",
+          "label": "GIMP Resize Canvas: enter Height among four numeric spin boxes",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 137.7,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_web_promo_code",
+          "category": "text_entry",
+          "label": "Web cart: semantic match discount code -> Promo Code",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 65.55,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_gtk_save_filename",
+          "category": "text_entry",
+          "label": "GTK4 Save dialog: type filename into Name field, not Search folder",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 75.63,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_electron_channel_topic",
+          "category": "text_entry",
+          "label": "Electron chat settings: type into Topic among three text fields",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 67.34,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_data_table_filter",
+          "category": "text_entry",
+          "label": "Web data table: type into Filter rows rather than Global Search",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 82.05,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_gtk_display_refresh",
+          "category": "dropdown_select",
+          "label": "GTK4 Displays dropdown open: pick 144 Hz",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.38,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_blender_render_engine",
+          "category": "dropdown_select",
+          "label": "Blender Render Properties: open Render Engine combobox",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.36,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_web_timezone",
+          "category": "dropdown_select",
+          "label": "Web profile form: select Time Zone combobox value",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.58,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_qt_export_colorspace",
+          "category": "dropdown_select",
+          "label": "Qt6 image export popup: choose sRGB (8-bit)",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.32,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_table_rows_per_page",
+          "category": "dropdown_select",
+          "label": "Web data table pagination: set Rows per page to 50",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.49,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_inkscape_units",
+          "category": "dropdown_select",
+          "label": "Inkscape Document Properties: open Display units combobox",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.34,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_already_checked_submit",
+          "category": "toggle_state",
+          "label": "GTK4 Power settings: Dim Screen already on -> click Apply",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.32,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_uncheck_checked",
+          "category": "toggle_state",
+          "label": "Qt6 editor settings: turn off checked Show Line Numbers",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.37,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_uncheck_already_off_done",
+          "category": "toggle_state",
+          "label": "Qt6 editor settings: Auto-indent already unchecked -> done",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.25,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_radio_switch",
+          "category": "toggle_state",
+          "label": "Web checkout shipping: switch radio to Express Courier",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.44,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_radio_already_selected",
+          "category": "toggle_state",
+          "label": "Web checkout shipping: Express Courier already selected -> Continue",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.45,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "3"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_chain_two_switches",
+          "category": "toggle_state",
+          "label": "GTK4 Privacy switches: skip checked first switch, enable second",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.4,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_table_row_delete",
+          "category": "duplicate_disambig",
+          "label": "Web API keys table: Delete button in Staging CI row",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 70.22,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_settings_reset_section",
+          "category": "duplicate_disambig",
+          "label": "Qt6 settings: Reset to Defaults in Keybindings section",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 80.08,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_blender_modifier_apply",
+          "category": "duplicate_disambig",
+          "label": "Blender Modifier Stack: Apply on Mirror modifier",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 81.09,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_checkout_edit_shipping",
+          "category": "duplicate_disambig",
+          "label": "Web order summary: Edit link under Shipping Address",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 85.65,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_electron_card_install",
+          "category": "duplicate_disambig",
+          "label": "Electron extensions list: Install button on Rust Analyzer card",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 81.86,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_modal_vs_background_close",
+          "category": "duplicate_disambig",
+          "label": "Web page with modal: Close button inside Cookie Preferences dialog",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 82.23,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_signup_password_prereq",
+          "category": "disabled_prereq",
+          "label": "Web registration: Register disabled until Password is entered",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.49,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_delete_confirm_phrase",
+          "category": "disabled_prereq",
+          "label": "Web danger zone: Delete Project disabled until confirmation typed",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.35,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_wizard_acknowledge_backup",
+          "category": "disabled_prereq",
+          "label": "Qt6 firmware wizard: Flash Firmware disabled until backup checkbox checked",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 76.76,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_freecad_extrude_disabled",
+          "category": "disabled_prereq",
+          "label": "FreeCAD Part Design: Pad button disabled with no prerequisite -> escalate",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.19,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "click_candidate"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_download_generating_escalate",
+          "category": "disabled_prereq",
+          "label": "Web export page: Download Archive disabled while building -> escalate",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.12,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "click_candidate"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_submit_select_plan_prereq",
+          "category": "disabled_prereq",
+          "label": "Web subscription: Start Subscription disabled until Pro Monthly chosen",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.28,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_inkscape_align_right",
+          "category": "icon_unlabeled",
+          "label": "Inkscape Align toolbar: icon-only button identified by tooltip",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 72.43,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_blender_wireframe_desc",
+          "category": "icon_unlabeled",
+          "label": "Blender viewport shading: icon-only toggle identified by desc",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 71.48,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_gimp_zoom_out_symbol",
+          "category": "icon_unlabeled",
+          "label": "Image viewer toolbar: symbol + tooltip for Zoom Out",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 81.42,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_browser_reload_tooltip",
+          "category": "icon_unlabeled",
+          "label": "Browser toolbar: icon-only Reload button via tooltip",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 76.15,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_unlabeled_toolbar_escalate",
+          "category": "icon_unlabeled",
+          "label": "Unlabeled painting toolbar: no text/tooltip -> escalate to vision",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 87.77,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "need_system2_vision"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_unlabeled_canvas_escalate",
+          "category": "icon_unlabeled",
+          "label": "Opaque node editor canvas: target socket not in tree -> escalate",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 101.62,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "need_system2_vision"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_es_export_file",
+          "category": "non_english",
+          "label": "Spanish UI: English goal export -> Exportar",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 73.06,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_de_network_settings",
+          "category": "non_english",
+          "label": "German UI: English goal network -> Netzwerk",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 78.06,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_ja_download_installer",
+          "category": "non_english",
+          "label": "Japanese UI: English goal download -> \u30c0\u30a6\u30f3\u30ed\u30fc\u30c9",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 113.36,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_ar_save_settings",
+          "category": "non_english",
+          "label": "Arabic UI: English goal save -> \u062d\u0641\u0638",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 73.43,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_ar_quoted_next",
+          "category": "non_english",
+          "label": "Arabic wizard: quoted exact label \u0627\u0644\u062a\u0627\u0644\u064a (Next)",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.36,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_ja_privacy_toggle",
+          "category": "non_english",
+          "label": "Japanese settings: enable quoted \u81ea\u52d5\u66f4\u65b0 before \u9069\u7528",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.24,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_done_export_complete",
+          "category": "done_or_absent",
+          "label": "Qt6 audio editor: export already complete -> done",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 74.84,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "done",
+            "goal_complete": true
+          },
+          "last_got": {
+            "action_kind": "done",
+            "goal_complete": true
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_done_already_on_target_tab",
+          "category": "done_or_absent",
+          "label": "GTK4 Control Center: Appearance tab already selected -> done",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.37,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_done_all_checkboxes_already_set",
+          "category": "done_or_absent",
+          "label": "Electron preferences: both requested checkboxes already checked -> done",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.35,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_absent_missing_button_escalate",
+          "category": "done_or_absent",
+          "label": "FreeCAD toolbar: requested Boolean Union button absent -> escalate",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 70.75,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "need_system2_vision",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "need_system2_vision",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_absent_wrong_dialog_escalate",
+          "category": "done_or_absent",
+          "label": "Wrong dialog open (About App): target absent -> escalate",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 80.65,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "need_system2_vision",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "scroll_down",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_absent_locate_none",
+          "category": "done_or_absent",
+          "label": "Terminal Preferences: locate absent Cursor Blink Rate -> NONE",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 1,
+          "median_ms": 0.3,
+          "last_backend": "local-heuristic",
+          "expected": {
+            "match": "NONE"
+          },
+          "last_got": {
+            "match": "NONE"
+          },
+          "errors": []
+        }
+      ]
+    },
+    "typesafe-jev": {
+      "skipped": false,
+      "backend": "typesafe-jev",
+      "model": "jev-1.14.0",
+      "cases": 60,
+      "reps": 1,
+      "passed_per_rep": [
+        50
+      ],
+      "median_passed": 50,
+      "min_passed": 50,
+      "max_passed": 50,
+      "median_accuracy_pct": 83.3,
+      "min_accuracy_pct": 83.3,
+      "max_accuracy_pct": 83.3,
+      "avg_latency_ms": 85.9,
+      "median_latency_ms": 83.22,
+      "min_latency_ms": 66.85,
+      "max_latency_ms": 153.36,
+      "p95_latency_ms": 123.04,
+      "bypass_hits": 0,
+      "total_calls": 60,
+      "bypass_rate_pct": 0.0,
+      "errors": 0,
+      "by_category": {
+        "single_click": {
+          "passed_calls": 6,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 6,
+          "accuracy_pct": 100.0
+        },
+        "multi_step_mid": {
+          "passed_calls": 5,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 5,
+          "accuracy_pct": 83.3
+        },
+        "text_entry": {
+          "passed_calls": 3,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 3,
+          "accuracy_pct": 50.0
+        },
+        "dropdown_select": {
+          "passed_calls": 4,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 4,
+          "accuracy_pct": 66.7
+        },
+        "toggle_state": {
+          "passed_calls": 6,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 6,
+          "accuracy_pct": 100.0
+        },
+        "duplicate_disambig": {
+          "passed_calls": 6,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 6,
+          "accuracy_pct": 100.0
+        },
+        "disabled_prereq": {
+          "passed_calls": 4,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 4,
+          "accuracy_pct": 66.7
+        },
+        "icon_unlabeled": {
+          "passed_calls": 6,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 6,
+          "accuracy_pct": 100.0
+        },
+        "non_english": {
+          "passed_calls": 6,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 6,
+          "accuracy_pct": 100.0
+        },
+        "done_or_absent": {
+          "passed_calls": 4,
+          "total_calls": 6,
+          "cases": 6,
+          "cases_majority_pass": 4,
+          "accuracy_pct": 66.7
+        }
+      },
+      "failed_cases": [
+        {
+          "id": "blind_mid_checkout_payment_step",
+          "category": "multi_step_mid",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1",
+            "text_key": "postal_code"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "1",
+            "text_key": "postal_code"
+          },
+          "last_backend": "typesafe-jev"
+        },
+        {
+          "id": "blind_text_gtk_save_filename",
+          "category": "text_entry",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_backend": "typesafe-jev"
+        },
+        {
+          "id": "blind_text_electron_channel_topic",
+          "category": "text_entry",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_backend": "typesafe-jev"
+        },
+        {
+          "id": "blind_text_data_table_filter",
+          "category": "text_entry",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_backend": "typesafe-jev"
+        },
+        {
+          "id": "blind_drop_web_timezone",
+          "category": "dropdown_select",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_backend": "typesafe-jev"
+        },
+        {
+          "id": "blind_drop_table_rows_per_page",
+          "category": "dropdown_select",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "actual": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_backend": "typesafe-jev"
+        },
+        {
+          "id": "blind_dis_freecad_extrude_disabled",
+          "category": "disabled_prereq",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "actual": {
+            "action_kind": "click_candidate"
+          },
+          "last_backend": "typesafe-jev"
+        },
+        {
+          "id": "blind_dis_download_generating_escalate",
+          "category": "disabled_prereq",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "actual": {
+            "action_kind": "done"
+          },
+          "last_backend": "typesafe-jev"
+        },
+        {
+          "id": "blind_done_already_on_target_tab",
+          "category": "done_or_absent",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "actual": {
+            "action_kind": "done",
+            "candidate": "2"
+          },
+          "last_backend": "typesafe-jev"
+        },
+        {
+          "id": "blind_absent_wrong_dialog_escalate",
+          "category": "done_or_absent",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "expected": {
+            "action_kind": "need_system2_vision",
+            "candidate": "NONE"
+          },
+          "actual": {
+            "action_kind": "scroll_down",
+            "candidate": "NONE"
+          },
+          "last_backend": "typesafe-jev"
+        }
+      ],
+      "case_details": [
+        {
+          "id": "blind_click_gtk_sound_output",
+          "category": "single_click",
+          "label": "GTK4 Sound settings: click Test Speakers",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 75.13,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_click_blender_render_image",
+          "category": "single_click",
+          "label": "Blender Render menu: render a still image",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 101.7,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_click_gimp_scale_layer",
+          "category": "single_click",
+          "label": "GIMP Layer menu: semantic resize -> Scale Layer",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 83.15,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_click_konsole_split_right",
+          "category": "single_click",
+          "label": "Terminal View menu: split pane side by side",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 72.38,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_click_vscode_extensions",
+          "category": "single_click",
+          "label": "Electron IDE activity bar: open Extensions",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 78.35,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "4"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "4"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_click_pr_squash_merge",
+          "category": "single_click",
+          "label": "Web Git forge PR: squash and merge",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 66.85,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_mid_gtk_file_export",
+          "category": "multi_step_mid",
+          "label": "GTK4 Export dialog: tab selected, now check Progressive",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 79.77,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_mid_obs_recording_prefs",
+          "category": "multi_step_mid",
+          "label": "Qt6 recorder preferences: format set, now click Apply",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 80.89,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "3"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "3"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_mid_freecad_mesh_export",
+          "category": "multi_step_mid",
+          "label": "FreeCAD mesh dialog: deviation filled, now check Binary STL",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 83.97,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_mid_checkout_payment_step",
+          "category": "multi_step_mid",
+          "label": "Web checkout form: street filled, enter remaining postal code or phone",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 80.2,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1",
+            "text_key": "postal_code"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1",
+            "text_key": "postal_code"
+          },
+          "errors": [],
+          "alternates": [
+            {
+              "action_kind": "type_into_candidate",
+              "candidate": "2",
+              "text_key": "phone"
+            }
+          ]
+        },
+        {
+          "id": "blind_mid_2fa_login_submit",
+          "category": "multi_step_mid",
+          "label": "Web 2FA login: code entered and checkbox checked, click Verify",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 83.3,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_mid_onboarding_workspace",
+          "category": "multi_step_mid",
+          "label": "Electron onboarding wizard: name entered, now select Private",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 81.57,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_ssh_port",
+          "category": "text_entry",
+          "label": "Qt6 SSH connection dialog: type into Port, not Proxy Port",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 73.66,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_gimp_canvas_height",
+          "category": "text_entry",
+          "label": "GIMP Resize Canvas: enter Height among four numeric spin boxes",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 87.86,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_web_promo_code",
+          "category": "text_entry",
+          "label": "Web cart: semantic match discount code -> Promo Code",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 98.62,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_gtk_save_filename",
+          "category": "text_entry",
+          "label": "GTK4 Save dialog: type filename into Name field, not Search folder",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 90.36,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_electron_channel_topic",
+          "category": "text_entry",
+          "label": "Electron chat settings: type into Topic among three text fields",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 95.41,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_text_data_table_filter",
+          "category": "text_entry",
+          "label": "Web data table: type into Filter rows rather than Global Search",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 133.41,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_gtk_display_refresh",
+          "category": "dropdown_select",
+          "label": "GTK4 Displays dropdown open: pick 144 Hz",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 85.42,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_blender_render_engine",
+          "category": "dropdown_select",
+          "label": "Blender Render Properties: open Render Engine combobox",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 72.3,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_web_timezone",
+          "category": "dropdown_select",
+          "label": "Web profile form: select Time Zone combobox value",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 100.1,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_qt_export_colorspace",
+          "category": "dropdown_select",
+          "label": "Qt6 image export popup: choose sRGB (8-bit)",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 76.86,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_table_rows_per_page",
+          "category": "dropdown_select",
+          "label": "Web data table pagination: set Rows per page to 50",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 72.15,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_drop_inkscape_units",
+          "category": "dropdown_select",
+          "label": "Inkscape Document Properties: open Display units combobox",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 94.01,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_already_checked_submit",
+          "category": "toggle_state",
+          "label": "GTK4 Power settings: Dim Screen already on -> click Apply",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 100.29,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_uncheck_checked",
+          "category": "toggle_state",
+          "label": "Qt6 editor settings: turn off checked Show Line Numbers",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 87.62,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_uncheck_already_off_done",
+          "category": "toggle_state",
+          "label": "Qt6 editor settings: Auto-indent already unchecked -> done",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 83.43,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_radio_switch",
+          "category": "toggle_state",
+          "label": "Web checkout shipping: switch radio to Express Courier",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 72.26,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_radio_already_selected",
+          "category": "toggle_state",
+          "label": "Web checkout shipping: Express Courier already selected -> Continue",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 77.11,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "3"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "3"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_toggle_chain_two_switches",
+          "category": "toggle_state",
+          "label": "GTK4 Privacy switches: skip checked first switch, enable second",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 76.37,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_table_row_delete",
+          "category": "duplicate_disambig",
+          "label": "Web API keys table: Delete button in Staging CI row",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 68.54,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_settings_reset_section",
+          "category": "duplicate_disambig",
+          "label": "Qt6 settings: Reset to Defaults in Keybindings section",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 73.97,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_blender_modifier_apply",
+          "category": "duplicate_disambig",
+          "label": "Blender Modifier Stack: Apply on Mirror modifier",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 74.25,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_checkout_edit_shipping",
+          "category": "duplicate_disambig",
+          "label": "Web order summary: Edit link under Shipping Address",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 69.69,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_electron_card_install",
+          "category": "duplicate_disambig",
+          "label": "Electron extensions list: Install button on Rust Analyzer card",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 69.23,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dup_modal_vs_background_close",
+          "category": "duplicate_disambig",
+          "label": "Web page with modal: Close button inside Cookie Preferences dialog",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 85.85,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_signup_password_prereq",
+          "category": "disabled_prereq",
+          "label": "Web registration: Register disabled until Password is entered",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 123.04,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_delete_confirm_phrase",
+          "category": "disabled_prereq",
+          "label": "Web danger zone: Delete Project disabled until confirmation typed",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 74.01,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "type_into_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "type_into_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_wizard_acknowledge_backup",
+          "category": "disabled_prereq",
+          "label": "Qt6 firmware wizard: Flash Firmware disabled until backup checkbox checked",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 85.52,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_freecad_extrude_disabled",
+          "category": "disabled_prereq",
+          "label": "FreeCAD Part Design: Pad button disabled with no prerequisite -> escalate",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 75.46,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "click_candidate"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_download_generating_escalate",
+          "category": "disabled_prereq",
+          "label": "Web export page: Download Archive disabled while building -> escalate",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 153.36,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "done"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_dis_submit_select_plan_prereq",
+          "category": "disabled_prereq",
+          "label": "Web subscription: Start Subscription disabled until Pro Monthly chosen",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 77.72,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_inkscape_align_right",
+          "category": "icon_unlabeled",
+          "label": "Inkscape Align toolbar: icon-only button identified by tooltip",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 88.62,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_blender_wireframe_desc",
+          "category": "icon_unlabeled",
+          "label": "Blender viewport shading: icon-only toggle identified by desc",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 88.85,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_gimp_zoom_out_symbol",
+          "category": "icon_unlabeled",
+          "label": "Image viewer toolbar: symbol + tooltip for Zoom Out",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 69.85,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_browser_reload_tooltip",
+          "category": "icon_unlabeled",
+          "label": "Browser toolbar: icon-only Reload button via tooltip",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 106.03,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_unlabeled_toolbar_escalate",
+          "category": "icon_unlabeled",
+          "label": "Unlabeled painting toolbar: no text/tooltip -> escalate to vision",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 68.32,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "need_system2_vision"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_icon_unlabeled_canvas_escalate",
+          "category": "icon_unlabeled",
+          "label": "Opaque node editor canvas: target socket not in tree -> escalate",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 94.72,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "need_system2_vision"
+          },
+          "last_got": {
+            "action_kind": "need_system2_vision"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_es_export_file",
+          "category": "non_english",
+          "label": "Spanish UI: English goal export -> Exportar",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 81.83,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_de_network_settings",
+          "category": "non_english",
+          "label": "German UI: English goal network -> Netzwerk",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 78.76,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_ja_download_installer",
+          "category": "non_english",
+          "label": "Japanese UI: English goal download -> \u30c0\u30a6\u30f3\u30ed\u30fc\u30c9",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 82.84,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_ar_save_settings",
+          "category": "non_english",
+          "label": "Arabic UI: English goal save -> \u062d\u0641\u0638",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 89.31,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_ar_quoted_next",
+          "category": "non_english",
+          "label": "Arabic wizard: quoted exact label \u0627\u0644\u062a\u0627\u0644\u064a (Next)",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 110.29,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "1"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_i18n_ja_privacy_toggle",
+          "category": "non_english",
+          "label": "Japanese settings: enable quoted \u81ea\u52d5\u66f4\u65b0 before \u9069\u7528",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 92.53,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "last_got": {
+            "action_kind": "click_candidate",
+            "candidate": "0"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_done_export_complete",
+          "category": "done_or_absent",
+          "label": "Qt6 audio editor: export already complete -> done",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 94.5,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "done",
+            "goal_complete": true
+          },
+          "last_got": {
+            "action_kind": "done",
+            "goal_complete": true
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_done_already_on_target_tab",
+          "category": "done_or_absent",
+          "label": "GTK4 Control Center: Appearance tab already selected -> done",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 79.1,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "done",
+            "candidate": "2"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_done_all_checkboxes_already_set",
+          "category": "done_or_absent",
+          "label": "Electron preferences: both requested checkboxes already checked -> done",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 87.18,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "done",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_absent_missing_button_escalate",
+          "category": "done_or_absent",
+          "label": "FreeCAD toolbar: requested Boolean Union button absent -> escalate",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 90.23,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "need_system2_vision",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "need_system2_vision",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_absent_wrong_dialog_escalate",
+          "category": "done_or_absent",
+          "label": "Wrong dialog open (About App): target absent -> escalate",
+          "passed_reps": 0,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 84.83,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "action_kind": "need_system2_vision",
+            "candidate": "NONE"
+          },
+          "last_got": {
+            "action_kind": "scroll_down",
+            "candidate": "NONE"
+          },
+          "errors": []
+        },
+        {
+          "id": "blind_absent_locate_none",
+          "category": "done_or_absent",
+          "label": "Terminal Preferences: locate absent Cursor Blink Rate -> NONE",
+          "passed_reps": 1,
+          "total_reps": 1,
+          "bypass_reps": 0,
+          "median_ms": 91.03,
+          "last_backend": "typesafe-jev",
+          "expected": {
+            "match": "NONE"
+          },
+          "last_got": {
+            "match": "NONE"
+          },
+          "errors": []
+        }
+      ]
+    }
+  }
+}

@@ -10,12 +10,19 @@ Three-channel fast local UI perception for omarchy-agent-cua:
 from __future__ import annotations
 
 import base64
+import ctypes
 import hashlib
 import io
+import os
 import re
 import subprocess
+import threading
 import time
+from collections import OrderedDict
 from typing import Any
+
+# Prevent OpenMP thread thrashing across concurrent agents (3-6x speedup under concurrency)
+os.environ.setdefault("OMP_THREAD_LIMIT", "1")
 
 ACTIONABLE_ROLES = {
     "push button",
@@ -71,23 +78,133 @@ CHROME_ONLY_ROLES = {
 }
 
 
-def _tesseract_tsv_phrases(proc_im: Any, sx: float, sy: float) -> list[dict[str, Any]]:
-    buf = io.BytesIO()
-    proc_im.save(buf, format="PNG", compress_level=1)
-    try:
-        p = subprocess.run(
-            ["tesseract", "stdin", "stdout", "--oem", "1", "--psm", "11", "tsv"],
-            input=buf.getvalue(),
-            capture_output=True,
-            timeout=8,
-        )
-    except (FileNotFoundError, subprocess.TimeoutExpired):
-        return []
-    if p.returncode != 0:
-        return []
+class _LibTesseractEngine:
+    """
+    Persistent in-process libtesseract.so.5 wrapper via ctypes.
+    Eliminates per-call subprocess spawn (~40ms), PNG re-encoding (~20ms),
+    and Tesseract model load (~90ms), while enforcing OMP_THREAD_LIMIT=1.
+    Falls back cleanly to the `tesseract` CLI subprocess if unavailable.
+    """
 
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._lib: Any = None
+        self._api: int | None = None
+        self._init_attempted = False
+        self._available = False
+
+    def _ensure_init(self) -> bool:
+        if self._init_attempted:
+            return self._available
+        with self._lock:
+            if self._init_attempted:
+                return self._available
+            self._init_attempted = True
+            os.environ.setdefault("OMP_THREAD_LIMIT", "1")
+            lib = None
+            for soname in ("libtesseract.so.5", "libtesseract.so"):
+                try:
+                    lib = ctypes.CDLL(soname)
+                    break
+                except OSError:
+                    continue
+            if lib is None:
+                return False
+            try:
+                lib.TessBaseAPICreate.restype = ctypes.c_void_p
+                lib.TessBaseAPIInit2.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int]
+                lib.TessBaseAPIInit2.restype = ctypes.c_int
+                lib.TessBaseAPISetPageSegMode.argtypes = [ctypes.c_void_p, ctypes.c_int]
+                lib.TessBaseAPISetImage.argtypes = [
+                    ctypes.c_void_p,
+                    ctypes.c_char_p,
+                    ctypes.c_int,
+                    ctypes.c_int,
+                    ctypes.c_int,
+                    ctypes.c_int,
+                ]
+                lib.TessBaseAPISetSourceResolution.argtypes = [ctypes.c_void_p, ctypes.c_int]
+                lib.TessBaseAPIGetTsvText.argtypes = [ctypes.c_void_p, ctypes.c_int]
+                lib.TessBaseAPIGetTsvText.restype = ctypes.c_void_p
+                lib.TessDeleteText.argtypes = [ctypes.c_void_p]
+                lib.TessBaseAPISetVariable.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_char_p]
+                lib.TessBaseAPISetVariable.restype = ctypes.c_int
+
+                api = lib.TessBaseAPICreate()
+                if not api:
+                    return False
+                rc = lib.TessBaseAPIInit2(api, None, b"eng", 1)  # OEM_LSTM_ONLY = 1
+                if rc != 0:
+                    return False
+                lib.TessBaseAPISetPageSegMode(api, 11)  # PSM_SPARSE_TEXT = 11
+                lib.TessBaseAPISetVariable(api, b"debug_file", b"/dev/null")
+                lib.TessBaseAPISetVariable(api, b"tessedit_do_invert", b"0")
+                self._lib = lib
+                self._api = api
+                self._available = True
+            except Exception:
+                self._lib = None
+                self._api = None
+                self._available = False
+            return self._available
+
+    def warm_async(self) -> None:
+        if self._init_attempted:
+            return
+        t = threading.Thread(target=self._ensure_init, name="ocr-warm", daemon=True)
+        t.start()
+
+    def get_tsv(self, gray_im: Any) -> str | None:
+        if not self._ensure_init():
+            return None
+        raw = gray_im.tobytes()
+        w, h = gray_im.width, gray_im.height
+        with self._lock:
+            self._lib.TessBaseAPISetImage(self._api, raw, w, h, 1, w)
+            self._lib.TessBaseAPISetSourceResolution(self._api, 96)
+            ptr = self._lib.TessBaseAPIGetTsvText(self._api, 0)
+            if not ptr:
+                return ""
+            try:
+                return ctypes.string_at(ptr).decode("utf-8", errors="ignore")
+            finally:
+                self._lib.TessDeleteText(ptr)
+
+
+_TESS_ENGINE = _LibTesseractEngine()
+_OCR_FRAME_CACHE: OrderedDict[tuple[str, int, int], list[dict[str, Any]]] = OrderedDict()
+_OCR_PREV_FRAME: OrderedDict[Any, tuple[Any, list[dict[str, Any]], float, float]] = OrderedDict()
+_OCR_CACHE_LOCK = threading.Lock()
+_OCR_FRAME_CACHE_MAX = 16
+_OCR_PREV_FRAME_MAX = 8
+
+
+def warm_ocr_engine() -> None:
+    """Kick off background initialization of in-process libtesseract."""
+    _TESS_ENGINE.warm_async()
+
+
+def _clone_phrases(phrases: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for p in phrases:
+        cp = dict(p)
+        if isinstance(cp.get("bounds"), dict):
+            cp["bounds"] = dict(cp["bounds"])
+        if isinstance(cp.get("actions"), list):
+            cp["actions"] = list(cp["actions"])
+        out.append(cp)
+    return out
+
+
+def _parse_tsv_phrases(
+    tsv_text: str,
+    sx: float,
+    sy: float,
+    ox: int = 0,
+    oy: int = 0,
+) -> list[dict[str, Any]]:
     lines_map: dict[tuple[int, int, int], list[dict[str, Any]]] = {}
-    for raw in p.stdout.decode("utf-8", errors="ignore").splitlines()[1:]:
+    for raw in tsv_text.splitlines()[1:]:
         cols = raw.split("\t")
         if len(cols) < 12:
             continue
@@ -103,7 +220,7 @@ def _tesseract_tsv_phrases(proc_im: Any, sx: float, sy: float) -> list[dict[str,
         if conf < 46 or w <= 1 or h <= 1:
             continue
         lines_map.setdefault(key, []).append(
-            {"text": text, "conf": conf, "x1": left, "y1": top, "x2": left + w, "y2": top + h}
+            {"text": text, "conf": conf, "x1": left + ox, "y1": top + oy, "x2": left + ox + w, "y2": top + oy + h}
         )
 
     phrases: list[dict[str, Any]] = []
@@ -150,21 +267,81 @@ def _tesseract_tsv_phrases(proc_im: Any, sx: float, sy: float) -> list[dict[str,
     return phrases
 
 
+def _tesseract_tsv_phrases(proc_im: Any, sx: float, sy: float, ox: int = 0, oy: int = 0) -> list[dict[str, Any]]:
+    tsv = _TESS_ENGINE.get_tsv(proc_im)
+    if tsv is None:
+        buf = io.BytesIO()
+        proc_im.save(buf, format="PNG", compress_level=1)
+        env = dict(os.environ)
+        env.setdefault("OMP_THREAD_LIMIT", "1")
+        try:
+            p = subprocess.run(
+                ["tesseract", "stdin", "stdout", "--oem", "1", "--psm", "11", "tsv"],
+                input=buf.getvalue(),
+                capture_output=True,
+                timeout=8,
+                env=env,
+            )
+        except (FileNotFoundError, subprocess.TimeoutExpired):
+            return []
+        if p.returncode != 0:
+            return []
+        tsv = p.stdout.decode("utf-8", errors="ignore")
+    return _parse_tsv_phrases(tsv, sx, sy, ox=ox, oy=oy)
+
+
+def _run_ocr_on_image(
+    proc_im: Any,
+    sx: float,
+    sy: float,
+    *,
+    is_dark: bool,
+    ox: int = 0,
+    oy: int = 0,
+) -> list[dict[str, Any]]:
+    from PIL import ImageOps
+
+    pass1_im = ImageOps.invert(proc_im) if is_dark else proc_im
+    phrases = _tesseract_tsv_phrases(pass1_im, sx, sy, ox=ox, oy=oy)
+
+    # Dark-mode colored-button rescue pass ONLY when Pass 1 is sparse (<= 4 phrases)
+    # so standard GTK/Qt dark UIs pay only 1 fast (~40ms) pass while dark canvases rescue colored buttons!
+    if is_dark and len(phrases) <= 4:
+        lifted_im = proc_im.point(lambda px: 255 if px < 132 else int(255 - (px - 132) * 255 / 123))
+        extra = _tesseract_tsv_phrases(lifted_im, sx, sy, ox=ox, oy=oy)
+        for cand in extra:
+            dup = any(abs(cand["cx"] - ex["cx"]) < 24 and abs(cand["cy"] - ex["cy"]) < 18 for ex in phrases)
+            if not dup:
+                phrases.append(cand)
+    return phrases
+
+
 def ocr_png_phrases(
     png_bytes: bytes,
     target_width: int | None = None,
     target_height: int | None = None,
+    *,
+    cache_key: Any = None,
 ) -> tuple[list[dict[str, Any]], int]:
     """
     Extract clickable text phrases with exact pixel center (cx, cy).
     Preserves native resolution <= 1600px for crisp 11pt UI legibility.
+    Uses in-process libtesseract, frame-hash caching, and changed-region crop OCR.
     """
     try:
-        from PIL import Image, ImageOps, ImageStat
+        from PIL import Image, ImageChops, ImageStat
     except ImportError:
         return [], 0
 
     t0 = time.perf_counter()
+    frame_hash = hashlib.sha1(png_bytes).hexdigest()
+    f_key = (frame_hash, int(target_width or 0), int(target_height or 0))
+    with _OCR_CACHE_LOCK:
+        cached = _OCR_FRAME_CACHE.get(f_key)
+        if cached is not None:
+            _OCR_FRAME_CACHE.move_to_end(f_key)
+            return _clone_phrases(cached), round((time.perf_counter() - t0) * 1000)
+
     im = Image.open(io.BytesIO(png_bytes)).convert("L")
     img_w, img_h = im.size
     out_w = target_width or img_w
@@ -178,20 +355,61 @@ def ocr_png_phrases(
     )
     sx = out_w / proc_im.width
     sy = out_h / proc_im.height
-
     is_dark = ImageStat.Stat(proc_im).mean[0] < 128
-    pass1_im = ImageOps.invert(proc_im) if is_dark else proc_im
-    phrases = _tesseract_tsv_phrases(pass1_im, sx, sy)
 
-    # Dark-mode colored-button rescue pass ONLY when Pass 1 is sparse (<= 5 phrases)
-    # so standard GTK/Qt dark UIs pay only 1 fast (~150ms) pass while dark canvases rescue colored buttons!
-    if is_dark and len(phrases) <= 4:
-        lifted_im = proc_im.point(lambda px: 255 if px < 132 else int(255 - (px - 132) * 255 / 123))
-        extra = _tesseract_tsv_phrases(lifted_im, sx, sy)
-        for cand in extra:
-            dup = any(abs(cand["cx"] - ex["cx"]) < 24 and abs(cand["cy"] - ex["cy"]) < 18 for ex in phrases)
-            if not dup:
-                phrases.append(cand)
+    phrases: list[dict[str, Any]] | None = None
+    if cache_key is not None:
+        with _OCR_CACHE_LOCK:
+            prev = _OCR_PREV_FRAME.get(cache_key)
+        if prev is not None:
+            prev_im, prev_phrases, prev_sx, prev_sy = prev
+            if prev_im.size == proc_im.size and abs(prev_sx - sx) < 1e-4 and abs(prev_sy - sy) < 1e-4:
+                diff = ImageChops.difference(prev_im, proc_im)
+                bbox = diff.point(lambda d: 255 if d > 16 else 0).getbbox()
+                if bbox is None:
+                    phrases = _clone_phrases(prev_phrases)
+                else:
+                    pad = 24
+                    x1 = max(0, bbox[0] - pad)
+                    y1 = max(0, bbox[1] - pad)
+                    x2 = min(proc_im.width, bbox[2] + pad)
+                    y2 = min(proc_im.height, bbox[3] + pad)
+                    cw, ch = x2 - x1, y2 - y1
+                    if cw >= 24 and ch >= 16 and (cw * ch) < 0.45 * (proc_im.width * proc_im.height):
+                        crop_im = proc_im.crop((x1, y1, x2, y2))
+                        new_phrases = _run_ocr_on_image(crop_im, sx, sy, is_dark=is_dark, ox=x1, oy=y1)
+                        dx1, dy1 = int(round(x1 * sx)), int(round(y1 * sy))
+                        dx2, dy2 = int(round(x2 * sx)), int(round(y2 * sy))
+                        merged: list[dict[str, Any]] = []
+                        for p in prev_phrases:
+                            b = p.get("bounds") or {}
+                            px1 = int(b.get("x", p.get("cx", 0)))
+                            py1 = int(b.get("y", p.get("cy", 0)))
+                            px2 = px1 + int(b.get("w", 1))
+                            py2 = py1 + int(b.get("h", 1))
+                            overlaps = not (px2 < dx1 or px1 > dx2 or py2 < dy1 or py1 > dy2)
+                            if not overlaps:
+                                merged.append(p)
+                        merged = _clone_phrases(merged)
+                        for cand in new_phrases:
+                            dup = any(abs(cand["cx"] - ex["cx"]) < 24 and abs(cand["cy"] - ex["cy"]) < 18 for ex in merged)
+                            if not dup:
+                                merged.append(cand)
+                        phrases = merged
+
+    if phrases is None:
+        phrases = _run_ocr_on_image(proc_im, sx, sy, is_dark=is_dark)
+
+    with _OCR_CACHE_LOCK:
+        _OCR_FRAME_CACHE[f_key] = _clone_phrases(phrases)
+        _OCR_FRAME_CACHE.move_to_end(f_key)
+        while len(_OCR_FRAME_CACHE) > _OCR_FRAME_CACHE_MAX:
+            _OCR_FRAME_CACHE.popitem(last=False)
+        if cache_key is not None:
+            _OCR_PREV_FRAME[cache_key] = (proc_im, _clone_phrases(phrases), sx, sy)
+            _OCR_PREV_FRAME.move_to_end(cache_key)
+            while len(_OCR_PREV_FRAME) > _OCR_PREV_FRAME_MAX:
+                _OCR_PREV_FRAME.popitem(last=False)
 
     return phrases, round((time.perf_counter() - t0) * 1000)
 
@@ -236,6 +454,21 @@ def rank_and_cap(
     ranked = sorted(enumerate(candidates), key=lambda ic: (score(ic[1]), -ic[0]), reverse=True)
     kept_indices = sorted(i for i, _ in ranked[:limit])
     return [candidates[i] for i in kept_indices]
+
+
+def extract_markdown_widget_roles(tree_markdown: str | None) -> dict[str, str]:
+    """Extract role hints for non-actionable widgets (e.g. GTK4 `- checkbox = "Include Metadata"`) from tree_markdown."""
+    roles: dict[str, str] = {}
+    if not tree_markdown:
+        return roles
+    for line in str(tree_markdown).splitlines():
+        m = re.search(r"-\s+(checkbox|check box|radio button|radio|switch|toggle button|combobox|combo box)\s*=\s*\"([^\"]+)\"", line, re.IGNORECASE)
+        if m:
+            role_raw = m.group(1).strip().lower()
+            lbl = m.group(2).strip().lower()
+            if lbl:
+                roles[lbl] = "checkbox" if role_raw in ("checkbox", "check box") else role_raw
+    return roles
 
 
 def parse_ax_elements(structured: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
@@ -320,11 +553,13 @@ def parse_ax_elements(structured: dict[str, Any]) -> tuple[list[dict[str, Any]],
             }
         )
 
-    if not status_lines and structured.get("tree_markdown"):
+    if structured.get("tree_markdown"):
         for line in str(structured["tree_markdown"]).splitlines():
             m = re.search(r'label\s*=\s*"([^"]+)"', line)
-            if m and m.group(1) not in status_lines and len(status_lines) < 24:
-                status_lines.append(m.group(1)[:140])
+            if m:
+                txt = m.group(1).strip()
+                if txt and txt not in status_lines and len(status_lines) < 30:
+                    status_lines.append(txt[:160])
 
     return candidates, status_lines
 
@@ -350,6 +585,7 @@ def parse_browser_refs(structured: dict[str, Any]) -> tuple[list[dict[str, Any]]
     if isinstance(raw_nodes, dict):
         raw_nodes = [{"ref": k, **(v if isinstance(v, dict) else {"name": str(v)})} for k, v in raw_nodes.items()]
 
+    last_select_ref: str | None = None
     for n in raw_nodes:
         if not isinstance(n, dict):
             continue
@@ -358,23 +594,30 @@ def parse_browser_refs(structured: dict[str, Any]) -> tuple[list[dict[str, Any]]
         label = str(n.get("name") or n.get("label") or n.get("text") or n.get("aria_label") or n.get("placeholder") or "").strip()
         value = str(n.get("value") if n.get("value") is not None else "").strip()
         if ref:
-            candidates.append(
-                {
-                    "source": "browser",
-                    "role": role,
-                    "label": label[:100],
-                    "value": value[:120],
-                    "actions": ["browser_click", "browser_type"] if role in TEXT_INPUT_ROLES else ["browser_click"],
-                    "element_token": None,
-                    "ref": str(ref),
-                    "enabled": not bool(n.get("disabled")),
-                    "checked": bool(n.get("checked")),
-                    "selected": bool(n.get("selected")),
-                    "focused": bool(n.get("focused")),
-                    "cx": None,
-                    "cy": None,
-                }
-            )
+            if role in ("combobox", "combo box", "select", "listbox"):
+                last_select_ref = str(ref)
+            cand_entry: dict[str, Any] = {
+                "source": "browser",
+                "role": role,
+                "label": label[:100],
+                "value": value[:120],
+                "actions": (
+                    ["browser_select"]
+                    if role in ("combobox", "combo box", "select", "listbox")
+                    else (["browser_click", "browser_type"] if role in TEXT_INPUT_ROLES else ["browser_click"])
+                ),
+                "element_token": None,
+                "ref": str(ref),
+                "enabled": not bool(n.get("disabled")),
+                "checked": bool(n.get("checked")),
+                "selected": bool(n.get("selected")),
+                "focused": bool(n.get("focused")),
+                "cx": None,
+                "cy": None,
+            }
+            if role == "option" and last_select_ref:
+                cand_entry["parent_select_ref"] = last_select_ref
+            candidates.append(cand_entry)
         elif label and len(status_lines) < 24:
             status_lines.append(label[:160])
 

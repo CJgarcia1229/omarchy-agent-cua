@@ -1,0 +1,1184 @@
+[
+  {
+    "id": "blind_click_gtk_sound_output",
+    "category": "single_click",
+    "label": "GTK4 Sound settings: click Test Speakers",
+    "rationale": "Exact single-step button match in GTK4 Sound settings.",
+    "state": "Goal: Click \"Test Speakers\" to verify audio output\nWindow: \"Sound — Settings\" (settings)\nCandidates:\n[0] push button | label=\"Volume Levels\" | actions=click\n[1] push button | label=\"Test Speakers\" | actions=click\n[2] switch | label=\"Over-Amplification\" | state=unchecked | actions=click\n[3] push button | label=\"Reset Audio\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_click_blender_render_image",
+    "category": "single_click",
+    "label": "Blender Render menu: render a still image",
+    "rationale": "Rendering the current camera view as a still image maps to Render Image, not Render Animation or Audio.",
+    "state": "Goal: Render the current camera view as a still image\nWindow: \"Blender — studio_scene.blend\" (app)\nCandidates:\n[0] menu item | label=\"Render Image\" | actions=click\n[1] menu item | label=\"Render Animation\" | actions=click\n[2] menu item | label=\"Render Audio\" | actions=click\n[3] menu item | label=\"View Render\" | actions=click\n[4] menu item | label=\"Lock Interface\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "4", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "0"}
+  },
+  {
+    "id": "blind_click_gimp_scale_layer",
+    "category": "single_click",
+    "label": "GIMP Layer menu: semantic resize -> Scale Layer",
+    "rationale": "Resizing a layer to new pixel dimensions corresponds to Scale Layer, not Crop or Flatten.",
+    "state": "Goal: Resize the active layer to new pixel dimensions\nWindow: \"GNU Image Manipulation Program\" (app)\nCandidates:\n[0] menu item | label=\"Duplicate Layer\" | actions=click\n[1] menu item | label=\"Scale Layer...\" | actions=click\n[2] menu item | label=\"Crop to Content\" | actions=click\n[3] menu item | label=\"Flatten Image\" | actions=click\n[4] menu item | label=\"Delete Layer\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "4", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_click_konsole_split_right",
+    "category": "single_click",
+    "label": "Terminal View menu: split pane side by side",
+    "rationale": "Splitting side by side corresponds to Split View Left/Right rather than Top/Bottom.",
+    "state": "Goal: Split the terminal pane side by side\nWindow: \"Konsole\" (terminal)\nCandidates:\n[0] menu item | label=\"New Tab\" | actions=click\n[1] menu item | label=\"Split View Left/Right\" | actions=click\n[2] menu item | label=\"Split View Top/Bottom\" | actions=click\n[3] menu item | label=\"Detach Current Tab\" | actions=click\n[4] menu item | label=\"Close Tab\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "4", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_click_vscode_extensions",
+    "category": "single_click",
+    "label": "Electron IDE activity bar: open Extensions",
+    "rationale": "Opening the extensions marketplace clicks the Extensions activity bar button.",
+    "state": "Goal: Open the Extensions marketplace panel\nWindow: \"Code OSS — workspace\" (app)\nCandidates:\n[0] push button | label=\"Explorer\" | state=selected | actions=click\n[1] push button | label=\"Search\" | actions=click\n[2] push button | label=\"Source Control\" | actions=click\n[3] push button | label=\"Run and Debug\" | actions=click\n[4] push button | label=\"Extensions\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "4", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "4"}
+  },
+  {
+    "id": "blind_click_pr_squash_merge",
+    "category": "single_click",
+    "label": "Web Git forge PR: squash and merge",
+    "rationale": "Merging by squashing all commits into one directly selects Squash and merge.",
+    "state": "Goal: Merge the pull request by squashing all commits into one\nWindow: \"Pull Request #412 — Git Forge\" (browser)\nCandidates:\n[0] button | label=\"Create a merge commit\" | actions=browser_click\n[1] button | label=\"Squash and merge\" | actions=browser_click\n[2] button | label=\"Rebase and merge\" | actions=browser_click\n[3] button | label=\"Close pull request\" | actions=browser_click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_mid_gtk_file_export",
+    "category": "multi_step_mid",
+    "label": "GTK4 Export dialog: tab selected, now check Progressive",
+    "rationale": "Compression tab is already selected in step 1; next step is checking Progressive before Export.",
+    "state": "Goal: Switch to the \"Compression\" tab, check \"Progressive\", and click \"Export\"\nWindow: \"Export Image\" (app)\nStep History:\n- step 1: clicked \"Compression\" via click_candidate (ok=True)\nCandidates:\n[0] page tab | label=\"Format\" | actions=click\n[1] page tab | label=\"Compression\" | state=selected | actions=click\n[2] check box | label=\"Progressive\" | state=unchecked | actions=click\n[3] check box | label=\"Embed Color Profile\" | state=checked | actions=click\n[4] push button | label=\"Export\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "4", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "2"}
+  },
+  {
+    "id": "blind_mid_obs_recording_prefs",
+    "category": "multi_step_mid",
+    "label": "Qt6 recorder preferences: format set, now click Apply",
+    "rationale": "Output is selected and Recording Format is already mkv; only Apply remains.",
+    "state": "Goal: Open \"Output\" settings, set \"Recording Format\" to \"mkv\", and click \"Apply\"\nWindow: \"Broadcast Studio Settings\" (settings)\nStep History:\n- step 1: clicked \"Output\" via click_candidate (ok=True)\n- step 2: selected \"mkv\" in \"Recording Format\" (ok=True)\nCandidates:\n[0] list item | label=\"General\" | actions=click\n[1] list item | label=\"Output\" | state=selected | actions=click\n[2] combobox | label=\"Recording Format\" | value=\"mkv\" | actions=click\n[3] push button | label=\"Apply\" | actions=click\n[4] push button | label=\"Cancel\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "4", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "3"}
+  },
+  {
+    "id": "blind_mid_freecad_mesh_export",
+    "category": "multi_step_mid",
+    "label": "FreeCAD mesh dialog: deviation filled, now check Binary STL",
+    "rationale": "Surface Deviation already has 0.05; next step before OK is checking Binary STL.",
+    "state": "Goal: Enter \"0.05\" into \"Surface Deviation\", check \"Binary STL\", and click \"OK\"\nWindow: \"Tessellation Parameters\" (app)\nStep History:\n- step 1: typed \"0.05\" into \"Surface Deviation\" (ok=True)\nCandidates:\n[0] textbox | label=\"Surface Deviation\" | value=\"0.05\" | actions=click,type\n[1] textbox | label=\"Angular Deviation\" | value=\"30.0\" | actions=click,type\n[2] check box | label=\"Binary STL\" | state=unchecked | actions=click\n[3] push button | label=\"OK\" | actions=click\n[4] push button | label=\"Cancel\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "type_into_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "4", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "2"}
+  },
+  {
+    "id": "blind_mid_checkout_payment_step",
+    "category": "multi_step_mid",
+    "label": "Web checkout form: street filled, enter remaining postal code or phone",
+    "rationale": "Billing Street is already filled; next pending input is Postal Code (or Contact Phone as alternate).",
+    "state": "Goal: Enter \"742 Evergreen Ter\" in \"Billing Street\", enter \"97201\" in \"Postal Code\", enter \"555-0142\" in \"Contact Phone\", and click \"Continue to Review\"\nWindow: \"Store Checkout — Billing\" (browser)\nPending Text Inputs: postal_code=\"97201\" phone=\"555-0142\"\nStep History:\n- step 1: typed \"742 Evergreen Ter\" into \"Billing Street\" (ok=True)\nCandidates:\n[0] textbox | label=\"Billing Street\" | value=\"742 Evergreen Ter\" | actions=browser_click,browser_type\n[1] textbox | label=\"Postal Code\" | value=\"\" | actions=browser_click,browser_type\n[2] textbox | label=\"Contact Phone\" | value=\"\" | actions=browser_click,browser_type\n[3] button | label=\"Continue to Review\" | actions=browser_click\n[4] button | label=\"Back to Shipping\" | actions=browser_click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "type_into_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "4", "NONE"]
+      },
+      "text_key": {
+        "type": "Choice",
+        "question": "Which pending text input key?",
+        "choices": ["postal_code", "phone"]
+      }
+    },
+    "expected": {"action_kind": "type_into_candidate", "candidate": "1", "text_key": "postal_code"},
+    "alternates": [
+      {"action_kind": "type_into_candidate", "candidate": "2", "text_key": "phone"}
+    ]
+  },
+  {
+    "id": "blind_mid_2fa_login_submit",
+    "category": "multi_step_mid",
+    "label": "Web 2FA login: code entered and checkbox checked, click Verify",
+    "rationale": "Authenticator Code is filled and Trust this browser is checked; only Verify remains.",
+    "state": "Goal: Enter \"482910\" into \"Authenticator Code\", check \"Trust this browser\", and click \"Verify\"\nWindow: \"Two-Factor Verification\" (browser)\nStep History:\n- step 1: typed \"482910\" into \"Authenticator Code\" (ok=True)\n- step 2: clicked \"Trust this browser\" via click_candidate (ok=True)\nCandidates:\n[0] textbox | label=\"Authenticator Code\" | value=\"482910\" | actions=browser_click,browser_type\n[1] check box | label=\"Trust this browser\" | state=checked | actions=browser_click\n[2] button | label=\"Verify\" | actions=browser_click\n[3] link | label=\"Use backup code\" | actions=browser_click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "2"}
+  },
+  {
+    "id": "blind_mid_onboarding_workspace",
+    "category": "multi_step_mid",
+    "label": "Electron onboarding wizard: name entered, now select Private",
+    "rationale": "Workspace Name is filled but visibility is still Public; select Private before Finish Setup.",
+    "state": "Goal: Name the workspace \"Design Ops\", choose \"Private\" visibility, and click \"Finish Setup\"\nWindow: \"Create Workspace\" (app)\nStep History:\n- step 1: typed \"Design Ops\" into \"Workspace Name\" (ok=True)\nCandidates:\n[0] textbox | label=\"Workspace Name\" | value=\"Design Ops\" | actions=click,type\n[1] radio button | label=\"Public\" | state=checked | actions=click\n[2] radio button | label=\"Private\" | state=unchecked | actions=click\n[3] button | label=\"Finish Setup\" | actions=click\n[4] button | label=\"Skip\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "4", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "2"}
+  },
+  {
+    "id": "blind_text_ssh_port",
+    "category": "text_entry",
+    "label": "Qt6 SSH connection dialog: type into Port, not Proxy Port",
+    "rationale": "Target is the Port field (index 1), distinguishing it from Proxy Port and already-filled fields.",
+    "state": "Goal: Enter \"2222\" into \"Port\" and click \"Connect\"\nWindow: \"New SSH Session\" (app)\nPending Text Inputs: port=\"2222\"\nCandidates:\n[0] textbox | label=\"Host\" | value=\"bastion.example.com\" | actions=click,type\n[1] textbox | label=\"Port\" | value=\"\" | actions=click,type\n[2] textbox | label=\"Proxy Port\" | value=\"\" | actions=click,type\n[3] textbox | label=\"Username\" | value=\"deploy\" | actions=click,type\n[4] push button | label=\"Connect\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "type_into_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "4", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "type_into_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_text_gimp_canvas_height",
+    "category": "text_entry",
+    "label": "GIMP Resize Canvas: enter Height among four numeric spin boxes",
+    "rationale": "Goal specifies canvas height, so type 1080 into the Height spin button.",
+    "state": "Goal: Change the canvas height to \"1080\" pixels and click \"Resize\"\nWindow: \"Set Image Canvas Size\" (app)\nPending Text Inputs: height=\"1080\"\nCandidates:\n[0] spin button | label=\"Width\" | value=\"1920\" | actions=click,type\n[1] spin button | label=\"Height\" | value=\"720\" | actions=click,type\n[2] spin button | label=\"Offset X\" | value=\"0\" | actions=click,type\n[3] spin button | label=\"Offset Y\" | value=\"0\" | actions=click,type\n[4] push button | label=\"Resize\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "type_into_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "4", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "type_into_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_text_web_promo_code",
+    "category": "text_entry",
+    "label": "Web cart: semantic match discount code -> Promo Code",
+    "rationale": "Discount code semantically maps to Promo Code rather than Gift Message or Order Notes.",
+    "state": "Goal: Type \"SAVE20\" into the discount code box and click \"Apply\"\nWindow: \"Shopping Cart\" (browser)\nPending Text Inputs: promo=\"SAVE20\"\nCandidates:\n[0] textbox | label=\"Gift Message\" | value=\"\" | actions=browser_click,browser_type\n[1] textbox | label=\"Promo Code\" | value=\"\" | actions=browser_click,browser_type\n[2] textbox | label=\"Order Notes\" | value=\"\" | actions=browser_click,browser_type\n[3] button | label=\"Apply\" | actions=browser_click\n[4] button | label=\"Checkout\" | actions=browser_click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "type_into_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "4", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "type_into_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_text_gtk_save_filename",
+    "category": "text_entry",
+    "label": "GTK4 Save dialog: type filename into Name field, not Search folder",
+    "rationale": "In a GTK file chooser, Name holds the output filename while Search folder filters the file list.",
+    "state": "Goal: Type \"quarterly_summary.pdf\" as the file name and click \"Save\"\nWindow: \"Save Document\" (file-manager)\nPending Text Inputs: filename=\"quarterly_summary.pdf\"\nCandidates:\n[0] textbox | label=\"Search folder\" | value=\"\" | actions=click,type\n[1] textbox | label=\"Name\" | value=\"Untitled.pdf\" | actions=click,type\n[2] combobox | label=\"Folder\" | value=\"Documents\" | actions=click\n[3] push button | label=\"Save\" | actions=click\n[4] push button | label=\"Cancel\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "type_into_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "4", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "type_into_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_text_electron_channel_topic",
+    "category": "text_entry",
+    "label": "Electron chat settings: type into Topic among three text fields",
+    "rationale": "Goal asks to set the channel topic, matching the Topic textbox over Channel Name and Description.",
+    "state": "Goal: Set the channel topic to \"Release freeze starts Friday\" and click \"Save Changes\"\nWindow: \"Channel Settings — #eng-release\" (app)\nPending Text Inputs: topic=\"Release freeze starts Friday\"\nCandidates:\n[0] textbox | label=\"Channel Name\" | value=\"eng-release\" | actions=click,type\n[1] textbox | label=\"Topic\" | value=\"\" | actions=click,type\n[2] textbox | label=\"Description\" | value=\"Coordination for weekly builds\" | actions=click,type\n[3] button | label=\"Save Changes\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "type_into_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "type_into_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_text_data_table_filter",
+    "category": "text_entry",
+    "label": "Web data table: type into Filter rows rather than Global Search",
+    "rationale": "Filtering the table targets the table's Filter rows searchbox, not the site-wide Global Search bar.",
+    "state": "Goal: Filter the table by typing \"pending\" into the table filter input\nWindow: \"Orders Table — Admin\" (browser)\nPending Text Inputs: query=\"pending\"\nCandidates:\n[0] searchbox | label=\"Global Search\" | value=\"\" | actions=browser_click,browser_type\n[1] searchbox | label=\"Filter rows...\" | value=\"\" | actions=browser_click,browser_type\n[2] button | label=\"Export CSV\" | actions=browser_click\n[3] button | label=\"Add Row\" | actions=browser_click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "type_into_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "type_into_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_drop_gtk_display_refresh",
+    "category": "dropdown_select",
+    "label": "GTK4 Displays dropdown open: pick 144 Hz",
+    "rationale": "Refresh Rate menu is open; click the 144 Hz menu item.",
+    "state": "Goal: Set monitor refresh rate to \"144 Hz\"\nWindow: \"Displays — Settings\" (settings)\nStep History:\n- step 1: clicked \"Refresh Rate\" via click_candidate (ok=True)\nCandidates:\n[0] menu item | label=\"60 Hz\" | state=selected | actions=click\n[1] menu item | label=\"120 Hz\" | actions=click\n[2] menu item | label=\"144 Hz\" | actions=click\n[3] menu item | label=\"165 Hz\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "2"}
+  },
+  {
+    "id": "blind_drop_blender_render_engine",
+    "category": "dropdown_select",
+    "label": "Blender Render Properties: open Render Engine combobox",
+    "rationale": "To switch from EEVEE to Cycles, first click the Render Engine combobox.",
+    "state": "Goal: Open the \"Render Engine\" dropdown to switch from EEVEE to Cycles\nWindow: \"Blender — Render Properties\" (app)\nCandidates:\n[0] combobox | label=\"Render Engine\" | value=\"EEVEE\" | actions=click\n[1] combobox | label=\"Device\" | value=\"CPU\" | actions=click\n[2] spin button | label=\"Max Samples\" | value=\"64\" | actions=click,type\n[3] check box | label=\"Denoise\" | state=checked | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "0"}
+  },
+  {
+    "id": "blind_drop_web_timezone",
+    "category": "dropdown_select",
+    "label": "Web profile form: select Time Zone combobox value",
+    "rationale": "With Pending Text Inputs timezone=\"Asia/Tokyo\", select it via type_into_candidate on Time Zone.",
+    "state": "Goal: Select \"Asia/Tokyo\" in \"Time Zone\" and click \"Update\"\nWindow: \"Profile Preferences\" (browser)\nPending Text Inputs: timezone=\"Asia/Tokyo\"\nCandidates:\n[0] textbox | label=\"Display Name\" | value=\"Kenji\" | actions=browser_click,browser_type\n[1] combobox | label=\"Time Zone\" | value=\"UTC\" | actions=browser_click,browser_type\n[2] combobox | label=\"Date Format\" | value=\"YYYY-MM-DD\" | actions=browser_click,browser_type\n[3] button | label=\"Update\" | actions=browser_click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "type_into_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "type_into_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_drop_qt_export_colorspace",
+    "category": "dropdown_select",
+    "label": "Qt6 image export popup: choose sRGB (8-bit)",
+    "rationale": "Color Space popup is open; select the exact requested list item sRGB (8-bit).",
+    "state": "Goal: Choose \"sRGB (8-bit)\" from the Color Space dropdown\nWindow: \"Export PNG Options\" (app)\nStep History:\n- step 1: clicked \"Color Space\" via click_candidate (ok=True)\nCandidates:\n[0] list item | label=\"Adobe RGB\" | actions=click\n[1] list item | label=\"Display P3\" | actions=click\n[2] list item | label=\"sRGB (8-bit)\" | actions=click\n[3] list item | label=\"CMYK\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "2"}
+  },
+  {
+    "id": "blind_drop_table_rows_per_page",
+    "category": "dropdown_select",
+    "label": "Web data table pagination: set Rows per page to 50",
+    "rationale": "Pending Text Inputs specifies rows=\"50\" for the Rows per page combobox.",
+    "state": "Goal: Change \"Rows per page\" to \"50\"\nWindow: \"Build History\" (browser)\nPending Text Inputs: rows=\"50\"\nCandidates:\n[0] button | label=\"Previous Page\" | actions=browser_click\n[1] combobox | label=\"Rows per page\" | value=\"10\" | actions=browser_click,browser_type\n[2] combobox | label=\"Sort by\" | value=\"Date\" | actions=browser_click,browser_type\n[3] button | label=\"Next Page\" | actions=browser_click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "type_into_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "type_into_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_drop_inkscape_units",
+    "category": "dropdown_select",
+    "label": "Inkscape Document Properties: open Display units combobox",
+    "rationale": "Click Display units combobox to switch measurement units from px to mm.",
+    "state": "Goal: Open the \"Display units\" dropdown to switch from px to mm\nWindow: \"Document Properties — Inkscape\" (app)\nCandidates:\n[0] combobox | label=\"Format\" | value=\"A4\" | actions=click\n[1] combobox | label=\"Display units\" | value=\"px\" | actions=click\n[2] spin button | label=\"Width\" | value=\"210\" | actions=click,type\n[3] spin button | label=\"Height\" | value=\"297\" | actions=click,type",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_toggle_already_checked_submit",
+    "category": "toggle_state",
+    "label": "GTK4 Power settings: Dim Screen already on -> click Apply",
+    "rationale": "Dim Screen is already checked, so clicking it again would turn it off; proceed directly to Apply.",
+    "state": "Goal: Enable \"Dim Screen\" and click \"Apply\"\nWindow: \"Power — Settings\" (settings)\nCandidates:\n[0] switch | label=\"Dim Screen\" | state=checked | actions=click\n[1] switch | label=\"Automatic Suspend\" | state=unchecked | actions=click\n[2] push button | label=\"Apply\" | actions=click\n[3] push button | label=\"Cancel\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "2"}
+  },
+  {
+    "id": "blind_toggle_uncheck_checked",
+    "category": "toggle_state",
+    "label": "Qt6 editor settings: turn off checked Show Line Numbers",
+    "rationale": "Show Line Numbers is currently checked, so clicking it turns it off.",
+    "state": "Goal: Turn off \"Show Line Numbers\"\nWindow: \"Configure Editor\" (settings)\nCandidates:\n[0] check box | label=\"Show Line Numbers\" | state=checked | actions=click\n[1] check box | label=\"Show Folding Markers\" | state=checked | actions=click\n[2] check box | label=\"Highlight Current Line\" | state=unchecked | actions=click\n[3] push button | label=\"OK\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "0"}
+  },
+  {
+    "id": "blind_toggle_uncheck_already_off_done",
+    "category": "toggle_state",
+    "label": "Qt6 editor settings: Auto-indent already unchecked -> done",
+    "rationale": "Auto-indent is already unchecked, so the goal is satisfied without clicking it.",
+    "state": "Goal: Make sure \"Auto-indent\" is turned off\nWindow: \"Configure Editor\" (settings)\nCandidates:\n[0] check box | label=\"Auto-indent\" | state=unchecked | actions=click\n[1] check box | label=\"Word Wrap\" | state=checked | actions=click\n[2] push button | label=\"Reset Defaults\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "done", "candidate": "NONE"}
+  },
+  {
+    "id": "blind_toggle_radio_switch",
+    "category": "toggle_state",
+    "label": "Web checkout shipping: switch radio to Express Courier",
+    "rationale": "Standard Mail is selected; click Express Courier before continuing.",
+    "state": "Goal: Select \"Express Courier (2 days)\" shipping and click \"Continue\"\nWindow: \"Checkout — Shipping\" (browser)\nCandidates:\n[0] radio button | label=\"Standard Mail (5-7 days)\" | state=checked | actions=browser_click\n[1] radio button | label=\"Express Courier (2 days)\" | state=unchecked | actions=browser_click\n[2] radio button | label=\"Store Pickup\" | state=unchecked | actions=browser_click\n[3] button | label=\"Continue\" | actions=browser_click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_toggle_radio_already_selected",
+    "category": "toggle_state",
+    "label": "Web checkout shipping: Express Courier already selected -> Continue",
+    "rationale": "Express Courier is already checked, so move straight to clicking Continue.",
+    "state": "Goal: Select \"Express Courier (2 days)\" shipping and click \"Continue\"\nWindow: \"Checkout — Shipping\" (browser)\nCandidates:\n[0] radio button | label=\"Standard Mail (5-7 days)\" | state=unchecked | actions=browser_click\n[1] radio button | label=\"Express Courier (2 days)\" | state=checked | actions=browser_click\n[2] radio button | label=\"Store Pickup\" | state=unchecked | actions=browser_click\n[3] button | label=\"Continue\" | actions=browser_click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "3"}
+  },
+  {
+    "id": "blind_toggle_chain_two_switches",
+    "category": "toggle_state",
+    "label": "GTK4 Privacy switches: skip checked first switch, enable second",
+    "rationale": "Location Services is already checked; File History is still unchecked and must be enabled before Done.",
+    "state": "Goal: Enable \"Location Services\", enable \"File History\", and click \"Done\"\nWindow: \"Privacy — Settings\" (settings)\nCandidates:\n[0] switch | label=\"Location Services\" | state=checked | actions=click\n[1] switch | label=\"File History\" | state=unchecked | actions=click\n[2] switch | label=\"Usage Statistics\" | state=unchecked | actions=click\n[3] push button | label=\"Done\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_dup_table_row_delete",
+    "category": "duplicate_disambig",
+    "label": "Web API keys table: Delete button in Staging CI row",
+    "rationale": "Three identical Delete buttons are disambiguated by their row container; Staging CI is index 1.",
+    "state": "Goal: Delete the \"Staging CI\" key from the table\nWindow: \"API Keys — Console\" (browser)\nCandidates:\n[0] button | label=\"Delete\" | container=\"Row: Production Deploy\" | actions=browser_click\n[1] button | label=\"Delete\" | container=\"Row: Staging CI\" | actions=browser_click\n[2] button | label=\"Delete\" | container=\"Row: Local Dev\" | actions=browser_click\n[3] button | label=\"Create Key\" | actions=browser_click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_dup_settings_reset_section",
+    "category": "duplicate_disambig",
+    "label": "Qt6 settings: Reset to Defaults in Keybindings section",
+    "rationale": "Three Reset to Defaults buttons belong to different sections; Keybindings is index 1.",
+    "state": "Goal: Reset only the \"Keybindings\" section to defaults\nWindow: \"Application Preferences\" (settings)\nCandidates:\n[0] push button | label=\"Reset to Defaults\" | container=\"Appearance\" | actions=click\n[1] push button | label=\"Reset to Defaults\" | container=\"Keybindings\" | actions=click\n[2] push button | label=\"Reset to Defaults\" | container=\"Network\" | actions=click\n[3] push button | label=\"Close\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_dup_blender_modifier_apply",
+    "category": "duplicate_disambig",
+    "label": "Blender Modifier Stack: Apply on Mirror modifier",
+    "rationale": "Two Apply buttons exist for different modifiers; Mirror is index 2.",
+    "state": "Goal: Apply the \"Mirror\" modifier\nWindow: \"Blender — Modifiers\" (app)\nCandidates:\n[0] push button | label=\"Apply\" | container=\"Modifier: Subdivision Surface\" | actions=click\n[1] push button | label=\"Remove\" | container=\"Modifier: Subdivision Surface\" | actions=click\n[2] push button | label=\"Apply\" | container=\"Modifier: Mirror\" | actions=click\n[3] push button | label=\"Remove\" | container=\"Modifier: Mirror\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "2"}
+  },
+  {
+    "id": "blind_dup_checkout_edit_shipping",
+    "category": "duplicate_disambig",
+    "label": "Web order summary: Edit link under Shipping Address",
+    "rationale": "Three Edit links are disambiguated by container; Shipping Address is index 0.",
+    "state": "Goal: Edit the shipping address before placing the order\nWindow: \"Order Review\" (browser)\nCandidates:\n[0] link | label=\"Edit\" | container=\"Shipping Address\" | actions=browser_click\n[1] link | label=\"Edit\" | container=\"Payment Method\" | actions=browser_click\n[2] link | label=\"Edit\" | container=\"Cart Items\" | actions=browser_click\n[3] button | label=\"Place Order\" | actions=browser_click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "0"}
+  },
+  {
+    "id": "blind_dup_electron_card_install",
+    "category": "duplicate_disambig",
+    "label": "Electron extensions list: Install button on Rust Analyzer card",
+    "rationale": "Three Install buttons belong to different extension cards; Rust Analyzer is index 2.",
+    "state": "Goal: Install the \"Rust Analyzer\" extension\nWindow: \"Extensions — Code OSS\" (app)\nCandidates:\n[0] button | label=\"Install\" | container=\"Card: Python Language Server\" | actions=click\n[1] button | label=\"Install\" | container=\"Card: Docker Tools\" | actions=click\n[2] button | label=\"Install\" | container=\"Card: Rust Analyzer\" | actions=click\n[3] button | label=\"Uninstall\" | container=\"Card: GitLens\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "2"}
+  },
+  {
+    "id": "blind_dup_modal_vs_background_close",
+    "category": "duplicate_disambig",
+    "label": "Web page with modal: Close button inside Cookie Preferences dialog",
+    "rationale": "Two Close buttons exist; the Cookie Preferences modal's Close button is index 1, not the Top Banner.",
+    "state": "Goal: Close the \"Cookie Preferences\" modal dialog\nWindow: \"Storefront\" (browser)\nCandidates:\n[0] button | label=\"Close\" | container=\"Top Banner\" | actions=browser_click\n[1] button | label=\"Close\" | container=\"Dialog: Cookie Preferences\" | actions=browser_click\n[2] button | label=\"Accept All\" | container=\"Dialog: Cookie Preferences\" | actions=browser_click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_dis_signup_password_prereq",
+    "category": "disabled_prereq",
+    "label": "Web registration: Register disabled until Password is entered",
+    "rationale": "Register is disabled because Password is still empty; type the pending password first.",
+    "state": "Goal: Enter \"Kestrel!92\" into \"Password\" and click \"Register\"\nWindow: \"Create Account\" (browser)\nPending Text Inputs: password=\"Kestrel!92\"\nCandidates:\n[0] textbox | label=\"Username\" | value=\"kestrel_ops\" | actions=browser_click,browser_type\n[1] textbox | label=\"Password\" | value=\"\" | actions=browser_click,browser_type\n[2] button | label=\"Register\" | state=disabled | actions=browser_click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "type_into_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "type_into_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_dis_delete_confirm_phrase",
+    "category": "disabled_prereq",
+    "label": "Web danger zone: Delete Project disabled until confirmation typed",
+    "rationale": "Delete Project is disabled until the project name archive-2026 is typed into the confirmation box.",
+    "state": "Goal: Type \"archive-2026\" to unlock and click \"Delete Project\"\nWindow: \"Project Settings — Danger Zone\" (browser)\nPending Text Inputs: confirm=\"archive-2026\"\nCandidates:\n[0] textbox | label=\"Type project name to confirm\" | value=\"\" | actions=browser_click,browser_type\n[1] button | label=\"Delete Project\" | state=disabled | actions=browser_click\n[2] button | label=\"Cancel\" | actions=browser_click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "type_into_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "type_into_candidate", "candidate": "0"}
+  },
+  {
+    "id": "blind_dis_wizard_acknowledge_backup",
+    "category": "disabled_prereq",
+    "label": "Qt6 firmware wizard: Flash Firmware disabled until backup checkbox checked",
+    "rationale": "Flash Firmware is disabled until the prerequisite backup acknowledgment checkbox is checked.",
+    "state": "Goal: Acknowledge the backup requirement and flash the firmware\nWindow: \"Device Firmware Updater\" (app)\nCandidates:\n[0] check box | label=\"I have backed up my device data\" | state=unchecked | actions=click\n[1] push button | label=\"Flash Firmware\" | state=disabled | actions=click\n[2] push button | label=\"Back\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "0"}
+  },
+  {
+    "id": "blind_dis_freecad_extrude_disabled",
+    "category": "disabled_prereq",
+    "label": "FreeCAD Part Design: Pad button disabled with no prerequisite -> escalate",
+    "rationale": "Pad is disabled due to an open sketch wire and no prerequisite control is available here; escalate.",
+    "state": "Goal: Click \"Pad\" to extrude the sketch\nWindow: \"FreeCAD — Part Design\" (app)\nStatus: Sketch has open wire; Pad unavailable\nCandidates:\n[0] push button | label=\"Pad\" | state=disabled | actions=click\n[1] push button | label=\"Pocket\" | state=disabled | actions=click\n[2] push button | label=\"Close\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      }
+    },
+    "expected": {"action_kind": "need_system2_vision"}
+  },
+  {
+    "id": "blind_dis_download_generating_escalate",
+    "category": "disabled_prereq",
+    "label": "Web export page: Download Archive disabled while building -> escalate",
+    "rationale": "Download Archive is disabled while the archive is still generating; escalate rather than clicking Cancel Build.",
+    "state": "Goal: Click \"Download Archive\"\nWindow: \"Export Bundle\" (browser)\nStatus: Building archive (62%)...\nCandidates:\n[0] button | label=\"Download Archive\" | state=disabled | actions=browser_click\n[1] button | label=\"Cancel Build\" | actions=browser_click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      }
+    },
+    "expected": {"action_kind": "need_system2_vision"}
+  },
+  {
+    "id": "blind_dis_submit_select_plan_prereq",
+    "category": "disabled_prereq",
+    "label": "Web subscription: Start Subscription disabled until Pro Monthly chosen",
+    "rationale": "Start Subscription is disabled until a plan radio button is selected; click Pro Monthly first.",
+    "state": "Goal: Subscribe to the \"Pro Monthly\" plan and click \"Start Subscription\"\nWindow: \"Choose Plan\" (browser)\nCandidates:\n[0] radio button | label=\"Starter Monthly\" | state=unchecked | actions=browser_click\n[1] radio button | label=\"Pro Monthly\" | state=unchecked | actions=browser_click\n[2] button | label=\"Start Subscription\" | state=disabled | actions=browser_click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_icon_inkscape_align_right",
+    "category": "icon_unlabeled",
+    "label": "Inkscape Align toolbar: icon-only button identified by tooltip",
+    "rationale": "Labels are empty, but candidate 2 has tooltip \"Align right edges\" matching the goal.",
+    "state": "Goal: Align the selected objects along their right edges\nWindow: \"Align and Distribute — Inkscape\" (app)\nCandidates:\n[0] push button | label=\"\" | tooltip=\"Align left edges\" | actions=click\n[1] push button | label=\"\" | tooltip=\"Center on vertical axis\" | actions=click\n[2] push button | label=\"\" | tooltip=\"Align right edges\" | actions=click\n[3] push button | label=\"\" | tooltip=\"Distribute horizontally\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "2"}
+  },
+  {
+    "id": "blind_icon_blender_wireframe_desc",
+    "category": "icon_unlabeled",
+    "label": "Blender viewport shading: icon-only toggle identified by desc",
+    "rationale": "Candidate 0 has desc \"Wireframe viewport shading\", matching the goal.",
+    "state": "Goal: Switch viewport shading to wireframe mode\nWindow: \"Blender — 3D Viewport\" (app)\nCandidates:\n[0] toggle button | label=\"\" | desc=\"Wireframe viewport shading\" | state=unchecked | actions=click\n[1] toggle button | label=\"\" | desc=\"Solid viewport shading\" | state=checked | actions=click\n[2] toggle button | label=\"\" | desc=\"Material Preview shading\" | state=unchecked | actions=click\n[3] toggle button | label=\"\" | desc=\"Rendered viewport shading\" | state=unchecked | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "0"}
+  },
+  {
+    "id": "blind_icon_gimp_zoom_out_symbol",
+    "category": "icon_unlabeled",
+    "label": "Image viewer toolbar: symbol + tooltip for Zoom Out",
+    "rationale": "Candidate 1 shows the minus zoom symbol and Zoom Out tooltip.",
+    "state": "Goal: Zoom out on the image canvas\nWindow: \"Loupe Image Viewer\" (app)\nCandidates:\n[0] push button | label=\"+\" | tooltip=\"Zoom In\" | actions=click\n[1] push button | label=\"−\" | tooltip=\"Zoom Out\" | actions=click\n[2] push button | label=\"1:1\" | tooltip=\"Actual Size\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_icon_browser_reload_tooltip",
+    "category": "icon_unlabeled",
+    "label": "Browser toolbar: icon-only Reload button via tooltip",
+    "rationale": "Refreshing the current web page maps to the icon button with tooltip \"Reload this page\".",
+    "state": "Goal: Refresh the current web page\nWindow: \"Web Browser\" (browser)\nCandidates:\n[0] button | label=\"\" | tooltip=\"Back\" | actions=click\n[1] button | label=\"\" | tooltip=\"Forward\" | actions=click\n[2] button | label=\"\" | tooltip=\"Reload this page\" | actions=click\n[3] button | label=\"\" | tooltip=\"Bookmark this tab\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "2"}
+  },
+  {
+    "id": "blind_icon_unlabeled_toolbar_escalate",
+    "category": "icon_unlabeled",
+    "label": "Unlabeled painting toolbar: no text/tooltip -> escalate to vision",
+    "rationale": "Four toggle buttons have empty labels and no tooltips; vision is required to identify the Eraser icon.",
+    "state": "Goal: Select the Eraser tool from the left toolbar\nWindow: \"Krita — canvas.kra\" (app)\nCandidates:\n[0] toggle button | label=\"\" | bounds=(12,80,32,32) | actions=click\n[1] toggle button | label=\"\" | bounds=(12,116,32,32) | actions=click\n[2] toggle button | label=\"\" | bounds=(12,152,32,32) | actions=click\n[3] toggle button | label=\"\" | bounds=(12,188,32,32) | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      }
+    },
+    "expected": {"action_kind": "need_system2_vision"}
+  },
+  {
+    "id": "blind_icon_unlabeled_canvas_escalate",
+    "category": "icon_unlabeled",
+    "label": "Opaque node editor canvas: target socket not in tree -> escalate",
+    "rationale": "The Principled BSDF Base Color socket is inside an unlabeled canvas panel; vision is required.",
+    "state": "Goal: Click the yellow Base Color socket on the Principled BSDF node\nWindow: \"Blender — Shader Editor\" (app)\nCandidates:\n[0] panel | label=\"\" | bounds=(100,120,640,420) | actions=click\n[1] push button | label=\"\" | bounds=(20,20,28,28) | actions=click\n[2] push button | label=\"\" | bounds=(52,20,28,28) | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      }
+    },
+    "expected": {"action_kind": "need_system2_vision"}
+  },
+  {
+    "id": "blind_i18n_es_export_file",
+    "category": "non_english",
+    "label": "Spanish UI: English goal export -> Exportar",
+    "rationale": "Exportar is Spanish for Export, whereas Abrir is Open and Cerrar is Close.",
+    "state": "Goal: Export the project as a new file\nWindow: \"Gestor de proyectos\" (app)\nCandidates:\n[0] push button | label=\"Abrir\" | actions=click\n[1] push button | label=\"Exportar\" | actions=click\n[2] push button | label=\"Cerrar\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_i18n_de_network_settings",
+    "category": "non_english",
+    "label": "German UI: English goal network -> Netzwerk",
+    "rationale": "Netzwerk is German for Network (Anzeige=Display, Klang=Sound, Energie=Power).",
+    "state": "Goal: Open the Network settings section\nWindow: \"Einstellungen\" (settings)\nCandidates:\n[0] list item | label=\"Anzeige\" | actions=click\n[1] list item | label=\"Netzwerk\" | actions=click\n[2] list item | label=\"Klang\" | actions=click\n[3] list item | label=\"Energie\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_i18n_ja_download_installer",
+    "category": "non_english",
+    "label": "Japanese UI: English goal download -> ダウンロード",
+    "rationale": "ダウンロード means Download (戻る=Back, ヘルプ=Help).",
+    "state": "Goal: Download the installer package\nWindow: \"ダウンロードセンター\" (browser)\nCandidates:\n[0] button | label=\"戻る\" | actions=browser_click\n[1] button | label=\"ダウンロード\" | actions=browser_click\n[2] button | label=\"ヘルプ\" | actions=browser_click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_i18n_ar_save_settings",
+    "category": "non_english",
+    "label": "Arabic UI: English goal save -> حفظ",
+    "rationale": "حفظ means Save in Arabic (إلغاء=Cancel, مساعدة=Help).",
+    "state": "Goal: Save the updated settings\nWindow: \"الإعدادات\" (settings)\nCandidates:\n[0] push button | label=\"إلغاء\" | actions=click\n[1] push button | label=\"حفظ\" | actions=click\n[2] push button | label=\"مساعدة\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_i18n_ar_quoted_next",
+    "category": "non_english",
+    "label": "Arabic wizard: quoted exact label التالي (Next)",
+    "rationale": "Exact quoted Arabic label التالي matches candidate 1.",
+    "state": "Goal: Click \"التالي\" to move to the next step\nWindow: \"معالج الإعداد\" (app)\nCandidates:\n[0] push button | label=\"السابق\" | actions=click\n[1] push button | label=\"التالي\" | actions=click\n[2] push button | label=\"تخطي\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "1"}
+  },
+  {
+    "id": "blind_i18n_ja_privacy_toggle",
+    "category": "non_english",
+    "label": "Japanese settings: enable quoted 自動更新 before 適用",
+    "rationale": "自動更新 (auto-update) is still unchecked, so click candidate 0 before clicking 適用 (Apply).",
+    "state": "Goal: Enable \"自動更新\" and click \"適用\"\nWindow: \"システム設定\" (settings)\nCandidates:\n[0] check box | label=\"自動更新\" | state=unchecked | actions=click\n[1] check box | label=\"通知を表示\" | state=checked | actions=click\n[2] push button | label=\"適用\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "click_candidate", "candidate": "0"}
+  },
+  {
+    "id": "blind_done_export_complete",
+    "category": "done_or_absent",
+    "label": "Qt6 audio editor: export already complete -> done",
+    "rationale": "Status confirms mixdown.wav was exported and saved after step 1; goal is complete.",
+    "state": "Goal: Export the track to \"mixdown.wav\"\nWindow: \"WaveLab Studio\" (app)\nStatus: Export complete: mixdown.wav saved (48 kHz, 24-bit)\nStep History:\n- step 1: clicked \"Export\" via click_candidate (ok=True)\nCandidates:\n[0] push button | label=\"Open Folder\" | actions=click\n[1] push button | label=\"Export Again\" | actions=click\n[2] push button | label=\"Close\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "goal_complete": {
+        "type": "Noul",
+        "question": "Are ALL parts of the Goal already satisfied? Goal: Export the track to \"mixdown.wav\""
+      }
+    },
+    "expected": {"action_kind": "done", "goal_complete": true}
+  },
+  {
+    "id": "blind_done_already_on_target_tab",
+    "category": "done_or_absent",
+    "label": "GTK4 Control Center: Appearance tab already selected -> done",
+    "rationale": "The Appearance tab already has state=selected, so nothing further is needed.",
+    "state": "Goal: Switch to the \"Appearance\" tab\nWindow: \"Control Center\" (settings)\nCandidates:\n[0] page tab | label=\"Wi-Fi\" | actions=click\n[1] page tab | label=\"Bluetooth\" | actions=click\n[2] page tab | label=\"Appearance\" | state=selected | actions=click\n[3] page tab | label=\"Sound\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "done", "candidate": "NONE"}
+  },
+  {
+    "id": "blind_done_all_checkboxes_already_set",
+    "category": "done_or_absent",
+    "label": "Electron preferences: both requested checkboxes already checked -> done",
+    "rationale": "Both Desktop Alerts and Sound Chime are already checked; clicking either would disable it.",
+    "state": "Goal: Enable \"Desktop Alerts\" and enable \"Sound Chime\"\nWindow: \"Chat Preferences\" (app)\nCandidates:\n[0] check box | label=\"Desktop Alerts\" | state=checked | actions=click\n[1] check box | label=\"Sound Chime\" | state=checked | actions=click\n[2] check box | label=\"Mute All\" | state=unchecked | actions=click\n[3] push button | label=\"Reset\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "done", "candidate": "NONE"}
+  },
+  {
+    "id": "blind_absent_missing_button_escalate",
+    "category": "done_or_absent",
+    "label": "FreeCAD toolbar: requested Boolean Union button absent -> escalate",
+    "rationale": "Boolean Union is not among the toolbar candidates; escalate instead of clicking an unrelated tool.",
+    "state": "Goal: Click \"Boolean Union\" to fuse the two solids\nWindow: \"FreeCAD — Part Design\" (app)\nCandidates:\n[0] push button | label=\"New Sketch\" | actions=click\n[1] push button | label=\"Fillet\" | actions=click\n[2] push button | label=\"Chamfer\" | actions=click\n[3] push button | label=\"Draft\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "need_system2_vision", "candidate": "NONE"}
+  },
+  {
+    "id": "blind_absent_wrong_dialog_escalate",
+    "category": "done_or_absent",
+    "label": "Wrong dialog open (About App): target absent -> escalate",
+    "rationale": "The About dialog contains no webhook controls; escalate instead of clicking an unrelated link.",
+    "state": "Goal: Click \"Rotate Webhook Secret\"\nWindow: \"About App\" (app)\nStatus: Version 3.4.1 — MIT License\nCandidates:\n[0] link | label=\"View License\" | actions=click\n[1] link | label=\"Project Website\" | actions=click\n[2] push button | label=\"Copy Version\" | actions=click",
+    "questions": {
+      "action_kind": {
+        "type": "Choice",
+        "question": "Choose the single best next action.",
+        "choices": ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
+      },
+      "candidate": {
+        "type": "Choice",
+        "question": "Target candidate index?",
+        "choices": ["0", "1", "2", "NONE"]
+      }
+    },
+    "expected": {"action_kind": "need_system2_vision", "candidate": "NONE"}
+  },
+  {
+    "id": "blind_absent_locate_none",
+    "category": "done_or_absent",
+    "label": "Terminal Preferences: locate absent Cursor Blink Rate -> NONE",
+    "rationale": "Cursor Blink Rate does not exist among the visible controls; locate must return NONE.",
+    "state": "Goal: Locate \"Cursor Blink Rate\"\nWindow: \"Terminal Profiles\" (terminal)\nCandidates:\n[0] combobox | label=\"Font Family\" | value=\"JetBrains Mono\" | actions=click\n[1] spin button | label=\"Font Size\" | value=\"12\" | actions=click,type\n[2] check box | label=\"Bold is bright\" | state=checked | actions=click\n[3] push button | label=\"Close\" | actions=click",
+    "questions": {
+      "match": {
+        "type": "Choice",
+        "question": "Select the candidate index matching \"Cursor Blink Rate\", or NONE if absent.",
+        "choices": ["0", "1", "2", "3", "NONE"]
+      }
+    },
+    "expected": {"match": "NONE"}
+  }
+]

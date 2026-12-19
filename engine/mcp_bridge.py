@@ -30,6 +30,14 @@ from typing import Any
 from .config import VALID_DECIDER_MODES, load_config, save_config, validate_endpoint_url
 from .cua_loop import SystemOneEngine
 from .decision_models import DecisionRouter, run_decider_benchmark
+from .trace_memory import (
+    DEFAULT_STORE_FILE,
+    MemoryStore,
+    MuscleMemoryController,
+    VALID_MEMORY_MODES,
+    build_desktop_identity,
+    is_valid_recipe_id,
+)
 from .workspace_mgr import (
     CUA_BIN,
     MAIN_SOCKET,
@@ -47,6 +55,8 @@ from .workspace_mgr import (
     sandbox_env,
 )
 
+DEFAULT_MEMORY_MODE = "off"  # switched to "auto" once live replay is validated
+
 BLOCKED_MAIN_TOOLS = {"bring_to_front", "escalate_session"}
 SANDBOX_FOREGROUND_INPUT_TOOLS = {
     "click",
@@ -61,6 +71,7 @@ SANDBOX_FOREGROUND_INPUT_TOOLS = {
     "type_text",
     "press_key",
     "hotkey",
+    "run_steps",
 }
 
 
@@ -300,8 +311,63 @@ def _build_custom_tool_schemas() -> list[dict[str, Any]]:
                     "min_confidence": {"type": "number"},
                     "done_threshold": {"type": "number"},
                     "return_final_screenshot": {"type": "boolean"},
+                    "memory": {
+                        "type": "string",
+                        "enum": list(VALID_MEMORY_MODES),
+                        "description": "Muscle-memory replay cache mode: off (default), auto, record-only, or replay-only.",
+                    },
+                    "allow_destructive_replay": {
+                        "type": "boolean",
+                        "description": "Explicitly opt in to auto-replaying goals containing destructive verbs (default false).",
+                    },
                 },
                 "required": ["goal"],
+            },
+        },
+        {
+            "name": "cua_memory_list",
+            "description": "List learned muscle-memory replay recipes and aggregate hit/time-saved statistics.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "app_id": {"type": "string", "description": "Optional app_id filter."},
+                    "include_quarantined": {"type": "boolean", "description": "Include quarantined recipes (default true)."},
+                    "limit": {"type": "integer", "description": "Max recipes to return (default 100)."},
+                },
+            },
+        },
+        {
+            "name": "cua_memory_inspect",
+            "description": "Inspect a single learned muscle-memory recipe in detail (template, semantic steps, post-conditions, counters).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "recipe_id": {"type": "string", "description": "Recipe ID from cua_memory_list."},
+                },
+                "required": ["recipe_id"],
+            },
+        },
+        {
+            "name": "cua_memory_forget",
+            "description": "Delete a single learned muscle-memory recipe by recipe_id (or by matching goal + app_id).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "recipe_id": {"type": "string", "description": "Recipe ID to forget."},
+                    "goal": {"type": "string", "description": "Optional goal to match if recipe_id is omitted."},
+                    "app_id": {"type": "string", "description": "Optional desktop app_id when forgetting by goal."},
+                },
+            },
+        },
+        {
+            "name": "cua_memory_clear",
+            "description": "Clear learned muscle-memory recipes (all, by app_id, or quarantined_only).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "app_id": {"type": "string", "description": "Optional app_id filter."},
+                    "quarantined_only": {"type": "boolean", "description": "Only remove quarantined recipes (default false)."},
+                },
             },
         },
         {
@@ -367,6 +433,11 @@ class BridgeServer:
         self.sandbox_children: dict[tuple[str, str], McpChild] = {}
         self.router = DecisionRouter()
         self.engine = SystemOneEngine(self.router)
+        try:
+            self.memory_store = MemoryStore()
+        except Exception:
+            self.memory_store = MemoryStore(DEFAULT_STORE_FILE)
+        self.memory = MuscleMemoryController(self.memory_store, default_mode=DEFAULT_MEMORY_MODE)
         self._cleaned = False
 
         # Build alias lookup map if an optional prefix was requested via CLI/env
@@ -449,6 +520,96 @@ class BridgeServer:
         self.cached_tools = augmented
         return {"tools": augmented}
 
+    @classmethod
+    def _sanitize_run_steps(
+        cls,
+        raw_steps: Any,
+        *,
+        is_sandbox: bool,
+    ) -> tuple[list[Any] | None, dict[str, Any] | None]:
+        """
+        Inspect and normalize every nested step inside `run_steps` (supporting
+        both `{tool, args}` and `{<tool>: args}` shorthand forms):
+          - Main desktop (`is_sandbox=False`): reject BLOCKED_MAIN_TOOLS and
+            `delivery_mode='foreground'`, force `delivery_mode='background'` on
+            all input tools, and force `foreground_fallback=False`.
+          - Sandbox (`is_sandbox=True`): default `delivery_mode='foreground'`
+            on every nested input step when not explicitly specified.
+        Returns `(sanitized_steps, error_result)` where `error_result` is non-None
+        if a main-desktop guardrail blocked the call.
+        """
+        if not isinstance(raw_steps, list):
+            return raw_steps, None
+
+        meta_keys = {"expect", "wait_for", "timeout_ms", "delay_ms"}
+        out_steps: list[Any] = []
+        for item in raw_steps:
+            if not isinstance(item, dict):
+                out_steps.append(item)
+                continue
+            step_copy = json.loads(json.dumps(item))
+
+            # Identify canonical {tool, args} or shorthand {<tool>: args}
+            step_tool = ""
+            step_args: dict[str, Any] | None = None
+            shorthand_key: str | None = None
+            if "tool" in step_copy:
+                step_tool = str(step_copy.get("tool") or "").strip()
+                if isinstance(step_copy.get("args"), dict):
+                    step_args = step_copy["args"]
+                else:
+                    step_args = {}
+                    step_copy["args"] = step_args
+            else:
+                for k, v in step_copy.items():
+                    if k not in meta_keys and isinstance(v, dict):
+                        step_tool = str(k).strip()
+                        step_args = v
+                        shorthand_key = k
+                        break
+
+            if not step_tool:
+                out_steps.append(step_copy)
+                continue
+
+            if not is_sandbox:
+                if step_tool in BLOCKED_MAIN_TOOLS:
+                    return None, _text_result(
+                        {
+                            "error": f"Blocked `{step_tool}` inside `run_steps` on the main desktop to avoid disturbing the user's active window/focus.",
+                            "hint": "Use Tier-1 background tools on a silent workspace (`cua_launch_app`), or create a Tier-2 sandbox (`cua_sandbox_create`) for full foreground interaction.",
+                        },
+                        is_error=True,
+                    )
+                if isinstance(step_args, dict) and step_args.get("delivery_mode") == "foreground":
+                    return None, _text_result(
+                        {
+                            "error": "Blocked `delivery_mode='foreground'` inside `run_steps` on the main desktop to protect the user's physical cursor and keyboard.",
+                            "hint": "Use default background mode on Tier 1, or pass `sandbox` for isolated foreground input inside a Tier-2 sandbox.",
+                        },
+                        is_error=True,
+                    )
+                if isinstance(step_args, dict):
+                    if step_tool in SANDBOX_FOREGROUND_INPUT_TOOLS:
+                        step_args["delivery_mode"] = "background"
+                    if "foreground_fallback" in step_args:
+                        step_args["foreground_fallback"] = False
+            else:
+                if isinstance(step_args, dict) and step_tool in SANDBOX_FOREGROUND_INPUT_TOOLS and "delivery_mode" not in step_args:
+                    step_args["delivery_mode"] = "foreground"
+
+            # Recursively check nested run_steps if present
+            if step_tool == "run_steps" and isinstance(step_args, dict) and "steps" in step_args:
+                nested, nested_err = cls._sanitize_run_steps(step_args.get("steps"), is_sandbox=is_sandbox)
+                if nested_err is not None:
+                    return None, nested_err
+                step_args["steps"] = nested
+
+            if shorthand_key is not None and isinstance(step_args, dict):
+                step_copy[shorthand_key] = step_args
+            out_steps.append(step_copy)
+        return out_steps, None
+
     def _call_native(self, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
         args = dict(raw_args or {})
         sandbox = args.pop("sandbox", None)
@@ -461,8 +622,22 @@ class BridgeServer:
             if "session" in accepted_sb and not args.get("session"):
                 args["session"] = self.default_session
             if name in SANDBOX_FOREGROUND_INPUT_TOOLS and "delivery_mode" not in args:
-                if "delivery_mode" in accepted_sb or name in ("click", "type_text", "press_key", "hotkey", "right_click", "double_click", "scroll", "drag", "mouse_drag"):
+                if "delivery_mode" in accepted_sb or name in (
+                    "click",
+                    "type_text",
+                    "press_key",
+                    "hotkey",
+                    "right_click",
+                    "double_click",
+                    "scroll",
+                    "drag",
+                    "mouse_drag",
+                    "run_steps",
+                ):
                     args["delivery_mode"] = "foreground"
+            if name == "run_steps" and "steps" in args:
+                san_steps, _ = self._sanitize_run_steps(args.get("steps"), is_sandbox=True)
+                args["steps"] = san_steps
             child = self._get_sandbox_child(str(sandbox), str(backend or "wayland"))
             resp = child.request("tools/call", {"name": name, "arguments": args})
             return resp.get("result") or _text_result("Empty tool response from sandbox", is_error=True)
@@ -486,6 +661,12 @@ class BridgeServer:
                 is_error=True,
             )
 
+        if name == "run_steps" and "steps" in args:
+            san_steps, block_err = self._sanitize_run_steps(args.get("steps"), is_sandbox=False)
+            if block_err is not None:
+                return block_err
+            args["steps"] = san_steps
+
         if name == "launch_app" and args.get("app"):
             res = launch_isolated_app(str(args["app"]), slot=self.default_slot)
             return _text_result(res, is_error=not res.get("ok"))
@@ -499,9 +680,9 @@ class BridgeServer:
             args["session"] = self.default_session
         if "cursor_id" in accepted and not args.get("cursor_id"):
             args["cursor_id"] = self.default_cursor
-        if "delivery_mode" in accepted and name in SANDBOX_FOREGROUND_INPUT_TOOLS:
+        if ("delivery_mode" in accepted or name == "run_steps") and name in SANDBOX_FOREGROUND_INPUT_TOOLS:
             args["delivery_mode"] = "background"
-        if "foreground_fallback" in accepted:
+        if "foreground_fallback" in accepted or name == "run_steps":
             args["foreground_fallback"] = False
         if name == "start_session" and args.get("session"):
             self.owned_main_sessions.add(str(args["session"]))
@@ -670,8 +851,51 @@ class BridgeServer:
                 return _text_result({"ok": True, "decider": self.router.status()})
 
             if canonical == "cua_act":
-                summary, img = self.engine.act(self._call_native, args)
+                supports_rs = ("run_steps" in self.tool_props) if self.tool_props else True
+                summary, img = self.memory.execute_cua_act(
+                    self._call_native,
+                    self.engine.act,
+                    args,
+                    supports_run_steps=supports_rs,
+                )
                 return _text_result(summary, extra_content=[img] if img else None)
+
+            if canonical == "cua_memory_list":
+                res = self.memory_store.list_recipes(
+                    app_id=args.get("app_id"),
+                    include_quarantined=bool(args.get("include_quarantined", True)),
+                    limit=int(args.get("limit") or 100),
+                )
+                return _text_result(res)
+
+            if canonical == "cua_memory_inspect":
+                rid = str(args.get("recipe_id") or "").strip()
+                if not is_valid_recipe_id(rid):
+                    return _text_result({"ok": False, "error": f"Invalid recipe_id: {rid}"}, is_error=True)
+                rec = self.memory_store.inspect_recipe(rid)
+                if rec is None:
+                    return _text_result({"ok": False, "error": f"Recipe not found: {rid}"}, is_error=True)
+                return _text_result({"ok": True, "recipe": rec})
+
+            if canonical == "cua_memory_forget":
+                rid = str(args.get("recipe_id") or "").strip()
+                if rid and not is_valid_recipe_id(rid):
+                    return _text_result({"ok": False, "error": f"Invalid recipe_id: {rid}"}, is_error=True)
+                if not rid and args.get("goal") and args.get("app_id"):
+                    m = self.memory_store.match(str(args["goal"]), build_desktop_identity(str(args["app_id"])))
+                    if m:
+                        rid = str(m["recipe"]["id"])
+                if not rid:
+                    return _text_result({"ok": False, "error": "Provide recipe_id (or matching goal + app_id)."}, is_error=True)
+                removed = self.memory_store.forget_recipe(rid)
+                return _text_result({"ok": removed, "recipe_id": rid}, is_error=not removed)
+
+            if canonical == "cua_memory_clear":
+                removed = self.memory_store.clear(
+                    app_id=args.get("app_id"),
+                    quarantined_only=bool(args.get("quarantined_only", False)),
+                )
+                return _text_result({"ok": True, "removed": removed})
 
             if canonical == "cua_locate":
                 return _text_result(self.engine.locate(self._call_native, args))

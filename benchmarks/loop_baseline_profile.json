@@ -1,0 +1,672 @@
+{
+  "timestamp": "2026-12-18T15:31:17-0800",
+  "reps": 2,
+  "deciders": [
+    "local-heuristic"
+  ],
+  "scenarios": [
+    "gtk4",
+    "dark_ocr",
+    "qt6",
+    "chrome"
+  ],
+  "rows": {
+    "gtk4:local-heuristic": {
+      "reps": 2,
+      "passed": 2,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 1839.5,
+        "min": 1657,
+        "max": 2022,
+        "mean": 1839.5
+      },
+      "total_wall_ms": {
+        "median": 4231.0,
+        "min": 3539,
+        "max": 4923,
+        "mean": 4231
+      },
+      "decider_ms": {
+        "median": 4.0,
+        "min": 4,
+        "max": 4,
+        "mean": 4
+      },
+      "steps": {
+        "median": 4.0,
+        "min": 4,
+        "max": 4,
+        "mean": 4
+      },
+      "bypass_hits": {
+        "median": 5.0,
+        "min": 5,
+        "max": 5,
+        "mean": 5
+      },
+      "runs": [
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "All 4 goal step(s) executed cleanly (fast-done).",
+          "steps": 4,
+          "bypass_hits": 5,
+          "decider_ms": 4,
+          "ocr_ms": 191,
+          "act_elapsed_ms": 1657,
+          "verify_conf": 0.92,
+          "total_ms": 3539,
+          "phases": {
+            "mcp_spawn_ms": 255,
+            "launch_ms": 610,
+            "act_call_ms": 1657,
+            "verify_call_ms": 1271
+          },
+          "act_timings": {
+            "ax_ms": 93.9,
+            "ax_calls": 3,
+            "shot_ms": 388.9,
+            "shot_calls": 2,
+            "ocr_ms": 213.0,
+            "ocr_calls": 1,
+            "decide_ms": 3.6,
+            "decide_calls": 5,
+            "dispatch_ms": 787.4,
+            "dispatch_calls": 4,
+            "settle_ms": 130.9,
+            "settle_polls": 1,
+            "settle_sleep_ms": 120.2,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 1315.5,
+            "mcp_calls": 10
+          },
+          "verify_timings": {
+            "ax_ms": 125.6,
+            "ax_calls": 3,
+            "shot_ms": 378.0,
+            "shot_calls": 2,
+            "ocr_ms": 724.0,
+            "ocr_calls": 2,
+            "decide_ms": 0.3,
+            "decide_calls": 3,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 40.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 40.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 503.5,
+            "mcp_calls": 5
+          },
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Status: Exported omega-v2 (with-meta)",
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "All 4 goal step(s) executed cleanly (fast-done).",
+          "steps": 4,
+          "bypass_hits": 5,
+          "decider_ms": 4,
+          "ocr_ms": 305,
+          "act_elapsed_ms": 2022,
+          "verify_conf": 0.92,
+          "total_ms": 4923,
+          "phases": {
+            "mcp_spawn_ms": 138,
+            "launch_ms": 516,
+            "act_call_ms": 2022,
+            "verify_call_ms": 2385
+          },
+          "act_timings": {
+            "ax_ms": 211.9,
+            "ax_calls": 3,
+            "shot_ms": 408.8,
+            "shot_calls": 2,
+            "ocr_ms": 327.5,
+            "ocr_calls": 1,
+            "decide_ms": 4.6,
+            "decide_calls": 5,
+            "dispatch_ms": 913.1,
+            "dispatch_calls": 4,
+            "settle_ms": 112.3,
+            "settle_polls": 1,
+            "settle_sleep_ms": 120.2,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 1560.5,
+            "mcp_calls": 10
+          },
+          "verify_timings": {
+            "ax_ms": 139.6,
+            "ax_calls": 3,
+            "shot_ms": 363.6,
+            "shot_calls": 2,
+            "ocr_ms": 1839.5,
+            "ocr_calls": 2,
+            "decide_ms": 0.4,
+            "decide_calls": 3,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 40.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 40.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 503.1,
+            "mcp_calls": 5
+          },
+          "backends_used": [
+            "local-heuristic"
+          ]
+        }
+      ]
+    },
+    "dark_ocr:local-heuristic": {
+      "reps": 2,
+      "passed": 2,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 1767.0,
+        "min": 1749,
+        "max": 1785,
+        "mean": 1767
+      },
+      "total_wall_ms": {
+        "median": 2940.0,
+        "min": 2928,
+        "max": 2952,
+        "mean": 2940
+      },
+      "decider_ms": {
+        "median": 1.5,
+        "min": 1,
+        "max": 2,
+        "mean": 1.5
+      },
+      "steps": {
+        "median": 1.0,
+        "min": 1,
+        "max": 1,
+        "mean": 1
+      },
+      "bypass_hits": {
+        "median": 1.0,
+        "min": 1,
+        "max": 1,
+        "mean": 1
+      },
+      "runs": [
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Render Active",
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "All 1 goal step(s) executed cleanly (fast-done).",
+          "steps": 1,
+          "bypass_hits": 1,
+          "decider_ms": 1,
+          "ocr_ms": 333,
+          "act_elapsed_ms": 1749,
+          "verify_conf": 0.92,
+          "total_ms": 2952,
+          "phases": {
+            "mcp_spawn_ms": 135,
+            "launch_ms": 508,
+            "act_call_ms": 1750,
+            "verify_call_ms": 694
+          },
+          "act_timings": {
+            "ax_ms": 493.5,
+            "ax_calls": 1,
+            "shot_ms": 159.6,
+            "shot_calls": 1,
+            "ocr_ms": 342.3,
+            "ocr_calls": 1,
+            "decide_ms": 1.4,
+            "decide_calls": 1,
+            "dispatch_ms": 719.1,
+            "dispatch_calls": 1,
+            "settle_ms": 30.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 30.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 1371.7,
+            "mcp_calls": 3
+          },
+          "verify_timings": {
+            "ax_ms": 0.0,
+            "ax_calls": 0,
+            "shot_ms": 211.2,
+            "shot_calls": 1,
+            "ocr_ms": 478.4,
+            "ocr_calls": 1,
+            "decide_ms": 0.1,
+            "decide_calls": 1,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 0.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 211.2,
+            "mcp_calls": 1
+          },
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "Render Active",
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "All 1 goal step(s) executed cleanly (fast-done).",
+          "steps": 1,
+          "bypass_hits": 1,
+          "decider_ms": 2,
+          "ocr_ms": 345,
+          "act_elapsed_ms": 1785,
+          "verify_conf": 0.92,
+          "total_ms": 2928,
+          "phases": {
+            "mcp_spawn_ms": 157,
+            "launch_ms": 528,
+            "act_call_ms": 1801,
+            "verify_call_ms": 599
+          },
+          "act_timings": {
+            "ax_ms": 517.0,
+            "ax_calls": 1,
+            "shot_ms": 176.2,
+            "shot_calls": 1,
+            "ocr_ms": 354.7,
+            "ocr_calls": 1,
+            "decide_ms": 1.6,
+            "decide_calls": 1,
+            "dispatch_ms": 704.5,
+            "dispatch_calls": 1,
+            "settle_ms": 30.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 30.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 1397.6,
+            "mcp_calls": 3
+          },
+          "verify_timings": {
+            "ax_ms": 0.0,
+            "ax_calls": 0,
+            "shot_ms": 242.9,
+            "shot_calls": 1,
+            "ocr_ms": 354.5,
+            "ocr_calls": 1,
+            "decide_ms": 0.1,
+            "decide_calls": 1,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 0.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 242.9,
+            "mcp_calls": 1
+          },
+          "backends_used": [
+            "local-heuristic"
+          ]
+        }
+      ]
+    },
+    "qt6:local-heuristic": {
+      "reps": 2,
+      "passed": 2,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 3035.0,
+        "min": 3006,
+        "max": 3064,
+        "mean": 3035
+      },
+      "total_wall_ms": {
+        "median": 4547.0,
+        "min": 4507,
+        "max": 4587,
+        "mean": 4547
+      },
+      "decider_ms": {
+        "median": 2.0,
+        "min": 2,
+        "max": 2,
+        "mean": 2
+      },
+      "steps": {
+        "median": 2.0,
+        "min": 2,
+        "max": 2,
+        "mean": 2
+      },
+      "bypass_hits": {
+        "median": 2.0,
+        "min": 2,
+        "max": 2,
+        "mean": 2
+      },
+      "runs": [
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "All 2 goal step(s) executed cleanly (fast-done).",
+          "steps": 2,
+          "bypass_hits": 2,
+          "decider_ms": 2,
+          "ocr_ms": 673,
+          "act_elapsed_ms": 3064,
+          "verify_conf": 0.88,
+          "total_ms": 4587,
+          "phases": {
+            "mcp_spawn_ms": 134,
+            "sandbox_create_ms": 740,
+            "launch_ms": 405,
+            "window_poll_ms": 41,
+            "act_call_ms": 3064,
+            "verify_call_ms": 337
+          },
+          "act_timings": {
+            "ax_ms": 470.4,
+            "ax_calls": 1,
+            "shot_ms": 81.1,
+            "shot_calls": 2,
+            "ocr_ms": 690.4,
+            "ocr_calls": 2,
+            "decide_ms": 2.0,
+            "decide_calls": 2,
+            "dispatch_ms": 1749.6,
+            "dispatch_calls": 2,
+            "settle_ms": 65.1,
+            "settle_polls": 0,
+            "settle_sleep_ms": 65.1,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 2301.1,
+            "mcp_calls": 6
+          },
+          "verify_timings": {
+            "ax_ms": 0.0,
+            "ax_calls": 0,
+            "shot_ms": 8.4,
+            "shot_calls": 1,
+            "ocr_ms": 327.4,
+            "ocr_calls": 1,
+            "decide_ms": 0.1,
+            "decide_calls": 1,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 0.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 8.4,
+            "mcp_calls": 1
+          },
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "All 2 goal step(s) executed cleanly (fast-done).",
+          "steps": 2,
+          "bypass_hits": 2,
+          "decider_ms": 2,
+          "ocr_ms": 644,
+          "act_elapsed_ms": 3006,
+          "verify_conf": 0.88,
+          "total_ms": 4507,
+          "phases": {
+            "mcp_spawn_ms": 123,
+            "sandbox_create_ms": 743,
+            "launch_ms": 386,
+            "window_poll_ms": 42,
+            "act_call_ms": 3007,
+            "verify_call_ms": 329
+          },
+          "act_timings": {
+            "ax_ms": 466.4,
+            "ax_calls": 1,
+            "shot_ms": 50.8,
+            "shot_calls": 2,
+            "ocr_ms": 654.8,
+            "ocr_calls": 2,
+            "decide_ms": 2.0,
+            "decide_calls": 2,
+            "dispatch_ms": 1764.7,
+            "dispatch_calls": 2,
+            "settle_ms": 65.1,
+            "settle_polls": 0,
+            "settle_sleep_ms": 65.1,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 2281.9,
+            "mcp_calls": 6
+          },
+          "verify_timings": {
+            "ax_ms": 0.0,
+            "ax_calls": 0,
+            "shot_ms": 9.7,
+            "shot_calls": 1,
+            "ocr_ms": 318.4,
+            "ocr_calls": 1,
+            "decide_ms": 0.1,
+            "decide_calls": 1,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 0.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 9.7,
+            "mcp_calls": 1
+          },
+          "backends_used": [
+            "local-heuristic"
+          ]
+        }
+      ]
+    },
+    "chrome:local-heuristic": {
+      "reps": 2,
+      "passed": 2,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 1480.0,
+        "min": 1410,
+        "max": 1550,
+        "mean": 1480
+      },
+      "total_wall_ms": {
+        "median": 3639.0,
+        "min": 3576,
+        "max": 3702,
+        "mean": 3639
+      },
+      "decider_ms": {
+        "median": 11.0,
+        "min": 9,
+        "max": 13,
+        "mean": 11
+      },
+      "steps": {
+        "median": 6.0,
+        "min": 6,
+        "max": 6,
+        "mean": 6
+      },
+      "bypass_hits": {
+        "median": 6.0,
+        "min": 6,
+        "max": 6,
+        "mean": 6
+      },
+      "runs": [
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Critical",
+            "notify": true
+          },
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "All 6 goal step(s) executed cleanly (fast-done).",
+          "steps": 6,
+          "bypass_hits": 6,
+          "decider_ms": 9,
+          "act_elapsed_ms": 1410,
+          "verify_conf": 0.88,
+          "total_ms": 3702,
+          "phases": {
+            "mcp_spawn_ms": 132,
+            "launch_ms": 1930,
+            "pre_act_sleep_ms": 250,
+            "act_call_ms": 1410,
+            "pre_verify_sleep_ms": 100,
+            "verify_call_ms": 12
+          },
+          "act_timings": {
+            "ax_ms": 60.4,
+            "ax_calls": 6,
+            "shot_ms": 0.0,
+            "shot_calls": 0,
+            "ocr_ms": 0.0,
+            "ocr_calls": 0,
+            "decide_ms": 8.8,
+            "decide_calls": 6,
+            "dispatch_ms": 1177.3,
+            "dispatch_calls": 6,
+            "settle_ms": 155.3,
+            "settle_polls": 0,
+            "settle_sleep_ms": 155.3,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 1237.5,
+            "mcp_calls": 12
+          },
+          "verify_timings": {
+            "ax_ms": 10.3,
+            "ax_calls": 1,
+            "shot_ms": 0.0,
+            "shot_calls": 0,
+            "ocr_ms": 0.0,
+            "ocr_calls": 0,
+            "decide_ms": 0.1,
+            "decide_calls": 1,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 0.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 10.3,
+            "mcp_calls": 1
+          },
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "ground_truth_ok": true,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Critical",
+            "notify": true
+          },
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "All 6 goal step(s) executed cleanly (fast-done).",
+          "steps": 6,
+          "bypass_hits": 6,
+          "decider_ms": 13,
+          "act_elapsed_ms": 1550,
+          "verify_conf": 0.88,
+          "total_ms": 3576,
+          "phases": {
+            "mcp_spawn_ms": 125,
+            "launch_ms": 1665,
+            "pre_act_sleep_ms": 250,
+            "act_call_ms": 1550,
+            "pre_verify_sleep_ms": 100,
+            "verify_call_ms": 11
+          },
+          "act_timings": {
+            "ax_ms": 122.9,
+            "ax_calls": 6,
+            "shot_ms": 0.0,
+            "shot_calls": 0,
+            "ocr_ms": 0.0,
+            "ocr_calls": 0,
+            "decide_ms": 13.7,
+            "decide_calls": 6,
+            "dispatch_ms": 1250.7,
+            "dispatch_calls": 6,
+            "settle_ms": 155.4,
+            "settle_polls": 0,
+            "settle_sleep_ms": 155.4,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 1373.5,
+            "mcp_calls": 12
+          },
+          "verify_timings": {
+            "ax_ms": 9.6,
+            "ax_calls": 1,
+            "shot_ms": 0.0,
+            "shot_calls": 0,
+            "ocr_ms": 0.0,
+            "ocr_calls": 0,
+            "decide_ms": 0.1,
+            "decide_calls": 1,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 0.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 9.6,
+            "mcp_calls": 1
+          },
+          "backends_used": [
+            "local-heuristic"
+          ]
+        }
+      ]
+    }
+  },
+  "focus_invariant": {
+    "activewindow_unchanged": false,
+    "monitors_active_ws_unchanged": true,
+    "cursorpos_unchanged": false
+  }
+}

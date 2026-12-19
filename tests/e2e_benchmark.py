@@ -413,13 +413,18 @@ class LocalFormServer:
 
 def run_gtk4_case(decider_mode: str, slot: str, script_path: str, td: Path, extra_env: dict[str, str] | None = None) -> dict[str, Any]:
     res_file = td / f"gtk4_{slot}_{time.time_ns()}.txt"
+    t_spawn = time.perf_counter()
     cli = McpClient(extra_env=extra_env)
+    mcp_spawn_ms = round((time.perf_counter() - t_spawn) * 1000)
     t0 = time.perf_counter()
     try:
+        t_launch = time.perf_counter()
         launched = cli.call("cua_launch_app", {"app": f"python3 {script_path} {res_file}", "slot": slot})["structuredContent"]
+        launch_ms = round((time.perf_counter() - t_launch) * 1000)
         if not launched.get("ok") or not launched.get("pid") or not launched.get("window_id"):
             return {"decider": decider_mode, "ok": False, "error": f"launch failed: {launched}", "total_ms": round((time.perf_counter() - t0) * 1000)}
         pid, wid = launched["pid"], launched["window_id"]
+        t_act = time.perf_counter()
         act_res = cli.call(
             "cua_act",
             {
@@ -432,6 +437,8 @@ def run_gtk4_case(decider_mode: str, slot: str, script_path: str, td: Path, extr
                 "return_final_screenshot": False,
             },
         )["structuredContent"]
+        act_call_ms = round((time.perf_counter() - t_act) * 1000)
+        t_ver = time.perf_counter()
         ver_res = cli.call(
             "cua_verify",
             {
@@ -441,6 +448,7 @@ def run_gtk4_case(decider_mode: str, slot: str, script_path: str, td: Path, extr
                 "condition": 'Status shows "Exported omega-v2 (with-meta)"',
             },
         )["structuredContent"]
+        verify_call_ms = round((time.perf_counter() - t_ver) * 1000)
         gt_txt = res_file.read_text(encoding="utf-8").strip() if res_file.exists() else ""
         gt_ok = gt_txt == "Status: Exported omega-v2 (with-meta)"
         verify_ok = bool(ver_res.get("verified"))
@@ -451,6 +459,7 @@ def run_gtk4_case(decider_mode: str, slot: str, script_path: str, td: Path, extr
             "ground_truth_text": gt_txt,
             "verify_ok": verify_ok,
             "act_status": act_res.get("status"),
+            "act_reason": act_res.get("reason"),
             "steps": act_res.get("steps_executed"),
             "bypass_hits": act_res.get("bypass_hits"),
             "decider_ms": act_res.get("total_decider_ms"),
@@ -458,6 +467,14 @@ def run_gtk4_case(decider_mode: str, slot: str, script_path: str, td: Path, extr
             "act_elapsed_ms": act_res.get("elapsed_ms"),
             "verify_conf": ver_res.get("confidence"),
             "total_ms": round((time.perf_counter() - t0) * 1000),
+            "phases": {
+                "mcp_spawn_ms": mcp_spawn_ms,
+                "launch_ms": launch_ms,
+                "act_call_ms": act_call_ms,
+                "verify_call_ms": verify_call_ms,
+            },
+            "act_timings": act_res.get("timings"),
+            "verify_timings": ver_res.get("timings"),
             "backends_used": act_res.get("backends_used"),
         }
     except Exception as exc:
@@ -472,16 +489,23 @@ def run_gtk4_case(decider_mode: str, slot: str, script_path: str, td: Path, extr
 
 def run_qt6_sandbox_case(decider_mode: str, script_path: str, sb_name: str, td: Path, extra_env: dict[str, str] | None = None) -> dict[str, Any]:
     res_file = td / f"qt6_{sb_name}_{time.time_ns()}.txt"
+    t_spawn = time.perf_counter()
     cli = McpClient(extra_env=extra_env)
+    mcp_spawn_ms = round((time.perf_counter() - t_spawn) * 1000)
     t0 = time.perf_counter()
     try:
+        t_sb = time.perf_counter()
         cli.call("cua_sandbox_create", {"name": sb_name, "width": 960, "height": 640})
+        sandbox_create_ms = round((time.perf_counter() - t_sb) * 1000)
+        t_launch = time.perf_counter()
         launched = cli.call("cua_launch_app", {"app": f"python3 {script_path} {res_file}", "sandbox": sb_name})["structuredContent"]
+        launch_ms = round((time.perf_counter() - t_launch) * 1000)
         if not launched.get("ok") or not launched.get("pid"):
             return {"decider": decider_mode, "ok": False, "error": f"launch failed: {launched}", "total_ms": round((time.perf_counter() - t0) * 1000)}
         pid = launched["pid"]
+        t_poll = time.perf_counter()
         wid = None
-        for _ in range(30):
+        for _ in range(80):
             lw = cli.call("list_windows", {"sandbox": sb_name})["structuredContent"]
             for w in lw.get("windows", []):
                 if int(w.get("pid", -1)) == int(pid):
@@ -489,9 +513,11 @@ def run_qt6_sandbox_case(decider_mode: str, script_path: str, sb_name: str, td: 
                     break
             if wid is not None:
                 break
-            time.sleep(0.05)
+            time.sleep(0.015)
+        window_poll_ms = round((time.perf_counter() - t_poll) * 1000)
         if wid is None:
             return {"decider": decider_mode, "ok": False, "error": "Qt6 window_id not found", "total_ms": round((time.perf_counter() - t0) * 1000)}
+        t_act = time.perf_counter()
         act_res = cli.call(
             "cua_act",
             {
@@ -505,6 +531,8 @@ def run_qt6_sandbox_case(decider_mode: str, script_path: str, sb_name: str, td: 
                 "return_final_screenshot": False,
             },
         )["structuredContent"]
+        act_call_ms = round((time.perf_counter() - t_act) * 1000)
+        t_ver = time.perf_counter()
         ver_res = cli.call(
             "cua_verify",
             {
@@ -515,6 +543,7 @@ def run_qt6_sandbox_case(decider_mode: str, script_path: str, sb_name: str, td: 
                 "condition": 'State shows "Applied qt-sandbox-ok"',
             },
         )["structuredContent"]
+        verify_call_ms = round((time.perf_counter() - t_ver) * 1000)
         gt_txt = res_file.read_text(encoding="utf-8").strip() if res_file.exists() else ""
         gt_ok = gt_txt == "State: Applied qt-sandbox-ok"
         verify_ok = bool(ver_res.get("verified"))
@@ -525,6 +554,7 @@ def run_qt6_sandbox_case(decider_mode: str, script_path: str, sb_name: str, td: 
             "ground_truth_text": gt_txt,
             "verify_ok": verify_ok,
             "act_status": act_res.get("status"),
+            "act_reason": act_res.get("reason"),
             "steps": act_res.get("steps_executed"),
             "bypass_hits": act_res.get("bypass_hits"),
             "decider_ms": act_res.get("total_decider_ms"),
@@ -532,6 +562,16 @@ def run_qt6_sandbox_case(decider_mode: str, script_path: str, sb_name: str, td: 
             "act_elapsed_ms": act_res.get("elapsed_ms"),
             "verify_conf": ver_res.get("confidence"),
             "total_ms": round((time.perf_counter() - t0) * 1000),
+            "phases": {
+                "mcp_spawn_ms": mcp_spawn_ms,
+                "sandbox_create_ms": sandbox_create_ms,
+                "launch_ms": launch_ms,
+                "window_poll_ms": window_poll_ms,
+                "act_call_ms": act_call_ms,
+                "verify_call_ms": verify_call_ms,
+            },
+            "act_timings": act_res.get("timings"),
+            "verify_timings": ver_res.get("timings"),
             "backends_used": act_res.get("backends_used"),
         }
     except Exception as exc:
@@ -546,13 +586,18 @@ def run_qt6_sandbox_case(decider_mode: str, script_path: str, sb_name: str, td: 
 
 def run_dark_canvas_ocr_case(decider_mode: str, script_path: str, slot: str, td: Path, extra_env: dict[str, str] | None = None) -> dict[str, Any]:
     res_file = td / f"canvas_{slot}_{time.time_ns()}.txt"
+    t_spawn = time.perf_counter()
     cli = McpClient(extra_env=extra_env)
+    mcp_spawn_ms = round((time.perf_counter() - t_spawn) * 1000)
     t0 = time.perf_counter()
     try:
+        t_launch = time.perf_counter()
         launched = cli.call("cua_launch_app", {"app": f"python3 {script_path} {res_file}", "slot": slot})["structuredContent"]
+        launch_ms = round((time.perf_counter() - t_launch) * 1000)
         if not launched.get("ok") or not launched.get("pid") or not launched.get("window_id"):
             return {"decider": decider_mode, "ok": False, "error": f"launch failed: {launched}", "total_ms": round((time.perf_counter() - t0) * 1000)}
         pid, wid = launched["pid"], launched["window_id"]
+        t_act = time.perf_counter()
         act_res = cli.call(
             "cua_act",
             {
@@ -565,6 +610,8 @@ def run_dark_canvas_ocr_case(decider_mode: str, script_path: str, slot: str, td:
                 "return_final_screenshot": False,
             },
         )["structuredContent"]
+        act_call_ms = round((time.perf_counter() - t_act) * 1000)
+        t_ver = time.perf_counter()
         ver_res = cli.call(
             "cua_verify",
             {
@@ -575,6 +622,7 @@ def run_dark_canvas_ocr_case(decider_mode: str, script_path: str, slot: str, td:
                 "condition": 'Viewport status text says "Render Active"',
             },
         )["structuredContent"]
+        verify_call_ms = round((time.perf_counter() - t_ver) * 1000)
         gt_txt = res_file.read_text(encoding="utf-8").strip() if res_file.exists() else ""
         gt_ok = gt_txt == "Render Active"
         verify_ok = bool(ver_res.get("verified"))
@@ -585,6 +633,7 @@ def run_dark_canvas_ocr_case(decider_mode: str, script_path: str, slot: str, td:
             "ground_truth_text": gt_txt,
             "verify_ok": verify_ok,
             "act_status": act_res.get("status"),
+            "act_reason": act_res.get("reason"),
             "steps": act_res.get("steps_executed"),
             "bypass_hits": act_res.get("bypass_hits"),
             "decider_ms": act_res.get("total_decider_ms"),
@@ -592,6 +641,14 @@ def run_dark_canvas_ocr_case(decider_mode: str, script_path: str, slot: str, td:
             "act_elapsed_ms": act_res.get("elapsed_ms"),
             "verify_conf": ver_res.get("confidence"),
             "total_ms": round((time.perf_counter() - t0) * 1000),
+            "phases": {
+                "mcp_spawn_ms": mcp_spawn_ms,
+                "launch_ms": launch_ms,
+                "act_call_ms": act_call_ms,
+                "verify_call_ms": verify_call_ms,
+            },
+            "act_timings": act_res.get("timings"),
+            "verify_timings": ver_res.get("timings"),
             "backends_used": act_res.get("backends_used"),
         }
     except Exception as exc:
@@ -606,17 +663,38 @@ def run_dark_canvas_ocr_case(decider_mode: str, script_path: str, slot: str, td:
 
 def run_chrome_form_case(decider_mode: str, sb_name: str, extra_env: dict[str, str] | None = None) -> dict[str, Any]:
     """Reproducible Google Chrome 6-step form benchmark on a local 127.0.0.1 ephemeral server."""
+    t_spawn = time.perf_counter()
     cli = McpClient(extra_env=extra_env)
+    mcp_spawn_ms = round((time.perf_counter() - t_spawn) * 1000)
     t0 = time.perf_counter()
     with LocalFormServer() as srv:
         try:
+            t_launch = time.perf_counter()
             br_res = cli.call("cua_launch_browser", {"sandbox": sb_name, "url": srv.url})
+            launch_ms = round((time.perf_counter() - t_launch) * 1000)
             br = br_res.get("structuredContent") or {}
             if br_res.get("isError") or not br.get("ok"):
                 return {"decider": decider_mode, "ok": False, "error": f"cua_launch_browser failed: {br}", "total_ms": round((time.perf_counter() - t0) * 1000)}
             tid, tab_id = br["target_id"], br["tab_id"]
-            # Wait briefly for initial DOM paint
-            time.sleep(0.25)
+            # Tight readiness poll instead of fixed 250ms sleep
+            t_ready = time.perf_counter()
+            for _ in range(60):
+                bs = cli.call(
+                    "get_browser_state",
+                    {
+                        "sandbox": sb_name,
+                        "target_id": tid,
+                        "tab_id": tab_id,
+                        "snapshot_format": "semantic_v2",
+                        "include_screenshot": False,
+                    },
+                )
+                bst = bs.get("structuredContent") or {}
+                if bst.get("action_refs") or bst.get("interactive_elements") or bst.get("elements") or bst.get("snapshot"):
+                    break
+                time.sleep(0.015)
+            ready_poll_ms = round((time.perf_counter() - t_ready) * 1000)
+            t_act = time.perf_counter()
             act_res = cli.call(
                 "cua_act",
                 {
@@ -634,7 +712,8 @@ def run_chrome_form_case(decider_mode: str, sb_name: str, extra_env: dict[str, s
                     "return_final_screenshot": False,
                 },
             )["structuredContent"]
-            time.sleep(0.1)
+            act_call_ms = round((time.perf_counter() - t_act) * 1000)
+            t_ver = time.perf_counter()
             ver_res = cli.call(
                 "cua_verify",
                 {
@@ -645,6 +724,7 @@ def run_chrome_form_case(decider_mode: str, sb_name: str, extra_env: dict[str, s
                     "condition": 'Banner shows "Created #421: Fix frame-clock repaint (Critical, devops-bot)"',
                 },
             )["structuredContent"]
+            verify_call_ms = round((time.perf_counter() - t_ver) * 1000)
             sub = srv.last_submission()
             gt_ok = (
                 sub is not None
@@ -661,12 +741,22 @@ def run_chrome_form_case(decider_mode: str, sb_name: str, extra_env: dict[str, s
                 "ground_truth_submission": sub,
                 "verify_ok": verify_ok,
                 "act_status": act_res.get("status"),
+                "act_reason": act_res.get("reason"),
                 "steps": act_res.get("steps_executed"),
                 "bypass_hits": act_res.get("bypass_hits"),
                 "decider_ms": act_res.get("total_decider_ms"),
                 "act_elapsed_ms": act_res.get("elapsed_ms"),
                 "verify_conf": ver_res.get("confidence"),
                 "total_ms": round((time.perf_counter() - t0) * 1000),
+                "phases": {
+                    "mcp_spawn_ms": mcp_spawn_ms,
+                    "launch_ms": launch_ms,
+                    "ready_poll_ms": ready_poll_ms,
+                    "act_call_ms": act_call_ms,
+                    "verify_call_ms": verify_call_ms,
+                },
+                "act_timings": act_res.get("timings"),
+                "verify_timings": ver_res.get("timings"),
                 "backends_used": act_res.get("backends_used"),
             }
         except Exception as exc:
