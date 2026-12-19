@@ -16,13 +16,24 @@ import hashlib
 import json
 import re
 import time
+from collections import OrderedDict
 from typing import Any, Callable
 
 from .config import load_config
-from .decision_models import DecisionError, DecisionRouter, _clause_already_satisfied, _parse_serialized_state, _split_goal_clauses
+from .load import scaled_ms
+from .decision_models import (
+    DecisionError,
+    DecisionRouter,
+    _clause_already_satisfied,
+    _extract_field_and_value,
+    _parse_serialized_state,
+    _split_goal_clauses,
+    _status_has_unnegated_error,
+)
 from .perception import (
     extract_markdown_widget_roles,
     extract_png_from_mcp_result,
+    escape_field,
     format_candidate_line,
     ocr_png_phrases,
     parse_ax_elements,
@@ -40,6 +51,46 @@ TEXT_ONLY_ROLES = {"text", "text box", "entry", "password text", "spin button", 
 CHECK_ROLES = {"check box", "checkbox", "toggle button", "switch", "radio button"}
 TAB_ROLES = {"page tab", "tab"}
 BUTTON_ROLES = {"push button", "button", "link", "menu item"}
+
+# Roles whose labels may carry visible error / validation text after an action.
+_MESSAGE_ROLES = {"alert", "status", "status bar", "label", "static", "heading", "paragraph", "banner", "note", "message", "document"}
+# Labels of typed fields that usually open autocomplete popups / re-layout while typing.
+_AUTOCOMPLETE_LABEL_RE = re.compile(r"\b(search|find|filter|address|url|location|autocomplete|suggest|lookup|combo)\b", re.IGNORECASE)
+
+# Upper bound for per-window / per-session bookkeeping kept by the engine.
+_WINDOW_STATE_MAX = 128
+# A window whose AX tree reads empty/degraded this many times in a row is treated as AX-less; it is
+# still re-probed every _AX_REPROBE_EVERY observations so one bad read is never permanent.
+_AX_EMPTY_STREAK_TO_DEGRADE = 3
+_AX_REPROBE_EVERY = 4
+
+
+class _BoundedMap(OrderedDict):
+    """Insertion/recency bounded dict (LRU) for per-window engine state."""
+
+    def __init__(self, max_entries: int = _WINDOW_STATE_MAX) -> None:
+        super().__init__()
+        self._max = max_entries
+
+    def __setitem__(self, key: Any, value: Any) -> None:
+        if key in self:
+            self.move_to_end(key)
+        super().__setitem__(key, value)
+        while len(self) > self._max:
+            self.popitem(last=False)
+
+
+# Driver step phases / codes that mean the step was refused BEFORE anything was delivered to the app.
+_PRE_EXEC_PHASES = frozenset({"validate", "validation", "resolve", "resolution", "find", "target", "precheck", "lookup"})
+_PRE_EXEC_CODES = frozenset({"invalid_batch", "stale_element_token", "element_token_stale", "stale_snapshot", "screenshot_context_missing", "element_not_found", "blocked"})
+# Driver refusals that name why NOTHING was delivered (a stale token / snapshot / geometry, a missing, hidden or
+# occluded target, an unavailable route). Matched on the failing step's own code and message, never on app text.
+_PRE_EXEC_STEP_MARKERS = (
+    "stale", "not_found", "not found", "occluded", "unavailable", "mismatch", "outside", "target_changed",
+    "not_visible", "not visible", "no current snapshot", "has not been read", "bounds_unavailable", "invalid", "blocked",
+    "screenshot_context_missing", "no such",
+)
+_PRE_EXEC_TEXT = ("blocked", "unknown tool", "no such tool", "invalid", "stale", "not found", "no such", "does not match", "has not been read", "refresh list_windows")
 
 
 class _PhaseTimer:
@@ -100,10 +151,30 @@ class SystemOneEngine:
 
     def __init__(self, router: DecisionRouter | None = None):
         self.router = router or DecisionRouter()
-        self._ax_degraded_windows: set[tuple[str, int, int]] = set()
-        self._win_meta: dict[tuple[str, int, int], tuple[str, str]] = {}
-        self._last_ocr_hash: dict[tuple[str, int, int], str] = {}
+        # All per-window state is LRU-bounded and can be dropped with forget_window/forget_sandbox.
+        self._ax_state: _BoundedMap = _BoundedMap()
+        self._win_meta: _BoundedMap = _BoundedMap()
+        self._last_ocr_hash: _BoundedMap = _BoundedMap()
         warm_ocr_engine()
+
+    # -- per-window state helpers -------------------------------------------------
+    def forget_window(self, sandbox: str, pid: int, window_id: int) -> None:
+        key = (str(sandbox or "main"), int(pid), int(window_id))
+        for m in (self._ax_state, self._win_meta, self._last_ocr_hash):
+            m.pop(key, None)
+
+    def forget_sandbox(self, sandbox: str) -> None:
+        sb = str(sandbox or "main")
+        for m in (self._ax_state, self._win_meta, self._last_ocr_hash):
+            for k in [k for k in m if k[0] == sb]:
+                m.pop(k, None)
+
+    def _ax_meta(self, win_key: tuple[str, int, int]) -> dict[str, Any]:
+        meta = self._ax_state.get(win_key)
+        if meta is None:
+            meta = {"seen": False, "empty": 0, "skips": 0, "degraded": False}
+            self._ax_state[win_key] = meta
+        return meta
 
     @staticmethod
     def _err_text(res: dict[str, Any]) -> str:
@@ -129,6 +200,10 @@ class SystemOneEngine:
             if (m.group(1) or m.group(2))
         ]
 
+    @staticmethod
+    def _toks(text: str) -> set[str]:
+        return set(re.findall(r"[a-z0-9]{2,}", (text or "").lower().replace("_", " ").replace("-", " ")))
+
     @classmethod
     def _resolve_text_for_candidate(
         cls,
@@ -137,77 +212,141 @@ class SystemOneEngine:
         text_map: dict[str, str],
         goal: str,
         text_key_hint: str | None = None,
+        all_cands: list[dict[str, Any]] | None = None,
     ) -> tuple[str | None, str | None]:
-        """Match the best pending text_inputs (key, value) to a target textbox or combobox."""
+        """
+        Match a pending text_inputs (key, value) to a target textbox or combobox, but ONLY on
+        positive evidence: the control's label matches the key, or a goal clause pairs the
+        value/key with this control's label, or (for a control with no accessible name at all)
+        a clause names a field that no labelled control carries and this is the one nameless
+        text control. There is no "only one left" shortcut and no fallback to already-used text.
+        Returns (None, None) when nothing has affinity.
+        """
         label_low = str((cand or {}).get("label") or "").strip().lower()
-        label_toks = {w for w in re.findall(r"[a-z0-9]{2,}", label_low)}
+        label_toks = cls._toks(label_low)
         clauses = _split_goal_clauses(goal) if goal else []
 
-        if remaining_texts:
-            if len(remaining_texts) == 1:
-                k, v = next(iter(remaining_texts.items()))
-                return k, v
-            best_k: str | None = None
-            best_score = -1.0
-            for k, v in remaining_texts.items():
-                k_low = k.lower().replace("_", " ").replace("-", " ")
-                k_toks = {w for w in re.findall(r"[a-z0-9]{2,}", k_low)}
-                v_low = v.lower()
-                sc = 0.0
-                if label_low and (label_low == k_low or k_low in label_low or label_low in k_low):
-                    sc += 8.0
-                if label_toks and k_toks:
-                    sc += len(label_toks & k_toks) * 4.0
+        best_k: str | None = None
+        best_score = 0.0
+        for k, v in remaining_texts.items():
+            k_low = k.lower().replace("_", " ").replace("-", " ")
+            k_toks = cls._toks(k_low)
+            v_low = str(v).lower()
+            sc = 0.0
+            if label_low and len(label_low) >= 2 and len(k_low) >= 2 and (label_low == k_low or k_low in label_low or label_low in k_low):
+                sc += 8.0
+            if label_toks and k_toks:
+                sc += len(label_toks & k_toks) * 4.0
+            if label_low:
                 for cl in clauses:
                     cl_low = cl.lower()
-                    has_val = (v_low and v_low in cl_low) or (k_low and k_low in cl_low)
-                    has_lbl = bool(label_low and label_low in cl_low)
+                    cl_toks = cls._toks(cl_low)
+                    has_val = bool(v_low and v_low in cl_low) or bool(k_low and k_low in cl_low)
+                    has_lbl = bool(re.search(rf"(?<![a-z0-9]){re.escape(label_low)}(?![a-z0-9])", cl_low))
                     if not has_lbl and label_toks:
-                        has_lbl = len(label_toks & set(re.findall(r"[a-z0-9]{2,}", cl_low))) >= max(1, len(label_toks))
+                        has_lbl = label_toks <= cl_toks
                     if has_val and has_lbl:
                         sc += 12.0
                         break
-                if text_key_hint and k == text_key_hint:
-                    sc += 3.5
-                if sc > best_score:
-                    best_score = sc
-                    best_k = k
-            if best_k is not None:
-                return best_k, remaining_texts[best_k]
+            elif cand is not None and cls._nameless_field_matches(cand, k, k_toks, v_low, clauses, all_cands, multi=len(remaining_texts) > 1):
+                sc += 5.0
+            if sc > 0 and text_key_hint and k == text_key_hint:
+                sc += 3.5
+            if sc > best_score:
+                best_score = sc
+                best_k = k
+        if best_k is not None:
+            return best_k, remaining_texts[best_k]
 
-        # If no remaining_texts match (e.g. combobox option specified only in goal text), extract from goal clause
+        # A combobox option stated only in the goal ("Select \"X\" in \"Label\""): the clause must name this label
+        # AND carry a selection/input verb so an unrelated quote in a navigation clause is never typed.
         if label_low and clauses:
             for cl in clauses:
                 cl_low = cl.lower()
-                if label_low in cl_low:
+                if not re.search(r"\b(?:select|choose|pick|set|type|enter|fill|write|input|change)\b", cl_low):
+                    continue
+                if re.search(rf"(?<![a-z0-9]){re.escape(label_low)}(?![a-z0-9])", cl_low):
                     for q in cls._quoted_phrases(cl):
                         if q.strip().lower() != label_low:
                             return None, q.strip()
-        if text_map and text_key_hint in text_map:
-            return text_key_hint, text_map[text_key_hint]
-        if text_map:
-            k, v = next(iter(text_map.items()))
-            return k, v
         return None, None
 
-    @staticmethod
-    def _is_non_navigating_step(action_kind: str, cand: dict[str, Any] | None, goal: str) -> bool:
-        """Return True when executing this step mutates a control in-place without switching screens/tabs."""
-        if action_kind == "type_into_candidate":
+    @classmethod
+    def _nameless_field_matches(
+        cls,
+        cand: dict[str, Any],
+        key: str,
+        key_toks: set[str],
+        value_low: str,
+        clauses: list[str],
+        all_cands: list[dict[str, Any]] | None,
+        *,
+        multi: bool,
+    ) -> bool:
+        """Affinity for a text control with no accessible name: unique nameless text control + a clause naming a field nobody else carries."""
+        role = str(cand.get("role") or "").lower()
+        if role not in TEXT_ONLY_ROLES or not all_cands:
+            return False
+        nameless = [c for c in all_cands if str(c.get("role") or "").lower() in TEXT_ONLY_ROLES and not str(c.get("label") or "").strip()]
+        if len(nameless) != 1 or nameless[0] is not cand:
+            return False
+        labels = [str(c.get("label") or "").strip().lower() for c in all_cands if str(c.get("label") or "").strip()]
+        for cl in clauses:
+            cl_low = cl.lower()
+            if not re.search(r"\b(?:type|enter|fill|write|input|set|put)\b", cl_low):
+                continue
+            fld, val = _extract_field_and_value(cl)
+            if not fld:
+                continue
+            if not (value_low and value_low in cl_low) and not (key_toks and key_toks <= cls._toks(cl_low)):
+                continue
+            fld_low = fld.strip().lower()
+            fld_toks = cls._toks(fld_low)
+            if any(lb == fld_low or (len(lb) >= 2 and (lb in fld_low or fld_low in lb)) for lb in labels):
+                continue  # a labelled control already answers to that field name
+            if multi and not (key_toks & fld_toks):
+                continue
             return True
-        if action_kind != "click_candidate" or not cand:
+        return False
+
+    @staticmethod
+    def _typing_is_layout_stable(cand: dict[str, Any] | None) -> bool:
+        """True when typing into this control cannot plausibly re-layout the window or pop a suggestion list."""
+        if not cand or cand.get("source") != "ax" or not cand.get("element_token"):
             return False
         role = str(cand.get("role") or "").lower()
-        if role in COMBOBOX_ROLES or role in CHECK_ROLES or role == "option":
-            return True
-        if cand.get("source") == "ocr":
-            lbl = str(cand.get("label") or "").strip().lower()
-            if lbl:
-                for cl in _split_goal_clauses(goal):
-                    cl_low = cl.strip().lower()
-                    if lbl in cl_low and re.match(r"^(?:check|uncheck|toggle|enable|disable|tick|select)\b", cl_low):
-                        return True
-        return False
+        if role not in TEXT_ONLY_ROLES or role in ("searchbox",):
+            return False
+        return not _AUTOCOMPLETE_LABEL_RE.search(str(cand.get("label") or ""))
+
+    @classmethod
+    def _current_substep(cls, clauses: list[str], parsed: dict[str, Any]) -> str | None:
+        """
+        First unfinished clause of an ordered goal. History entries are consumed in clause order, so a
+        label that appears in several clauses ("Next" ... "Next") is only satisfied once per matching
+        history entry instead of everywhere after its first click.
+        """
+        hist = [str(h) for h in (parsed.get("history") or [])]
+        consumed = 0
+        for cl in clauses:
+            quotes = [q.strip().lower() for q in cls._quoted_phrases(cl) if len(q.strip()) >= 2]
+            view = dict(parsed)
+            view["history"] = hist[consumed:]
+            satisfied = _clause_already_satisfied(cl, view)
+            hit = -1
+            for i in range(consumed, len(hist)):
+                hl = hist[i].lower()
+                if "ok=false" in hl:
+                    continue
+                if any(f'"{q}"' in hl for q in quotes):
+                    hit = i
+                    break
+            if satisfied or (hit >= 0 and any(f'clicked "{q}"' in hist[hit].lower() for q in quotes)):
+                if hit >= 0:
+                    consumed = hit + 1
+                continue
+            return cl
+        return None
 
     def _obs_from_window_state(
         self,
@@ -237,6 +376,7 @@ class SystemOneEngine:
             "capture_id": st.get("capture_id"),
             "snapshot_id": st.get("snapshot_id"),
             "md_widget_roles": extract_markdown_widget_roles(st.get("tree_markdown")),
+            "ax_incomplete": self._ax_truncated(st),
         }
 
     def _observe(
@@ -301,53 +441,53 @@ class SystemOneEngine:
             raise DecisionError("Provide either (pid + window_id) or (target_id + tab_id).")
 
         win_key = (str(params.get("sandbox") or "main"), int(pid), int(window_id))
-        skip_ax = win_key in self._ax_degraded_windows and use_ocr != "never"
+        meta = self._ax_meta(win_key)
+        skip_ax = False
+        if meta["degraded"] and use_ocr != "never":
+            # Never a permanent downgrade: skip AX for a few observations, then re-probe it.
+            meta["skips"] += 1
+            if meta["skips"] % _AX_REPROBE_EVERY != 0:
+                skip_ax = True
         title, app_name = self._win_meta.get(win_key, ("", ""))
         degraded = skip_ax
+        ax_incomplete = False
         cands: list[dict[str, Any]] = []
         status_lines: list[str] = []
         md_widget_roles: dict[str, str] = {}
 
         if not skip_ax:
+            first_read = not meta["seen"]
             t_ax = time.perf_counter()
-            res = exec_tool(
-                "get_window_state",
-                {
-                    **route,
-                    "pid": int(pid),
-                    "window_id": int(window_id),
-                    "tree_format": "both",
-                    "include_screenshot": False,
-                    "max_elements": 250,
-                    "timeout_ms": 120,
-                },
-            )
+            ax_args: dict[str, Any] = {
+                **route,
+                "pid": int(pid),
+                "window_id": int(window_id),
+                "tree_format": "both",
+                "include_screenshot": False,
+                "max_elements": 250,
+            }
+            if not first_read:
+                # An explicit timeout_ms switches off the driver's cold-start budget, so only
+                # already-seen windows get the short budget; the first read keeps the default.
+                ax_args["timeout_ms"] = 120  # a truncated read is retried below with a bigger budget, which is what adapts to load
+            res = exec_tool("get_window_state", ax_args)
             if timer is not None and not count_as_settle:
                 timer.ax_ms += (time.perf_counter() - t_ax) * 1000.0
                 timer.ax_calls += 1
             if res.get("isError"):
                 raise DecisionError(f"get_window_state failed: {self._err_text(res)}")
             st = res.get("structuredContent") or {}
-            # If a large app truncated at 120ms, retry once with a larger budget
-            if st.get("truncated") and st.get("elements_complete") is False:
+            meta["seen"] = True
+            if self._ax_truncated(st) and not first_read:
+                # Short budget truncated: retry once with a larger budget.
                 t_ax2 = time.perf_counter()
-                res2 = exec_tool(
-                    "get_window_state",
-                    {
-                        **route,
-                        "pid": int(pid),
-                        "window_id": int(window_id),
-                        "tree_format": "both",
-                        "include_screenshot": False,
-                        "max_elements": 250,
-                        "timeout_ms": 1500,
-                    },
-                )
+                res2 = exec_tool("get_window_state", {**ax_args, "timeout_ms": 1500})
                 if timer is not None and not count_as_settle:
                     timer.ax_ms += (time.perf_counter() - t_ax2) * 1000.0
                     timer.ax_calls += 1
                 if not res2.get("isError"):
                     st = res2.get("structuredContent") or st
+            ax_incomplete = self._ax_truncated(st)
             title = str(st.get("window_title") or title)
             app_name = str(st.get("app_name") or app_name)
             snapshot_id = st.get("snapshot_id")
@@ -355,10 +495,17 @@ class SystemOneEngine:
             degraded = bool(st.get("degraded"))
             cands, status_lines = parse_ax_elements(st)
             md_widget_roles = extract_markdown_widget_roles(st.get("tree_markdown"))
-            if degraded or len(cands) == 0:
-                self._ax_degraded_windows.add(win_key)
+            if not count_as_settle:
+                if degraded or (len(cands) == 0 and not ax_incomplete):
+                    meta["empty"] += 1
+                    if meta["empty"] >= _AX_EMPTY_STREAK_TO_DEGRADE:
+                        meta["degraded"] = True
+                elif len(cands) > 0:
+                    meta["empty"] = 0
+                    meta["degraded"] = False
+                    meta["skips"] = 0
 
-        need_ocr = skip_ax or use_ocr == "always" or (use_ocr == "auto" and (degraded or len(cands) < 2))
+        need_ocr = skip_ax or use_ocr == "always" or (use_ocr == "auto" and (degraded or ax_incomplete or len(cands) < 2))
         screenshot_ready = False
         if need_ocr:
             t_shot = time.perf_counter()
@@ -449,7 +596,12 @@ class SystemOneEngine:
             "capture_id": capture_id,
             "snapshot_id": snapshot_id,
             "md_widget_roles": md_widget_roles,
+            "ax_incomplete": ax_incomplete,
         }
+
+    @staticmethod
+    def _ax_truncated(st: dict[str, Any]) -> bool:
+        return bool(st.get("truncated")) and st.get("elements_complete") is not True
 
     def _enrich_obs_with_ocr(
         self,
@@ -495,7 +647,7 @@ class SystemOneEngine:
                 timer.settle_sleep_ms += 35.0
 
         # Single combined capture: gets freshly painted screenshot + post-layout AT-SPI tokens
-        use_ax = win_key not in self._ax_degraded_windows
+        use_ax = not self._ax_meta(win_key)["degraded"]
         t_s2 = time.perf_counter()
         shot_args: dict[str, Any] = {
             **route,
@@ -516,6 +668,19 @@ class SystemOneEngine:
         if shot_res.get("isError"):
             return 0
         shot_st = shot_res.get("structuredContent") or {}
+        if use_ax and self._ax_truncated(shot_st):
+            # Truncated tree: retry once with a bigger budget, otherwise flag the read as incomplete.
+            shot_args["timeout_ms"] = 1500
+            t_s2b = time.perf_counter()
+            shot_res_b = exec_tool("get_window_state", shot_args)
+            if timer is not None:
+                timer.shot_ms += (time.perf_counter() - t_s2b) * 1000.0
+                timer.shot_calls += 1
+            if not shot_res_b.get("isError"):
+                shot_res = shot_res_b
+                shot_st = shot_res.get("structuredContent") or shot_st
+            shot_args["timeout_ms"] = 250
+        obs["ax_incomplete"] = bool(use_ax and self._ax_truncated(shot_st))
         sw = shot_st.get("screenshot_width")
         sh = shot_st.get("screenshot_height")
         png = extract_png_from_mcp_result(shot_res)
@@ -538,40 +703,50 @@ class SystemOneEngine:
 
         md_widget_roles = extract_markdown_widget_roles(shot_st.get("tree_markdown")) or dict(obs.get("md_widget_roles") or {})
 
-        # Offscreen Wayland stale-frame guard: if tree_markdown lists a non-actionable widget
-        # (e.g. checkbox "Include Metadata") that is NOT yet visible in the captured OCR frame,
-        # the compositor hadn't committed the newly painted tab yet — wait 45ms and capture once more.
+        # Offscreen Wayland stale-frame guard: if tree_markdown lists a non-actionable widget (say a checkbox)
+        # that is NOT yet visible in the captured OCR frame, the compositor may not have committed the newly
+        # painted view yet. Poll for a changed frame (short steps, hard cap) instead of one fixed sleep; stop
+        # as soon as the frame is stable, because then the widget is simply not OCR-readable.
         if wake_frame and md_widget_roles:
-            ocr_blob = " ".join(oc["label"].lower() for oc in ocr_cands)
-            missing_expected = any(lbl not in ocr_blob for lbl in md_widget_roles.keys())
-            if missing_expected:
-                time.sleep(0.045)
+            prev_hash = hashlib.sha1(png).hexdigest()
+            for _attempt in range(3):
+                ocr_blob = " ".join(oc["label"].lower() for oc in ocr_cands)
+                if not any(lbl not in ocr_blob for lbl in md_widget_roles.keys()):
+                    break
+                time.sleep(0.02)
                 if timer is not None:
-                    timer.settle_sleep_ms += 45.0
+                    timer.settle_sleep_ms += 20.0
                 t_s3 = time.perf_counter()
                 shot_res3 = exec_tool("get_window_state", shot_args)
                 if timer is not None:
                     timer.shot_ms += (time.perf_counter() - t_s3) * 1000.0
                     timer.shot_calls += 1
-                if not shot_res3.get("isError"):
-                    shot_st3 = shot_res3.get("structuredContent") or {}
-                    png3 = extract_png_from_mcp_result(shot_res3)
-                    if png3:
-                        shot_st = shot_st3
-                        sw = shot_st3.get("screenshot_width") or sw
-                        sh = shot_st3.get("screenshot_height") or sh
-                        obs["screenshot_width"] = sw
-                        obs["screenshot_height"] = sh
-                        obs["capture_id"] = shot_st3.get("capture_id") or obs["capture_id"]
-                        if shot_st3.get("snapshot_id"):
-                            obs["snapshot_id"] = shot_st3.get("snapshot_id")
-                        self._last_ocr_hash[win_key] = hashlib.sha1(png3).hexdigest()
-                        t_ocr3 = time.perf_counter()
-                        ocr_cands, ms3 = ocr_png_phrases(png3, sw, sh, cache_key=win_key)
-                        if timer is not None:
-                            timer.ocr_ms += (time.perf_counter() - t_ocr3) * 1000.0
-                            timer.ocr_calls += 1
-                        ocr_ms += ms3
+                if shot_res3.get("isError"):
+                    break
+                shot_st3 = shot_res3.get("structuredContent") or {}
+                png3 = extract_png_from_mcp_result(shot_res3)
+                if not png3:
+                    break
+                h3 = hashlib.sha1(png3).hexdigest()
+                frame_changed = h3 != prev_hash
+                prev_hash = h3
+                shot_st = shot_st3
+                sw = shot_st3.get("screenshot_width") or sw
+                sh = shot_st3.get("screenshot_height") or sh
+                obs["screenshot_width"] = sw
+                obs["screenshot_height"] = sh
+                obs["capture_id"] = shot_st3.get("capture_id") or obs["capture_id"]
+                if shot_st3.get("snapshot_id"):
+                    obs["snapshot_id"] = shot_st3.get("snapshot_id")
+                self._last_ocr_hash[win_key] = h3
+                t_ocr3 = time.perf_counter()
+                ocr_cands, ms3 = ocr_png_phrases(png3, sw, sh, cache_key=win_key)
+                if timer is not None:
+                    timer.ocr_ms += (time.perf_counter() - t_ocr3) * 1000.0
+                    timer.ocr_calls += 1
+                ocr_ms += ms3
+                if not frame_changed:
+                    break
 
         obs["ocr_ms"] = int(obs.get("ocr_ms") or 0) + ocr_ms
         obs["md_widget_roles"] = md_widget_roles
@@ -690,15 +865,38 @@ class SystemOneEngine:
             so the next loop iteration reuses it with ZERO redundant MCP roundtrip!
         """
         t_settle = time.perf_counter()
-        if route_used in ("ax_set_value", "browser_trusted", "browser_dom_event", "browser_type", "browser_select", "browser_select_option"):
+        if route_used in ("ax_set_value", "browser_type", "browser_select", "browser_select_option"):
             return None
+        if route_used in ("browser_trusted", "browser_dom_event"):
+            # A browser click can navigate or fetch asynchronously: poll the page state until its
+            # fingerprint changes or a short deadline passes, then hand that observation to the loop.
+            if max_ms <= 0 or not (params.get("target_id") and params.get("tab_id")):
+                return None
+            deadline_b = time.perf_counter() + min(max_ms, 300) / 1000.0
+            probe_b: dict[str, Any] | None = None
+            try:
+                while True:
+                    if timer is not None:
+                        timer.settle_polls += 1
+                    probe_b = self._observe(exec_tool, params, goal=goal, extra_text=extra_text, use_ocr="never", timer=timer, count_as_settle=True)
+                    if probe_b["fingerprint"] != prev_fp or time.perf_counter() >= deadline_b:
+                        return probe_b
+                    t_sl = time.perf_counter()
+                    time.sleep(0.02)
+                    if timer is not None:
+                        timer.settle_sleep_ms += (time.perf_counter() - t_sl) * 1000.0
+            except Exception:
+                return probe_b
+            finally:
+                if timer is not None:
+                    timer.settle_ms += (time.perf_counter() - t_settle) * 1000.0
         if max_ms <= 0:
             return None
         if not (params.get("pid") and params.get("window_id")):
             return None
 
         win_key = (str(params.get("sandbox") or "main"), int(params["pid"]), int(params["window_id"]))
-        if win_key in self._ax_degraded_windows or cand_source == "ocr":
+        if self._ax_meta(win_key)["degraded"] or cand_source == "ocr":
             time.sleep(0.025)
             if timer is not None:
                 dt = (time.perf_counter() - t_settle) * 1000.0
@@ -765,6 +963,90 @@ class SystemOneEngine:
 
     def _run_steps_delivery(self, params: dict[str, Any]) -> str:
         return "foreground" if params.get("sandbox") else "background"
+
+    @classmethod
+    def _rs_outcome(cls, res: dict[str, Any], expected_count: int | None = None) -> dict[str, Any]:
+        """
+        Read what a run_steps call actually did, from the driver's per-step report.
+
+        Keys: `ok` (every step reported ok), `steps` (per-step ok flags in order),
+        `structured` (a per-step report was present), `rejected_before_run` (nothing ran, safe to
+        retry another route), `first_step_failed` (step 0 failed before taking effect, i.e. nothing
+        was applied), `failed_index`, `message`.
+        """
+        sc = res.get("structuredContent") if isinstance(res.get("structuredContent"), dict) else {}
+        raw_steps = sc.get("steps") if isinstance(sc.get("steps"), list) else None
+        flags = [bool(st.get("ok")) for st in raw_steps if isinstance(st, dict)] if raw_steps is not None else []
+        structured = raw_steps is not None
+        err = bool(res.get("isError")) or sc.get("ok") is False
+        text = cls._err_text(res)
+        failed_index = sc.get("failed_step") if isinstance(sc.get("failed_step"), int) else None
+        if failed_index is None and flags and False in flags:
+            failed_index = flags.index(False)
+        missing_steps = structured and expected_count is not None and len(flags) < expected_count
+        if failed_index is None and missing_steps:
+            failed_index = len(flags)
+        low = text.lower()
+        executed = sc.get("executed") if isinstance(sc.get("executed"), int) else None
+        rejected = err and (
+            sc.get("code") == "invalid_batch"
+            or (structured and executed == 0)
+            or low.startswith("run_steps rejected before running anything")
+            or low.startswith("blocked ")
+            or "unknown tool" in low
+            or "no such tool" in low
+        ) or (err and not structured and ('"error": "blocked' in low or "blocked `" in low))
+        step_msgs = [str(st.get("message") or "") for st in (raw_steps or []) if isinstance(st, dict) and not st.get("ok")]
+        first = raw_steps[0] if (raw_steps and isinstance(raw_steps[0], dict)) else {}
+        first_phase = str(first.get("phase") or "").lower()
+        first_code = str(first.get("code") or "").lower()
+        # Step 0 counts as "nothing applied" only when the driver says so explicitly: an explicit pre-execution
+        # phase or code, or executed==0. A bare failure of step 0 may have happened AFTER the action took effect.
+        explicit_unapplied = bool(
+            err
+            and structured
+            and failed_index == 0
+            and (
+                executed == 0
+                or first_phase in _PRE_EXEC_PHASES
+                or first_code in _PRE_EXEC_CODES
+                or any(m in first_code for m in _PRE_EXEC_STEP_MARKERS)
+                or any(m in str(first.get("message") or "").lower() for m in _PRE_EXEC_STEP_MARKERS)
+            )
+        )
+        # A reply with no per-step report confirms nothing: never count it as ok (unless there was nothing to run).
+        no_report = (not structured) and not err and expected_count != 0
+        ok = (not err) and not no_report and (all(flags) and not missing_steps if structured else True)
+        fallback_msg = text or ("run_steps returned incomplete per-step report" if missing_steps else "")
+        if no_report and not fallback_msg:
+            fallback_msg = "run_steps returned no per-step report; outcome unconfirmed"
+        return {
+            "ok": ok,
+            "steps": flags,
+            "structured": structured,
+            "rejected_before_run": bool(rejected),
+            "first_step_failed": explicit_unapplied,
+            "failed_index": failed_index,
+            "message": (step_msgs[0] if step_msgs else fallback_msg)[:300],
+        }
+
+    def _nothing_applied(self, oc: dict[str, Any]) -> bool:
+        """True when it is provably safe to try another route for the same action."""
+        return bool(oc["rejected_before_run"] or oc["first_step_failed"])
+
+    def _direct_rejected(self, res: dict[str, Any]) -> bool:
+        """
+        True only when a failed direct tool call is a recognised PRE-execution rejection (blocked, unknown
+        tool, invalid/stale token or arguments). Any other isError may have been raised after the action was
+        delivered, so the caller must not try another route for the same action.
+        """
+        if not res.get("isError"):
+            return False
+        sc = res.get("structuredContent") if isinstance(res.get("structuredContent"), dict) else {}
+        if str(sc.get("code") or "").lower() in _PRE_EXEC_CODES:
+            return True
+        low = self._err_text(res).lower()
+        return any(m in low for m in _PRE_EXEC_TEXT)
 
     def _select_native_combobox(
         self,
@@ -843,7 +1125,8 @@ class SystemOneEngine:
                 ],
             },
         )
-        return {"ok": not rs.get("isError"), "route": "ax_combobox_type", "detail": self._err_text(rs)}
+        oc = self._rs_outcome(rs, expected_count=2)
+        return {"ok": oc["ok"], "route": "ax_combobox_type", "detail": oc["message"] if not oc["ok"] else self._err_text(rs)}
 
     def _execute_action(
         self,
@@ -1068,11 +1351,17 @@ class SystemOneEngine:
                             "steps": [{"tool": "click", "args": {"x": pt[0], "y": pt[1]}}],
                         },
                     )
-                    if not res.get("isError"):
+                    oc = self._rs_outcome(res, expected_count=1)
+                    if oc["ok"]:
                         return {"ok": True, "route": "run_steps_pixel_click", "detail": self._err_text(res)}
+                    if not self._nothing_applied(oc):
+                        return {"ok": False, "route": "run_steps_pixel_click", "error": oc["message"], "uncertain": not oc["structured"]}
                     res = exec_tool("click", {**route, "pid": pid, "window_id": wid, "x": pt[0], "y": pt[1]})
                     if not res.get("isError"):
                         return {"ok": True, "route": "pixel_click", "detail": self._err_text(res)}
+                    if not self._direct_rejected(res):
+                        # The click may have been delivered: never click the same spot again by another route.
+                        return {"ok": False, "route": "pixel_click", "error": self._err_text(res), "uncertain": True}
             if cand.get("element_token") and cand.get("source") == "ax":
                 # AT-SPI tabs: run_steps + observe returns post-switch tree in one ~40ms round-trip!
                 if role_low in TAB_ROLES and observe_after_tab:
@@ -1087,7 +1376,8 @@ class SystemOneEngine:
                             "observe": {"tree_format": "both", "include_screenshot": False, "since": None},
                         },
                     )
-                    if not rs.get("isError"):
+                    oc_tab = self._rs_outcome(rs, expected_count=1)
+                    if oc_tab["ok"]:
                         obs_state = ((rs.get("structuredContent") or {}).get("observation") or {}).get("state")
                         return {
                             "ok": True,
@@ -1095,9 +1385,13 @@ class SystemOneEngine:
                             "detail": self._err_text(rs),
                             "observed_state": obs_state if isinstance(obs_state, dict) else None,
                         }
+                    if not self._nothing_applied(oc_tab):
+                        return {"ok": False, "route": "run_steps_ax_tab", "error": oc_tab["message"], "uncertain": not oc_tab["structured"]}
                 res = exec_tool("click", {**route, "pid": pid, "window_id": wid, "element_token": cand["element_token"]})
                 if not res.get("isError"):
                     return {"ok": True, "route": "ax_token", "detail": self._err_text(res)}
+                if not self._direct_rejected(res):
+                    return {"ok": False, "route": "ax_token", "error": self._err_text(res), "uncertain": True}
             pt = self._resolve_candidate_px(exec_tool, params, obs, cand, timer=timer)
             if pt is not None:
                 res = exec_tool(
@@ -1110,10 +1404,15 @@ class SystemOneEngine:
                         "steps": [{"tool": "click", "args": {"x": pt[0], "y": pt[1]}}],
                     },
                 )
-                if not res.get("isError"):
+                oc = self._rs_outcome(res, expected_count=1)
+                if oc["ok"]:
                     return {"ok": True, "route": "run_steps_pixel_click", "detail": self._err_text(res)}
+                if not self._nothing_applied(oc):
+                    return {"ok": False, "route": "run_steps_pixel_click", "error": oc["message"], "uncertain": not oc["structured"]}
                 res = exec_tool("click", {**route, "pid": pid, "window_id": wid, "x": pt[0], "y": pt[1]})
-                return {"ok": not res.get("isError"), "route": "pixel_click", "detail": self._err_text(res)}
+                if res.get("isError"):
+                    return {"ok": False, "route": "pixel_click", "error": self._err_text(res), "uncertain": not self._direct_rejected(res)}
+                return {"ok": True, "route": "pixel_click", "detail": self._err_text(res)}
             return {"ok": False, "error": "Candidate has neither valid element_token nor pixel coordinates."}
 
         if action_kind == "click_candidate":
@@ -1123,14 +1422,21 @@ class SystemOneEngine:
             if text_to_type is None:
                 return {"ok": False, "error": "No text_inputs value available to type."}
             # 1. Direct AT-SPI EditableText set_value (~10ms, zero focus ambiguity!)
+            force_clear = False
             if cand.get("element_token") and cand.get("source") == "ax":
-                sv = exec_tool("set_value", {**route, "pid": pid, "element_token": cand["element_token"], "value": text_to_type})
-                if not sv.get("isError"):
-                    return {"ok": True, "route": "ax_set_value", "detail": self._err_text(sv)}
+                for _attempt in range(2):  # set_value is idempotent: one more try if the read-back disagrees
+                    sv = exec_tool("set_value", {**route, "pid": pid, "element_token": cand["element_token"], "value": text_to_type})
+                    if sv.get("isError"):
+                        # set_value may have written before reporting the error: clear before any retype.
+                        force_clear = True
+                        break
+                    if not self._readback_mismatch(self._err_text(sv), text_to_type):
+                        return {"ok": True, "route": "ax_set_value", "detail": self._err_text(sv)}
+                    force_clear = True
             # 2. Fallback: single run_steps call with pixel-targeted type_text (avoids 2x post-action AT-SPI walks!)
             pt = self._resolve_candidate_px(exec_tool, params, obs, cand, timer=timer)
             if pt is not None:
-                if cand.get("value"):
+                if cand.get("value") or force_clear:
                     steps = [
                         {"tool": "click", "args": {"x": pt[0], "y": pt[1]}},
                         {"tool": "hotkey", "args": {"keys": ["ctrl", "a"]}},
@@ -1149,13 +1455,18 @@ class SystemOneEngine:
                         "steps": steps,
                     },
                 )
-                if not rs.get("isError"):
+                oc_t = self._rs_outcome(rs, expected_count=len(steps))
+                if oc_t["ok"]:
                     return {"ok": True, "route": "run_steps_type", "detail": self._err_text(rs)}
-            else:
-                cr = do_click_cand(prefer_pixel=False)
-                if not cr["ok"]:
-                    return cr
-            if cand.get("value"):
+                if not self._nothing_applied(oc_t):
+                    # Part of the typing may already have landed: never type it again.
+                    return {"ok": False, "route": "run_steps_type", "error": oc_t["message"], "uncertain": not oc_t["structured"]}
+            # Nothing was applied by the batch (or there is no pixel target): focus the field with a click that
+            # reports ok BEFORE any keystroke. Hotkeys/typing are never sent to an unfocused widget.
+            cr = do_click_cand(prefer_pixel=False)
+            if not cr.get("ok"):
+                return cr
+            if cand.get("value") or force_clear:
                 exec_tool("hotkey", {**route, "pid": pid, "window_id": wid, "keys": ["ctrl", "a"]})
                 exec_tool("press_key", {**route, "pid": pid, "window_id": wid, "key": "backspace"})
             tr = exec_tool("type_text", {**route, "pid": pid, "window_id": wid, "text": text_to_type})
@@ -1177,6 +1488,11 @@ class SystemOneEngine:
         """
         Convert a desktop step into cua-driver run_steps step(s), or return (None, reason)
         if this step should be dispatched directly (e.g., Tier-1 AT-SPI button click or native combobox).
+
+        Note: no per-step `expect` is attached to value-setting steps. On the real driver an `expect`
+        takes a fresh read of the window, which retires the snapshot the next step's element_token
+        belongs to ("element_token is stale"); the batching rules in `_execute_desktop_batch` are what
+        keep later steps valid instead.
         """
         role_low = str(cand.get("role") or "").lower()
         if role_low in COMBOBOX_ROLES:
@@ -1214,6 +1530,10 @@ class SystemOneEngine:
 
         return None, "unsupported"
 
+    def _item_is_layout_stable(self, item: dict[str, Any]) -> bool:
+        """A planned item after which later batched steps may still use the same snapshot."""
+        return item["action_kind"] == "type_into_candidate" and self._typing_is_layout_stable(item.get("cand"))
+
     def _execute_desktop_batch(
         self,
         exec_tool: ToolExecutor,
@@ -1224,9 +1544,17 @@ class SystemOneEngine:
         timer: _PhaseTimer | None = None,
     ) -> list[dict[str, Any]]:
         """
-        Execute a multi-step desktop batch using minimal cua-driver run_steps calls.
-        Contiguous run_steps-compatible steps are collapsed into ONE run_steps MCP call;
-        any direct-only step (like a Tier-1 AT-SPI button click) runs cleanly in order.
+        Execute a batch of planned desktop steps using cua-driver run_steps.
+
+        Contract (invariants a, b, c):
+          * An item is reported ok only if the driver reported every one of its steps ok.
+          * On a failure the failing item is reported not ok and NO later item is executed, and
+            nothing that already ran is replayed. Items after the failure are simply absent from
+            the returned list so the caller can re-observe and re-plan them.
+          * The only replay is per-item and only when the driver proves nothing ran (batch
+            rejected up front, or the very first step failed) - never after an unknown outcome.
+          * A batch continues past an item only if that item cannot re-layout the window
+            (typing into a plain AX text entry); later items must be element-token targeted.
         """
         route = self._base_route(params)
         pid = int(params["pid"])
@@ -1235,85 +1563,314 @@ class SystemOneEngine:
         results: list[dict[str, Any]] = []
         pending_steps: list[dict[str, Any]] = []
         pending_items: list[dict[str, Any]] = []
+        pending_counts: list[int] = []
         pending_meta: list[str] = []
 
+        def _record_partial_failure(
+            slice_items: list[dict[str, Any]],
+            slice_counts: list[int],
+            slice_metas: list[str],
+            oc_fail: dict[str, Any],
+        ) -> None:
+            if not oc_fail["structured"]:
+                results.append(
+                    {"ok": False, "route": slice_metas[0], "error": f"run_steps outcome unknown: {oc_fail['message']}", "uncertain": True}
+                )
+                return
+            cursor = 0
+            for _it, n, rt in zip(slice_items, slice_counts, slice_metas):
+                seg = oc_fail["steps"][cursor : cursor + n]
+                cursor += n
+                if len(seg) == n and all(seg):
+                    results.append({"ok": True, "route": rt, "detail": ""})
+                    continue
+                results.append({"ok": False, "route": rt, "error": oc_fail["message"] or "run_steps step failed", "known_state": True})
+                return
+
         def flush_pending() -> bool:
-            nonlocal pending_steps, pending_items, pending_meta
+            nonlocal pending_steps, pending_items, pending_counts, pending_meta
             if not pending_steps:
                 return True
+            steps, items, counts, metas = pending_steps, pending_items, pending_counts, pending_meta
+            pending_steps, pending_items, pending_counts, pending_meta = [], [], [], []
+            # Gate the submit on the typing: when set_value steps are followed by other steps, run the typing
+            # first and check the driver's read-back BEFORE the next step (a click that submits the form) runs.
+            lead = 0
+            while lead < len(items) and metas[lead] == "run_steps_batch_set_value":
+                lead += 1
+            if 0 < lead < len(items):
+                n_lead = sum(counts[:lead])
+                verified = rejected = False
+                last_msgs: list[str] = []
+                for attempt in range(2):  # set_value is idempotent: retype once if the read-back disagrees
+                    t_disp = time.perf_counter()
+                    rs_a = exec_tool("run_steps", {**route, "pid": pid, "window_id": wid, "delivery_mode": delivery, "steps": steps[:n_lead]})
+                    if timer is not None:
+                        timer.dispatch_ms += (time.perf_counter() - t_disp) * 1000.0
+                        timer.dispatch_calls += 1
+                    oc_a = self._rs_outcome(rs_a, expected_count=n_lead)
+                    if not oc_a["ok"]:
+                        if attempt == 0 and self._nothing_applied(oc_a):
+                            rejected = True  # nothing ran: the normal path below handles it (per-item fallback)
+                            break
+                        _record_partial_failure(items[:lead], counts[:lead], metas[:lead], oc_a)
+                        return False
+                    last_msgs = [str(st.get("message") or "") for st in ((rs_a.get("structuredContent") or {}).get("steps") or []) if isinstance(st, dict)]
+                    if not any(i < len(last_msgs) and self._readback_mismatch(last_msgs[i], it["text_to_type"]) for i, it in enumerate(items[:lead])):
+                        verified = True
+                        break
+                if verified:
+                    results.extend({"ok": True, "route": rt, "detail": ""} for rt in metas[:lead])
+                    steps, items, counts, metas = steps[n_lead:], items[lead:], counts[lead:], metas[lead:]
+                elif not rejected:
+                    for i, (it, rt) in enumerate(zip(items[:lead], metas[:lead])):
+                        if i < len(last_msgs) and self._readback_mismatch(last_msgs[i], it["text_to_type"]):
+                            results.append({"ok": False, "route": rt, "error": "typed text did not read back correctly; not submitting", "known_state": True})
+                            return False
+                        results.append({"ok": True, "route": rt, "detail": ""})
+                    results.append({"ok": False, "route": metas[0], "error": "typed text did not read back correctly; not submitting", "known_state": True})
+                    return False
             t_disp = time.perf_counter()
             rs = exec_tool(
                 "run_steps",
-                {
-                    **route,
-                    "pid": pid,
-                    "window_id": wid,
-                    "delivery_mode": delivery,
-                    "steps": pending_steps,
-                },
+                {**route, "pid": pid, "window_id": wid, "delivery_mode": delivery, "steps": steps},
             )
             if timer is not None:
                 timer.dispatch_ms += (time.perf_counter() - t_disp) * 1000.0
                 timer.dispatch_calls += 1
-            if not rs.get("isError"):
+            oc = self._rs_outcome(rs, expected_count=len(steps))
+            if oc["ok"]:
                 detail = self._err_text(rs)
-                for rt in pending_meta:
+                for rt in metas:
                     results.append({"ok": True, "route": rt, "detail": detail})
-                pending_steps = []
-                pending_items = []
-                pending_meta = []
                 return True
-            # Graceful fallback: execute steps individually if run_steps is unsupported or refused
-            fallback_items = list(pending_items)
-            pending_steps = []
-            pending_items = []
-            pending_meta = []
-            for fb_item in fallback_items:
-                ex_fb = self._execute_action(
-                    exec_tool,
-                    params,
-                    obs,
-                    fb_item["action_kind"],
-                    fb_item["cand"],
-                    text_to_type=fb_item["text_to_type"],
-                    timer=timer,
-                )
-                results.append(ex_fb)
-                if not ex_fb.get("ok"):
-                    return False
-            return True
+            if self._nothing_applied(oc):
+                # Provably nothing ran (rejected up front, or the very first step failed): per-item execution is safe.
+                for fb_item in items:
+                    ex_fb = self._execute_action(
+                        exec_tool, params, obs, fb_item["action_kind"], fb_item["cand"],
+                        text_to_type=fb_item["text_to_type"], timer=timer,
+                    )
+                    results.append(ex_fb)
+                    if not ex_fb.get("ok"):
+                        return False
+                return True
+            _record_partial_failure(items, counts, metas, oc)
+            return False
 
-        for item in planned:
+        for pos, item in enumerate(planned):
+            if pos > 0:
+                if not self._item_is_layout_stable(planned[pos - 1]):
+                    break  # the previous step may have changed the window: re-observe first
+                nc = item.get("cand") or {}
+                if nc.get("source") != "ax" or not nc.get("element_token"):
+                    break  # pixel / OCR targets are only valid on a fresh snapshot
             rs_items, rt_label = self._build_run_steps_item(
-                exec_tool,
-                params,
-                obs,
-                item["action_kind"],
-                item["cand"],
-                item["text_to_type"],
+                exec_tool, params, obs, item["action_kind"], item["cand"], item["text_to_type"],
                 timer=timer,
             )
             if rs_items is not None:
                 pending_steps.extend(rs_items)
                 pending_items.append(item)
+                pending_counts.append(len(rs_items))
                 pending_meta.append(rt_label)
             else:
                 if not flush_pending():
-                    break
+                    return results
                 ex_res = self._execute_action(
-                    exec_tool,
-                    params,
-                    obs,
-                    item["action_kind"],
-                    item["cand"],
-                    text_to_type=item["text_to_type"],
-                    timer=timer,
+                    exec_tool, params, obs, item["action_kind"], item["cand"],
+                    text_to_type=item["text_to_type"], timer=timer,
                 )
                 results.append(ex_res)
                 if not ex_res.get("ok"):
-                    break
+                    return results
         flush_pending()
         return results
+
+    # ------------------------------------------------------------------
+    # Completion honesty (invariant d)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _error_signals(obs: dict[str, Any], typed_values: list[str] | None = None) -> set[str]:
+        """Lower-cased message-like lines of an observation that read as an error/validation failure."""
+        masks = [str(v).strip().lower() for v in (typed_values or []) if str(v).strip()]
+        out: set[str] = set()
+
+        def consider(text: Any) -> None:
+            t = str(text or "").strip().lower()
+            if not t:
+                return
+            for m in masks:
+                t = t.replace(m, " ")
+            if _status_has_unnegated_error(t):
+                out.add(str(text).strip().lower())
+
+        for line in obs.get("status_lines") or []:
+            consider(line)
+        for c in obs.get("candidates") or []:
+            if str(c.get("role") or "").lower() in _MESSAGE_ROLES:
+                consider(c.get("label"))
+        return out
+
+    def _judge_post_state(self, obs: dict[str, Any], goal: str, st: dict[str, Any]) -> tuple[str, str, dict[str, Any]]:
+        """Judge ONE post-action observation: (status, reason, evidence)."""
+        new_errors = sorted(self._error_signals(obs, st.get("texts")) - set(st.get("baseline") or ()))
+        evidence: dict[str, Any] = {"fingerprint_changed": obs["fingerprint"] != st.get("pre_fp"), "new_errors": new_errors[:3]}
+        if new_errors:
+            return "error_indicated", f"The UI shows an error after the final action: {new_errors[0][:120]!r}.", evidence
+        for lbl, text in st.get("typed") or []:
+            if not lbl:
+                continue
+            for c in obs.get("candidates") or []:
+                if str(c.get("role") or "").lower() in TEXT_ONLY_ROLES and str(c.get("label") or "").strip().lower() == lbl.strip().lower():
+                    shown = str(c.get("value") or "").strip()
+                    if shown and text.strip().lower() not in shown.lower():
+                        evidence["field_mismatch"] = lbl
+                        return "unconfirmed", f"Field {lbl!r} shows {shown[:60]!r}, not the text that was typed.", evidence
+        if evidence["fingerprint_changed"]:
+            return "completed", "", evidence
+        clauses = _split_goal_clauses(goal)
+        if clauses:
+            ui_lines = [f"Goal: {goal}", f'Window: "{escape_field(obs["title"])}"']
+            if obs["status_lines"]:
+                ui_lines.append("Status: " + " | ".join(escape_field(x) for x in obs["status_lines"][:20]))
+            ui_lines.append("Candidates:")
+            ui_lines.extend(format_candidate_line(i, c) for i, c in enumerate(obs["candidates"]))
+            parsed_ui = _parse_serialized_state("\n".join(ui_lines))  # no history: UI evidence only
+            if _clause_already_satisfied(clauses[-1], parsed_ui):
+                evidence["ui_confirms_final_clause"] = True
+                return "completed", "", evidence
+        return "unconfirmed", "The final action was dispatched but no change in the UI was observed that confirms the goal.", evidence
+
+    # ------------------------------------------------------------------
+    # Typed-text verification (pixel / foreground keystroke delivery)
+    # ------------------------------------------------------------------
+
+    _KEYSTROKE_TYPE_ROUTES = ("run_steps_type", "click_then_type")
+    _READBACK_RE = re.compile(r"read back '(.*)'", re.S)
+
+    @classmethod
+    def _readback_mismatch(cls, message: Any, expected: Any) -> bool:
+        """True when the driver's set_value step read the field back and it differs from what we set.
+
+        The driver reports e.g. "Set value of element [4] to 'x' (path=ax); read back 'x'." A message
+        without a read-back is "unknown", not a mismatch.
+        """
+        m = cls._READBACK_RE.search(str(message or ""))
+        return bool(m) and m.group(1).strip() != str(expected if expected is not None else "").strip()
+
+    @staticmethod
+    def _alnum(text: Any) -> str:
+        return re.sub(r"[^a-z0-9]+", "", str(text or "").lower())
+
+    def _typed_text_visible(self, obs: dict[str, Any], text: str) -> bool | None:
+        """Is `text` visible in the observation? None when the observation cannot tell (nothing readable)."""
+        want = self._alnum(text)[:60]
+        if not want:
+            return True
+        hay: list[str] = []
+        for c in obs.get("candidates") or []:
+            for key in ("value", "label"):
+                if c.get(key):
+                    hay.append(self._alnum(c.get(key)))
+        hay.extend(self._alnum(x) for x in obs.get("status_lines") or [])
+        hay = [h for h in hay if h]
+        if not hay:
+            return None
+        if any(want in h for h in hay):
+            return True
+        if len(want) >= 5:
+            from difflib import SequenceMatcher
+
+            for h in hay:
+                if abs(len(h) - len(want)) <= 3 and SequenceMatcher(None, want, h).ratio() >= 0.85:
+                    return True  # tolerate an OCR misread of the typed text
+        return False
+
+    def _verify_typed_text(
+        self,
+        exec_tool: ToolExecutor,
+        params: dict[str, Any],
+        obs_before: dict[str, Any],
+        obs_after: dict[str, Any] | None,
+        item: dict[str, Any],
+        *,
+        goal: str,
+        extra_text: str,
+        use_ocr: str,
+        timer: _PhaseTimer | None,
+    ) -> tuple[dict[str, Any] | None, int]:
+        """
+        After text was typed by keystroke delivery (pixel click + type_text), confirm it landed before
+        the loop goes on to submit it. A keystroke can be lost when the app was not yet focused or ready
+        (heavy load, first frame still painting). If the text is not visible after a load-scaled grace,
+        clear the field and type it once more (select-all first, so it can never double up).
+        Returns the observation to continue with and how many retypes were done.
+        """
+        text = str(item.get("text_to_type") or "")
+        cand = item.get("cand") or {}
+        label_l = str(cand.get("label") or "").lower()
+        if (
+            not text
+            or str(cand.get("role") or "").lower() in ("password text",)
+            or any(w in label_l for w in ("password", "secret", "passcode", "pin"))
+        ):
+            return obs_after, 0
+        if obs_after is None:
+            # No settle observation was taken (degraded/OCR window): take the one the loop would take next anyway.
+            obs_after = self._observe(exec_tool, params, goal=goal, extra_text=extra_text, use_ocr=use_ocr, timer=timer)
+        seen = self._typed_text_visible(obs_after, text)
+        if seen is None or seen:
+            return obs_after, 0
+        # Maybe the frame just has not painted yet: look again once after a load-scaled grace.
+        t_sl = time.perf_counter()
+        time.sleep(scaled_ms(80, cap_ms=400) / 1000.0)
+        if timer is not None:
+            timer.settle_sleep_ms += (time.perf_counter() - t_sl) * 1000.0
+        obs2 = self._observe(exec_tool, params, goal=goal, extra_text=extra_text, use_ocr=use_ocr, timer=timer)
+        if self._typed_text_visible(obs2, text) is not False:
+            return obs2, 0
+        retry_cand = dict(cand)
+        retry_cand["value"] = retry_cand.get("value") or " "  # forces the clear-then-type route (idempotent)
+        res = self._execute_action(exec_tool, params, obs_before, "type_into_candidate", retry_cand, text_to_type=text, timer=timer)
+        if not res.get("ok"):
+            return obs2, 1
+        t_sl = time.perf_counter()
+        time.sleep(scaled_ms(60, cap_ms=300) / 1000.0)
+        if timer is not None:
+            timer.settle_sleep_ms += (time.perf_counter() - t_sl) * 1000.0
+        obs3 = self._observe(exec_tool, params, goal=goal, extra_text=extra_text, use_ocr=use_ocr, timer=timer)
+        return obs3, 1
+
+    def _confirm_completion(
+        self,
+        exec_tool: ToolExecutor,
+        params: dict[str, Any],
+        goal: str,
+        extra_text: str,
+        use_ocr: str,
+        obs: dict[str, Any],
+        st: dict[str, Any],
+        wait_ms: int,
+        timer: _PhaseTimer | None,
+    ) -> tuple[str, str, dict[str, Any], dict[str, Any]]:
+        """Poll fresh observations (smart wait, bounded) until the post-state is confirmed or contradicted."""
+        deadline = time.perf_counter() + wait_ms / 1000.0
+        cur = obs
+        polls = 0
+        while True:
+            verdict, reason, evidence = self._judge_post_state(cur, goal, st)
+            if verdict != "unconfirmed" or "field_mismatch" in evidence or time.perf_counter() >= deadline:
+                evidence["confirm_polls"] = polls
+                return verdict, reason, evidence, cur
+            t_sl = time.perf_counter()
+            time.sleep(0.03)
+            if timer is not None:
+                timer.settle_sleep_ms += (time.perf_counter() - t_sl) * 1000.0
+                timer.settle_ms += (time.perf_counter() - t_sl) * 1000.0
+            polls += 1
+            cur = self._observe(exec_tool, params, goal=goal, extra_text=extra_text, use_ocr=use_ocr, timer=timer)
 
     # ------------------------------------------------------------------
     # Public System-1 primitives: locate, verify, act
@@ -1337,8 +1894,8 @@ class SystemOneEngine:
             return {"found": False, "reason": "No interactive or OCR candidates found.", "ocr_ms": obs["ocr_ms"]}
 
         state_lines = [
-            f'Goal: Locate "{target}"',
-            f'Window: "{obs["title"]}" ({obs["app_name"]})',
+            f'Goal: Locate "{escape_field(target)}"',
+            f'Window: "{escape_field(obs["title"])}" ({escape_field(obs["app_name"])})',
             "Candidates:",
         ]
         criteria: dict[str, str] = {}
@@ -1375,8 +1932,8 @@ class SystemOneEngine:
                 obs = obs2
                 cands = obs["candidates"]
                 state_lines = [
-                    f'Goal: Locate "{target}"',
-                    f'Window: "{obs["title"]}" ({obs["app_name"]})',
+                    f'Goal: Locate "{escape_field(target)}"',
+                    f'Window: "{escape_field(obs["title"])}" ({escape_field(obs["app_name"])})',
                     "Candidates:",
                 ]
                 criteria = {}
@@ -1464,9 +2021,9 @@ class SystemOneEngine:
         exec_timed = timer.wrap_exec(exec_tool)
 
         def _eval_verify_obs(o: dict[str, Any]):
-            sl = [f'Window: "{o["title"]}" ({o["app_name"]})']
+            sl = [f'Window: "{escape_field(o["title"])}" ({escape_field(o["app_name"])})']
             if o["status_lines"]:
-                sl.append("Status: " + " | ".join(o["status_lines"][:20]))
+                sl.append("Status: " + " | ".join(escape_field(x) for x in o["status_lines"][:20]))
             sl.append("Candidates:")
             for i, c in enumerate(o["candidates"]):
                 sl.append(format_candidate_line(i, c))
@@ -1500,6 +2057,20 @@ class SystemOneEngine:
         if (not ans or conf < 0.75) and use_ocr == "auto" and obs["mode"] == "window" and obs["ocr_ms"] == 0:
             self._enrich_obs_with_ocr(exec_timed, params, obs, goal=condition, timer=timer, wake_frame=True)
             res, ans, conf, noul = _eval_verify_obs(obs)
+        # Browser pages update asynchronously (fetch, navigation): poll a fresh page state for a short deadline
+        # instead of judging a single snapshot taken the instant after the action.
+        if not ans and obs["mode"] == "browser":
+            poll_deadline = time.perf_counter() + float(params.get("verify_wait_ms") or 600) / 1000.0
+            last_fp = obs["fingerprint"]
+            while not ans and time.perf_counter() < poll_deadline:
+                t_sl = time.perf_counter()
+                time.sleep(0.04)
+                timer.settle_sleep_ms += (time.perf_counter() - t_sl) * 1000.0
+                timer.settle_ms += (time.perf_counter() - t_sl) * 1000.0
+                obs = self._observe(exec_timed, params, goal=condition, use_ocr=use_ocr, timer=timer)
+                if obs["fingerprint"] != last_fp:
+                    last_fp = obs["fingerprint"]
+                    res, ans, conf, noul = _eval_verify_obs(obs)
         # Offscreen Wayland frame-clock flush: if still not confirmed, wait 30ms and take 1 fresh OCR screenshot (no AT-SPI refetch)
         if not ans and use_ocr in ("auto", "always") and obs["mode"] == "window":
             time.sleep(0.03)
@@ -1549,7 +2120,7 @@ class SystemOneEngine:
         use_ocr = str(params.get("use_ocr") or "auto")
         decider_override = params.get("decider")
         want_final_shot = bool(params.get("return_final_screenshot", True))
-        settle_max_ms = int(params.get("step_delay_ms") or ex_cfg.get("adaptive_settle_max_ms") or 220)
+        settle_max_ms = int(params.get("step_delay_ms") or scaled_ms(ex_cfg.get("adaptive_settle_max_ms") or 220, cap_ms=900))
         settle_poll_ms = int(ex_cfg.get("adaptive_settle_poll_ms") or 35)
 
         raw_texts = params.get("text_inputs")
@@ -1576,6 +2147,15 @@ class SystemOneEngine:
         final_status = "max_steps_reached"
         stop_reason = ""
         prefetched_obs: dict[str, Any] | None = None
+        # Completion bookkeeping (invariant d): what was done, and what the UI looked like before the last action.
+        effects_ok = 0
+        last_effect_pre_fp = ""
+        last_effect_typed: list[tuple[str, str]] = []
+        first_dispatch_pre_fp: str | None = None  # set once any action was dispatched (ok, failed or uncertain)
+        baseline_errors: set[str] | None = None
+        batch_recoveries = 0
+        typed_retries = 0
+        completion_note: dict[str, Any] | None = None
 
         def _build_state_and_questions(
             cur_obs: dict[str, Any],
@@ -1583,15 +2163,18 @@ class SystemOneEngine:
             cur_hist: list[str],
         ) -> tuple[str, dict[str, dict[str, Any]]]:
             cur_cands = cur_obs["candidates"]
+            goal_one_line = re.sub(r"\s+", " ", goal).strip()
             sl = [
-                f"Goal: {goal}",
-                f'Window: "{cur_obs["title"]}" ({cur_obs["app_name"]})',
+                f"Goal: {goal_one_line}",
+                f'Window: "{escape_field(cur_obs["title"])}" ({escape_field(cur_obs["app_name"])})',
             ]
             if cur_rem:
-                kv = " ".join(f'{k}="{v}"' for k, v in cur_rem.items())
+                kv = " ".join(f'{k}="{escape_field(v)}"' for k, v in cur_rem.items())
                 sl.append(f"Pending Text Inputs: {kv}")
+            if cur_obs.get("ax_incomplete"):
+                sl.append("Note: accessibility tree was truncated, the candidate list may be incomplete")
             if cur_obs["status_lines"]:
-                sl.append("Status: " + " | ".join(cur_obs["status_lines"][:20]))
+                sl.append("Status: " + " | ".join(escape_field(x) for x in cur_obs["status_lines"][:20]))
             if cur_hist:
                 sl.append("Step History:")
                 for h in cur_hist[-8:]:
@@ -1611,17 +2194,9 @@ class SystemOneEngine:
             # Choice/Noul deciders (e.g. TypeSafe Jev) do not split probability across later steps.
             clauses = _split_goal_clauses(goal)
             if len(clauses) > 1:
-                parsed_cur = _parse_serialized_state("\n".join(sl))
-                hist_ok_low = " ".join(h.lower() for h in cur_hist if "ok=true" in h.lower())
-                for cl in clauses:
-                    if _clause_already_satisfied(cl, parsed_cur):
-                        continue
-                    # Also treat click/check/toggle clauses as done if history already clicked their quoted label cleanly
-                    cl_quotes = [q.strip().lower() for q in self._quoted_phrases(cl) if len(q.strip()) >= 2]
-                    if cl_quotes and any(f'clicked "{q}"' in hist_ok_low for q in cl_quotes):
-                        continue
-                    sl.insert(1, f"Current Sub-step: {cl}")
-                    break
+                cur_sub = self._current_substep(clauses, _parse_serialized_state("\n".join(sl)))
+                if cur_sub:
+                    sl.insert(1, f"Current Sub-step: {re.sub(chr(10), ' ', cur_sub)}")
 
             a_choices = ["click_candidate", "done", "press_return", "scroll_down", "scroll_up", "need_system2_vision"]
             a_criteria: dict[str, str] = {
@@ -1713,7 +2288,7 @@ class SystemOneEngine:
                 s_role = str(sel_c.get("role") or "").lower()
                 # Role-based dispatch for combobox/select regardless of whether decider said click or type
                 if s_role in COMBOBOX_ROLES:
-                    tk_used, text_val = self._resolve_text_for_candidate(sel_c, cur_rem, text_map, goal, text_key_hint=tk_hint)
+                    tk_used, text_val = self._resolve_text_for_candidate(sel_c, cur_rem, text_map, goal, text_key_hint=tk_hint, all_cands=cur_cands)
                 # Direct click on an HTML <option> consumes matching remaining text key if any
                 elif s_role == "option" and sel_c.get("label"):
                     lbl_low = str(sel_c["label"]).strip().lower()
@@ -1723,12 +2298,12 @@ class SystemOneEngine:
                             break
                 # Promote wasteful "click unfocused textbox" directly into type_into_candidate when pending input matches
                 elif action_kind == "click_candidate" and s_role in TEXT_ONLY_ROLES and cur_rem:
-                    cand_tk, cand_tv = self._resolve_text_for_candidate(sel_c, cur_rem, text_map, goal, text_key_hint=tk_hint)
+                    cand_tk, cand_tv = self._resolve_text_for_candidate(sel_c, cur_rem, text_map, goal, text_key_hint=tk_hint, all_cands=cur_cands)
                     if cand_tv is not None and str(sel_c.get("value") or "").strip().lower() != cand_tv.strip().lower():
                         action_kind = "type_into_candidate"
                         tk_used, text_val = cand_tk, cand_tv
                 elif action_kind == "type_into_candidate":
-                    tk_used, text_val = self._resolve_text_for_candidate(sel_c, cur_rem, text_map, goal, text_key_hint=tk_hint)
+                    tk_used, text_val = self._resolve_text_for_candidate(sel_c, cur_rem, text_map, goal, text_key_hint=tk_hint, all_cands=cur_cands)
 
             return action_kind, ak_conf, sel_c, tk_used, text_val
 
@@ -1744,6 +2319,8 @@ class SystemOneEngine:
                 obs = self._observe(exec_timed, params, goal=goal, extra_text=extra_text, use_ocr=use_ocr, timer=timer)
                 total_ocr_ms += obs["ocr_ms"]
             cands = obs["candidates"]
+            if baseline_errors is None:
+                baseline_errors = self._error_signals(obs, list(text_map.values()))
 
             state_text, questions = _build_state_and_questions(obs, remaining_texts, history_lines)
             t_dec = time.perf_counter()
@@ -1788,7 +2365,27 @@ class SystemOneEngine:
 
             # 1. Goal satisfied check
             if g_noul >= done_noul or (action_kind == "done" and ak_conf >= min_conf):
-                step_rec["outcome"] = "completed"
+                verdict, verdict_reason, completion_note = ("completed", "", None)
+                if effects_ok > 0 or first_dispatch_pre_fp is not None:
+                    # The decider believes the goal is done. Only an observation taken AFTER the final action
+                    # may confirm it: the expected change must be visible and no new error may be showing.
+                    verdict, verdict_reason, completion_note, obs = self._confirm_completion(
+                        exec_timed,
+                        params,
+                        goal,
+                        extra_text,
+                        use_ocr,
+                        obs,
+                        {
+                            "baseline": baseline_errors or set(),
+                            "pre_fp": last_effect_pre_fp or first_dispatch_pre_fp or "",
+                            "typed": list(last_effect_typed),
+                            "texts": list(text_map.values()),
+                        },
+                        max(settle_max_ms, scaled_ms(300, cap_ms=1200)),
+                        timer,
+                    )
+                step_rec["outcome"] = verdict
                 trace.append(step_rec)
                 record_decision_event(
                     mode=self.router.mode,
@@ -1796,13 +2393,15 @@ class SystemOneEngine:
                     model=str(dec.get("model") or ""),
                     latency_ms=dec_ms,
                     action="done",
-                    ok=True,
+                    ok=verdict == "completed",
                     bypassed=bool(dec.get("bypassed")),
                     failover=bool(dec.get("failover")),
                     app_class=obs.get("app_name") or "",
                 )
-                final_status = "completed"
-                stop_reason = f"Goal satisfied (noul={g_noul:.2f}, action={action_kind})."
+                final_status = verdict
+                stop_reason = (
+                    f"Goal satisfied (noul={g_noul:.2f}, action={action_kind})." if verdict == "completed" else verdict_reason
+                )
                 break
 
             # Pre-check click-vs-type split before deciding whether OCR self-heal is needed!
@@ -1815,7 +2414,7 @@ class SystemOneEngine:
                 and cand_conf >= min_conf
                 and (float(ak_dist0.get("click_candidate") or 0.0) + float(ak_dist0.get("type_into_candidate") or 0.0)) >= max(min_conf, 0.72)
             )
-            # Note: on GTK4 after switching to Export tab, Jev may pick text box while CheckButton "Include Metadata"
+            # Note: after switching views, a decider may pick a text box while a CheckButton named in the goal
             # is missing from AT-SPI elements (it appears in status_lines from tree_markdown!). Check if a goal quote
             # appears in status_lines but NOT in actionable candidates — if so, heal with OCR before acting!
             missing_widget_hint = False
@@ -1910,6 +2509,15 @@ class SystemOneEngine:
 
             # 3. Validate candidate
             if action_kind in ("click_candidate", "type_into_candidate"):
+                if action_kind == "type_into_candidate" and selected_cand is not None and text_to_type is None:
+                    step_rec["outcome"] = "escalate_system2"
+                    trace.append(step_rec)
+                    final_status = "escalate_system2"
+                    stop_reason = (
+                        f"No pending text input has label/key/clause affinity with {selected_cand.get('label') or selected_cand.get('role')!r}; "
+                        "refusing to type into a field by elimination."
+                    )
+                    break
                 if selected_cand is None or cand_conf < eff_min_conf:
                     step_rec["outcome"] = "escalate_system2"
                     trace.append(step_rec)
@@ -1950,14 +2558,20 @@ class SystemOneEngine:
                     "bname": bname,
                     "dec": dec,
                     "dec_ms": dec_ms,
+                    "pre_fp": obs["fingerprint"],
                 }
             ]
             can_extend_batch = (
                 eff_mode in ("hybrid", "local-heuristic")
                 and bname == "local-heuristic"
+                and obs["mode"] == "window"
                 and selected_cand is not None
-                and action_kind in ("click_candidate", "type_into_candidate")
-                and self._is_non_navigating_step(action_kind, selected_cand, goal)
+                and action_kind == "type_into_candidate"
+                and text_to_type is not None
+                # Only a step that cannot re-layout the window may be followed by further steps that
+                # reuse this snapshot (plain AX text entry, no autocomplete). Toggles, selections,
+                # tabs, popups and OCR/pixel targets always end the batch.
+                and self._typing_is_layout_stable(selected_cand)
                 and step_num < max_steps
             )
             if can_extend_batch:
@@ -1969,17 +2583,18 @@ class SystemOneEngine:
                 def _apply_sim(item: dict[str, Any]) -> None:
                     sc = item["cand"]
                     s_lbl = (sc.get("label") or sc.get("role") or str(item["cand_idx"])) if sc else item["action_kind"]
+                    s_lbl_esc = escape_field(s_lbl)
                     s_role = str((sc or {}).get("role") or "").lower()
                     if item["action_kind"] == "type_into_candidate" or s_role in COMBOBOX_ROLES:
                         if item["text_key_used"] and item["text_key_used"] in sim_rem:
                             sim_rem.pop(item["text_key_used"], None)
-                        sim_hist.append(f'step {item["step_num"]}: typed "{item["text_to_type"]}" into "{s_lbl}" (ok=True)')
+                        sim_hist.append(f'step {item["step_num"]}: typed "{escape_field(item["text_to_type"])}" into "{s_lbl_esc}" (ok=True)')
                         if 0 <= item["cand_idx"] < len(sim_cands) and item["text_to_type"] is not None:
-                            sim_cands[item["cand_idx"]]["value"] = item["text_to_type"]
+                            sim_cands[item["cand_idx"]]["value"] = str(item["text_to_type"]).strip()[:120]
                     else:
                         if item["text_key_used"] and item["text_key_used"] in sim_rem:
                             sim_rem.pop(item["text_key_used"], None)
-                        sim_hist.append(f'step {item["step_num"]}: clicked "{s_lbl}" via {item["action_kind"]} (ok=True)')
+                        sim_hist.append(f'step {item["step_num"]}: clicked "{s_lbl_esc}" via {item["action_kind"]} (ok=True)')
                         if 0 <= item["cand_idx"] < len(sim_cands) and s_role in CHECK_ROLES:
                             sim_cands[item["cand_idx"]]["checked"] = True
 
@@ -2018,8 +2633,10 @@ class SystemOneEngine:
                     )
                     if b_cand is None:
                         break
-                    b_role = str(b_cand.get("role") or "").lower()
-                    if b_role in TAB_ROLES:
+                    if b_kind == "type_into_candidate" and b_tv is None:
+                        break
+                    # Later steps must be element-token targeted (never a pixel/OCR point from this snapshot).
+                    if b_cand.get("source") != "ax" or not b_cand.get("element_token"):
                         break
                     next_snum = step_num + len(planned_batch)
                     b_dec_ms = int(bdec.get("latency_ms") or 0)
@@ -2051,12 +2668,15 @@ class SystemOneEngine:
                         "bname": str(bdec.get("backend") or "local-heuristic"),
                         "dec": bdec,
                         "dec_ms": b_dec_ms,
+                        # What the window should look like just before THIS step (earlier typing applied):
+                        # the final step's own effect is judged against it, not against the pre-batch state.
+                        "pre_fp": state_fingerprint(obs["title"], sim_cands, obs["status_lines"]),
                     }
                     planned_batch.append(b_item)
                     used_indices.add(b_idx)
                     _apply_sim(b_item)
-                    # Terminal navigating/submit actions end the batch cleanly
-                    if not self._is_non_navigating_step(b_kind, b_cand, goal):
+                    # Anything that can change the layout is the LAST step of a batch.
+                    if not self._item_is_layout_stable(b_item):
                         break
 
             # 6. Execute GUI action (single or batched)
@@ -2081,6 +2701,7 @@ class SystemOneEngine:
             last_ex_res: dict[str, Any] = {}
             last_cand: dict[str, Any] | None = selected_cand
             batch_failed = False
+            failed_res: dict[str, Any] = {}
             for item, ex_res in zip(planned_batch, batch_results):
                 last_ex_res = ex_res
                 last_cand = item["cand"]
@@ -2088,6 +2709,8 @@ class SystemOneEngine:
                 s_rec["exec_ok"] = bool(ex_res.get("ok"))
                 s_rec["route"] = ex_res.get("route")
                 trace.append(s_rec)
+                if first_dispatch_pre_fp is None:
+                    first_dispatch_pre_fp = str(item.get("pre_fp") or obs["fingerprint"] or "")
 
                 record_decision_event(
                     mode=self.router.mode,
@@ -2103,6 +2726,7 @@ class SystemOneEngine:
 
                 ic = item["cand"]
                 label_desc = (ic.get("label") or ic.get("role") or str(item["cand_idx"])) if ic else item["action_kind"]
+                label_esc = escape_field(label_desc)
                 ic_role = str((ic or {}).get("role") or "").lower()
                 is_text_or_select = (
                     item["action_kind"] == "type_into_candidate"
@@ -2113,47 +2737,47 @@ class SystemOneEngine:
                     if item["text_key_used"] and item["text_key_used"] in remaining_texts:
                         remaining_texts.pop(item["text_key_used"], None)
                     val_desc = item["text_to_type"] if item["text_to_type"] is not None else label_desc
-                    history_lines.append(f'step {item["step_num"]}: typed "{val_desc}" into "{label_desc}" (ok=True)')
+                    history_lines.append(f'step {item["step_num"]}: typed "{escape_field(val_desc)}" into "{label_esc}" (ok=True)')
+                    effects_ok += 1
+                    last_effect_pre_fp = item.get("pre_fp") or obs["fingerprint"]
+                    if item["text_to_type"] is not None and ic is not None:
+                        last_effect_typed.append((str(ic.get("label") or ""), str(item["text_to_type"])))
                 else:
                     if item["text_key_used"] and item["text_key_used"] in remaining_texts and ex_res.get("ok"):
                         remaining_texts.pop(item["text_key_used"], None)
-                    history_lines.append(f'step {item["step_num"]}: clicked "{label_desc}" via {item["action_kind"]} (ok={ex_res.get("ok")})')
+                    history_lines.append(f'step {item["step_num"]}: clicked "{label_esc}" via {item["action_kind"]} (ok={ex_res.get("ok")})')
+                    if ex_res.get("ok") and item["action_kind"] in ("click_candidate", "press_return", "press_enter", "press_escape", "scroll_down", "scroll_up"):
+                        effects_ok += 1
+                        last_effect_pre_fp = item.get("pre_fp") or obs["fingerprint"]
+                        last_effect_typed = []
 
                 if not ex_res.get("ok"):
                     final_status = "action_error"
                     stop_reason = ex_res.get("error") or ex_res.get("detail") or "Action execution failed."
                     batch_failed = True
+                    failed_res = ex_res
                     break
 
-            step_num += len(batch_results) - 1
+            step_num += max(0, len(batch_results) - 1)
             if batch_failed:
+                # A batch that failed part-way with a known per-step outcome: everything before the failing step
+                # is done and is NOT replayed; the failing step and the not-yet-executed ones are re-planned from a
+                # fresh observation, once. Unknown outcomes (timeouts) and repeated failures stop honestly.
+                if len(planned_batch) > 1 and failed_res.get("known_state") and not failed_res.get("uncertain") and batch_recoveries < 1:
+                    batch_recoveries += 1
+                    final_status = "max_steps_reached"
+                    stop_reason = ""
+                    prefetched_obs = None
+                    continue
                 break
-
-            # 7. Zero-reobserve fast-done check (hybrid / local-heuristic): if EVERY ordered
-            #    clause in Goal has now executed cleanly and no pending text inputs remain,
-            #    finish immediately instead of burning another screenshot/OCR cycle just to say "done"!
-            if eff_mode in ("hybrid", "local-heuristic") and not remaining_texts:
-                clauses = _split_goal_clauses(goal)
-                if clauses:
-                    pseudo_state = f"Goal: {goal}\nStep History:\n" + "\n".join(f"- {h}" for h in history_lines[-8:])
-                    parsed_after = _parse_serialized_state(pseudo_state)
-                    if all(_clause_already_satisfied(cl, parsed_after) for cl in clauses):
-                        # Browser CDP mutations are synchronous; native apps get a brief 20ms commit floor
-                        if obs["mode"] == "window":
-                            time.sleep(0.02)
-                            timer.settle_sleep_ms += 20.0
-                            timer.settle_ms += 20.0
-                        final_status = "completed"
-                        stop_reason = f"All {len(clauses)} goal step(s) executed cleanly (fast-done)."
-                        break
 
             # 8. Reuse observation returned inline by run_steps(observe=...) or adaptive settle!
             inline_obs_state = last_ex_res.get("observed_state")
-            if isinstance(inline_obs_state, dict) and obs["mode"] == "window":
+            if isinstance(inline_obs_state, dict) and obs["mode"] == "window" and use_ocr != "always":
                 win_key = (str(params.get("sandbox") or "main"), int(params["pid"]), int(params["window_id"]))
                 prefetched_obs = self._obs_from_window_state(inline_obs_state, win_key, goal, extra_text, max_cands)
             else:
-                prefetched_obs = self._adaptive_wait_for_change(
+                settle_obs = self._adaptive_wait_for_change(
                     exec_timed,
                     params,
                     obs["fingerprint"],
@@ -2165,6 +2789,22 @@ class SystemOneEngine:
                     cand_source=str((last_cand or {}).get("source") or ""),
                     timer=timer,
                 )
+                # Adaptive settle polls with use_ocr="never": do not drop OCR on the next step when use_ocr="always".
+                prefetched_obs = None if (use_ocr == "always" and obs["mode"] == "window") else settle_obs
+            last_item = planned_batch[min(len(batch_results), len(planned_batch)) - 1] if batch_results else None
+            if (
+                last_item is not None
+                and last_item["action_kind"] == "type_into_candidate"
+                and str(last_ex_res.get("route") or "") in self._KEYSTROKE_TYPE_ROUTES
+                and typed_retries < 3
+            ):
+                prefetched_obs, n_retyped = self._verify_typed_text(
+                    exec_timed, params, obs, prefetched_obs, last_item,
+                    goal=goal, extra_text=extra_text, use_ocr=use_ocr, timer=timer,
+                )
+                if n_retyped:
+                    typed_retries += n_retyped
+                    last_item["step_rec"]["typed_retry"] = True
 
         final_img = self._take_final_screenshot(exec_timed, params, timer=timer) if want_final_shot else None
         summary = {
@@ -2180,4 +2820,8 @@ class SystemOneEngine:
             "timings": timer.to_dict(),
             "trace": trace,
         }
+        if completion_note:
+            summary["completion"] = completion_note
+        if typed_retries:
+            summary["typed_retries"] = typed_retries
         return summary, final_img

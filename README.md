@@ -151,6 +151,27 @@ See [SECURITY.md](SECURITY.md) for the full threat model:
 
 ---
 
+### Warm sandbox pool and concurrency gates
+
+Booting a Tier-2 sandbox costs about half a second of wall time. Each MCP bridge keeps `pool.size`
+(default `1`, `0` disables) pre-booted, empty sandboxes ready, so `cua_sandbox_create` and
+`cua_launch_browser` hand one out in a few milliseconds and refill in the background.
+
+- Lazy: nothing boots until the agent first asks for a sandbox, and it only refills while the bridge is idle
+  and the machine is not oversubscribed (`pool.max_cpu_busy`).
+- Never leaks: pooled sandboxes are destroyed on bridge exit, by `omarchy-agent-cua stop-all` (which also
+  stops live bridges from refilling), after `pool.idle_timeout_sec` unused, and by a sweep when their owner
+  process has died. A machine-wide cap (`pool.max_total`) bounds idle ones.
+- Invisible and honest: they live on hidden named workspaces, never appear in `sandboxes`/telemetry as active
+  agents (status reports them under `pool`), and a handed-out sandbox is verified to have zero windows first.
+  Browsers always start on a fresh throwaway profile, so no state carries between agents.
+- Cost of one idle pooled sandbox: see `docs/BENCHMARKS.md` section 2c (about 175 MB PSS, ~0.3% of one core).
+
+`concurrency.max_active_acts`, `concurrency.max_boots` and `concurrency.tier1_seats` bound the machine-wide
+load. Extra agents queue (up to `concurrency.queue_timeout_sec`) instead of failing, then get a clean
+`status: "busy"` refusal with `retryable: true` and nothing executed. Set them in
+`~/.config/omarchy-agent-cua/config.json`; `OMARCHY_CUA_POOL_SIZE` overrides the pool size for one process.
+
 ## Architecture (For Power Users)
 
 <details>

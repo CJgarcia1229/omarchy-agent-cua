@@ -173,10 +173,12 @@ class _LibTesseractEngine:
 
 _TESS_ENGINE = _LibTesseractEngine()
 _OCR_FRAME_CACHE: OrderedDict[tuple[str, int, int], list[dict[str, Any]]] = OrderedDict()
-_OCR_PREV_FRAME: OrderedDict[Any, tuple[Any, list[dict[str, Any]], float, float]] = OrderedDict()
+_OCR_PREV_FRAME: OrderedDict[Any, tuple[Any, list[dict[str, Any]], float, float, int]] = OrderedDict()
 _OCR_CACHE_LOCK = threading.Lock()
 _OCR_FRAME_CACHE_MAX = 16
 _OCR_PREV_FRAME_MAX = 8
+# After this many consecutive changed-region merges, force a full-frame OCR to reset the baseline.
+_OCR_MAX_CROP_CHAIN = 6
 
 
 def warm_ocr_engine() -> None:
@@ -298,6 +300,7 @@ def _run_ocr_on_image(
     is_dark: bool,
     ox: int = 0,
     oy: int = 0,
+    outside_count: int = 0,
 ) -> list[dict[str, Any]]:
     from PIL import ImageOps
 
@@ -306,7 +309,8 @@ def _run_ocr_on_image(
 
     # Dark-mode colored-button rescue pass ONLY when Pass 1 is sparse (<= 4 phrases)
     # so standard GTK/Qt dark UIs pay only 1 fast (~40ms) pass while dark canvases rescue colored buttons!
-    if is_dark and len(phrases) <= 4:
+    # `outside_count` = phrases kept from outside a re-read band, so the sparse-frame rule matches full-frame OCR.
+    if is_dark and len(phrases) + outside_count <= 4:
         lifted_im = proc_im.point(lambda px: 255 if px < 132 else int(255 - (px - 132) * 255 / 123))
         extra = _tesseract_tsv_phrases(lifted_im, sx, sy, ox=ox, oy=oy)
         for cand in extra:
@@ -358,44 +362,53 @@ def ocr_png_phrases(
     is_dark = ImageStat.Stat(proc_im).mean[0] < 128
 
     phrases: list[dict[str, Any]] | None = None
+    chain = 0
     if cache_key is not None:
         with _OCR_CACHE_LOCK:
             prev = _OCR_PREV_FRAME.get(cache_key)
         if prev is not None:
-            prev_im, prev_phrases, prev_sx, prev_sy = prev
+            prev_im, prev_phrases, prev_sx, prev_sy, prev_chain = prev
             if prev_im.size == proc_im.size and abs(prev_sx - sx) < 1e-4 and abs(prev_sy - sy) < 1e-4:
                 diff = ImageChops.difference(prev_im, proc_im)
                 bbox = diff.point(lambda d: 255 if d > 16 else 0).getbbox()
                 if bbox is None:
                     phrases = _clone_phrases(prev_phrases)
-                else:
+                    chain = prev_chain
+                elif prev_chain < _OCR_MAX_CROP_CHAIN:
+                    # Re-read a FULL-WIDTH horizontal band so no phrase can be cut at a vertical edge,
+                    # then grow the band until every previous phrase touching it lies wholly inside.
+                    # Phrases outside the band are untouched pixels and keep their previous OCR.
                     pad = 24
-                    x1 = max(0, bbox[0] - pad)
-                    y1 = max(0, bbox[1] - pad)
-                    x2 = min(proc_im.width, bbox[2] + pad)
-                    y2 = min(proc_im.height, bbox[3] + pad)
-                    cw, ch = x2 - x1, y2 - y1
-                    if cw >= 24 and ch >= 16 and (cw * ch) < 0.45 * (proc_im.width * proc_im.height):
-                        crop_im = proc_im.crop((x1, y1, x2, y2))
-                        new_phrases = _run_ocr_on_image(crop_im, sx, sy, is_dark=is_dark, ox=x1, oy=y1)
-                        dx1, dy1 = int(round(x1 * sx)), int(round(y1 * sy))
-                        dx2, dy2 = int(round(x2 * sx)), int(round(y2 * sy))
-                        merged: list[dict[str, Any]] = []
+                    by1 = max(0, bbox[1] - pad)
+                    by2 = min(proc_im.height, bbox[3] + pad)
+                    grown = True
+                    while grown:
+                        grown = False
                         for p in prev_phrases:
                             b = p.get("bounds") or {}
-                            px1 = int(b.get("x", p.get("cx", 0)))
-                            py1 = int(b.get("y", p.get("cy", 0)))
-                            px2 = px1 + int(b.get("w", 1))
-                            py2 = py1 + int(b.get("h", 1))
-                            overlaps = not (px2 < dx1 or px1 > dx2 or py2 < dy1 or py1 > dy2)
-                            if not overlaps:
-                                merged.append(p)
-                        merged = _clone_phrases(merged)
-                        for cand in new_phrases:
-                            dup = any(abs(cand["cx"] - ex["cx"]) < 24 and abs(cand["cy"] - ex["cy"]) < 18 for ex in merged)
-                            if not dup:
-                                merged.append(cand)
-                        phrases = merged
+                            py1 = max(0, int(b.get("y", p.get("cy", 0)) / sy) - 3)
+                            py2 = min(proc_im.height, int((b.get("y", p.get("cy", 0)) + b.get("h", 1)) / sy) + 3)
+                            if py2 >= by1 and py1 <= by2 and (py1 < by1 or py2 > by2):
+                                new_by1 = min(by1, py1)
+                                new_by2 = max(by2, py2)
+                                if new_by1 < by1 or new_by2 > by2:
+                                    by1, by2 = new_by1, new_by2
+                                    grown = True
+                    if (by2 - by1) >= 16 and (by2 - by1) < 0.5 * proc_im.height:
+                        kept: list[dict[str, Any]] = []
+                        for p in prev_phrases:
+                            b = p.get("bounds") or {}
+                            py1 = max(0, int(b.get("y", p.get("cy", 0)) / sy) - 3)
+                            py2 = min(proc_im.height, int((b.get("y", p.get("cy", 0)) + b.get("h", 1)) / sy) + 3)
+                            if py2 < by1 or py1 > by2:
+                                kept.append(p)
+                        band_im = proc_im.crop((0, by1, proc_im.width, by2))
+                        new_phrases = _run_ocr_on_image(
+                            band_im, sx, sy, is_dark=is_dark, ox=0, oy=by1, outside_count=len(kept)
+                        )
+                        phrases = _clone_phrases(kept) + new_phrases
+                        phrases.sort(key=lambda p: (int((p.get("bounds") or {}).get("y", 0)), int((p.get("bounds") or {}).get("x", 0))))
+                        chain = prev_chain + 1
 
     if phrases is None:
         phrases = _run_ocr_on_image(proc_im, sx, sy, is_dark=is_dark)
@@ -406,7 +419,7 @@ def ocr_png_phrases(
         while len(_OCR_FRAME_CACHE) > _OCR_FRAME_CACHE_MAX:
             _OCR_FRAME_CACHE.popitem(last=False)
         if cache_key is not None:
-            _OCR_PREV_FRAME[cache_key] = (proc_im, _clone_phrases(phrases), sx, sy)
+            _OCR_PREV_FRAME[cache_key] = (proc_im, _clone_phrases(phrases), sx, sy, chain)
             _OCR_PREV_FRAME.move_to_end(cache_key)
             while len(_OCR_PREV_FRAME) > _OCR_PREV_FRAME_MAX:
                 _OCR_PREV_FRAME.popitem(last=False)
@@ -457,7 +470,7 @@ def rank_and_cap(
 
 
 def extract_markdown_widget_roles(tree_markdown: str | None) -> dict[str, str]:
-    """Extract role hints for non-actionable widgets (e.g. GTK4 `- checkbox = "Include Metadata"`) from tree_markdown."""
+    """Extract role hints for non-actionable widgets (e.g. GTK4 `- checkbox = "<label>"`) from tree_markdown."""
     roles: dict[str, str] = {}
     if not tree_markdown:
         return roles
@@ -564,6 +577,16 @@ def parse_ax_elements(structured: dict[str, Any]) -> tuple[list[dict[str, Any]],
     return candidates, status_lines
 
 
+def _browser_flag(node: dict[str, Any], key: str) -> bool:
+    """Read a boolean-ish state from a browser ref, top level or inside its `states` dict ('true'/'false'/'mixed')."""
+    raw = node.get(key)
+    if raw is None and isinstance(node.get("states"), dict):
+        raw = node["states"].get(key)
+    if isinstance(raw, str):
+        return raw.strip().lower() in ("true", "mixed", "1", "yes")
+    return bool(raw)
+
+
 def parse_browser_refs(structured: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
     """Parse cua-driver get_browser_state(snapshot_format='semantic_v2') structuredContent."""
     candidates: list[dict[str, Any]] = []
@@ -608,10 +631,10 @@ def parse_browser_refs(structured: dict[str, Any]) -> tuple[list[dict[str, Any]]
                 ),
                 "element_token": None,
                 "ref": str(ref),
-                "enabled": not bool(n.get("disabled")),
-                "checked": bool(n.get("checked")),
-                "selected": bool(n.get("selected")),
-                "focused": bool(n.get("focused")),
+                "enabled": not _browser_flag(n, "disabled"),
+                "checked": _browser_flag(n, "checked"),
+                "selected": _browser_flag(n, "selected"),
+                "focused": _browser_flag(n, "focused"),
                 "cx": None,
                 "cy": None,
             }
@@ -648,10 +671,39 @@ def parse_browser_refs(structured: dict[str, Any]) -> tuple[list[dict[str, Any]]
     return candidates, status_lines
 
 
+_ESC_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\x85\u2028\u2029]")
+
+
+def escape_field(text: Any, max_len: int | None = None) -> str:
+    """
+    Make untrusted label/value text safe to embed in the line-oriented state text.
+
+    Backslash, double quote, newline, CR, tab and the pipe character become the escapes
+    backslash-backslash, backslash-quote, \\n, \\r, \\t and \\x7c; other control characters
+    (including the Unicode line separators that `str.splitlines` honours) become spaces.
+    The parser in `decision_models` reverses exactly this mapping, so a field round-trips
+    and can never open a new line, forge a `[N] role |` candidate, or a `Status:` /
+    `Step History:` header.
+    """
+    s = "" if text is None else str(text)
+    if max_len is not None and len(s) > max_len:
+        s = s[:max_len]
+    s = s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t").replace("|", "\\x7c")
+    return _ESC_CTRL_RE.sub(" ", s)
+
+
+def unescape_field(text: str) -> str:
+    """Inverse of `escape_field` (unknown backslash sequences are left untouched)."""
+    if "\\" not in text:
+        return text
+    return re.sub(r'\\(x7c|["\\nrt])', lambda m: {"x7c": "|", "n": "\n", "r": "\r", "t": "\t"}.get(m.group(1), m.group(1)), text)
+
+
 def format_candidate_line(idx: int, cand: dict[str, Any]) -> str:
-    parts = [f"[{idx}] {cand.get('role') or 'control'}", f'label="{cand.get("label") or ""}"']
+    role = escape_field(cand.get("role") or "control", 40)
+    parts = [f"[{idx}] {role}", f'label="{escape_field(cand.get("label") or "")}"']
     if cand.get("value"):
-        parts.append(f'value="{cand["value"]}"')
+        parts.append(f'value="{escape_field(cand["value"])}"')
     flags: list[str] = []
     if cand.get("checked"):
         flags.append("checked")
@@ -664,7 +716,7 @@ def format_candidate_line(idx: int, cand: dict[str, Any]) -> str:
     if flags:
         parts.append("state=" + ",".join(flags))
     if cand.get("actions"):
-        parts.append("actions=" + ",".join(cand["actions"][:3]))
+        parts.append("actions=" + ",".join(escape_field(a, 24) for a in cand["actions"][:3]))
     if cand.get("source") == "ocr":
         parts.append("src=ocr")
     return " | ".join(parts)

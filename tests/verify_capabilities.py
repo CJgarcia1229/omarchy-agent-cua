@@ -17,7 +17,10 @@ Empirical verification of omarchy-agent-cua capability claims (a)-(e):
       Instruments `socket.create_connection` / `socket.socket.connect` across both
       bypass and escalation (ambiguous) prompts with no API key configured and
       verifies zero non-loopback connection attempts.
-  (e) Cleanup leaves no leftover workspaces, sandboxes, sessions, or runtime dirs.
+  (e) Cleanup leaves no leftover workspaces, sandboxes, sessions, or runtime dirs. Run with the
+      warm pool filled and the bridge still alive, so stop-all must also remove pooled sandboxes.
+  (f) Warm-pool cost: PSS memory and idle CPU of one idle pooled sandbox, pool on vs off, and
+      proof that pooled sandboxes are not reported as active agents.
 """
 
 from __future__ import annotations
@@ -382,9 +385,21 @@ def check_d_no_remote_without_key() -> dict[str, Any]:
     }
 
 
+def _wait_pool_ready(cli: McpClient, want: int = 1, timeout: float = 25.0) -> dict[str, Any]:
+    end = time.monotonic() + timeout
+    st: dict[str, Any] = {}
+    while time.monotonic() < end:
+        st = cli.call("cua_status", {}).get("structuredContent") or {}
+        if int((st.get("pool") or {}).get("pooled_idle_sandboxes") or 0) >= want:
+            return st
+        time.sleep(0.5)
+    return st
+
+
 def check_e_cleanup() -> dict[str, Any]:
-    """Launch Tier-1 + Tier-2 workloads, tear down with stop-all, and verify zero leftovers."""
+    """Launch Tier-1 + Tier-2 workloads plus a pooled sandbox, stop-all with the bridge alive, verify zero leftovers."""
     cli = McpClient()
+    st_mid: dict[str, Any] = {}
     with tempfile.TemporaryDirectory() as td_str:
         td = Path(td_str)
         gtk_p = str(td / "gtk_studio.py")
@@ -392,13 +407,14 @@ def check_e_cleanup() -> dict[str, Any]:
         try:
             cli.call("cua_launch_app", {"app": f"python3 {gtk_p}", "slot": "cap-clean-t1"})
             cli.call("cua_sandbox_create", {"name": "cap-clean-t2", "width": 800, "height": 500})
-            st_mid = json.loads(subprocess.check_output([str(REPO_ROOT / "bin/omarchy-agent-cua"), "status"], text=True))
+            st_mid = _wait_pool_ready(cli)  # the pool refills once the bridge has been idle for a moment
+            stop_out = json.loads(subprocess.check_output([str(REPO_ROOT / "bin/omarchy-agent-cua"), "stop-all"], text=True))
+            time.sleep(0.3)
+            st_after = json.loads(subprocess.check_output([str(REPO_ROOT / "bin/omarchy-agent-cua"), "status"], text=True))
         finally:
             cli.close()
-
-    stop_out = json.loads(subprocess.check_output([str(REPO_ROOT / "bin/omarchy-agent-cua"), "stop-all"], text=True))
-    time.sleep(0.3)
-    st_after = json.loads(subprocess.check_output([str(REPO_ROOT / "bin/omarchy-agent-cua"), "status"], text=True))
+    time.sleep(0.5)
+    st_closed = json.loads(subprocess.check_output([str(REPO_ROOT / "bin/omarchy-agent-cua"), "status"], text=True))
     hypr_ws = json.loads(subprocess.check_output(["hyprctl", "-j", "workspaces"], text=True))
     leftover_cua_ws = [w.get("name") for w in hypr_ws if str(w.get("name") or "").startswith("cua-")]
     leftover_sb_json = [p.name for p in SANDBOX_STATE_DIR.glob("*.json")] if SANDBOX_STATE_DIR.is_dir() else []
@@ -407,7 +423,10 @@ def check_e_cleanup() -> dict[str, Any]:
     passed = (
         len(st_after.get("workspaces") or []) == 0
         and len(st_after.get("sandboxes") or []) == 0
+        and int((st_after.get("pool") or {}).get("pooled_idle_sandboxes") or 0) == 0
         and int((st_after.get("daemon") or {}).get("active_sessions") or 0) == 0
+        and len(st_closed.get("sandboxes") or []) == 0
+        and int((st_closed.get("pool") or {}).get("pooled_idle_sandboxes") or 0) == 0
         and len(leftover_cua_ws) == 0
         and len(leftover_sb_json) == 0
         and len(leftover_rt_dirs) == 0
@@ -416,18 +435,117 @@ def check_e_cleanup() -> dict[str, Any]:
         "pass": passed,
         "mid_workloads": {
             "workspaces": len(st_mid.get("workspaces") or []),
-            "sandboxes": len(st_mid.get("sandboxes") or []),
+            "active_sandboxes": len(st_mid.get("sandboxes") or []),
+            "pooled_idle_sandboxes": int((st_mid.get("pool") or {}).get("pooled_idle_sandboxes") or 0),
+            "pooled_listed_as_active_agent": any(str(x.get("name", "")).startswith("pool-") for x in (st_mid.get("sandboxes") or [])),
         },
         "stop_all_output": stop_out,
         "after_status_counts": {
             "workspaces": len(st_after.get("workspaces") or []),
             "sandboxes": len(st_after.get("sandboxes") or []),
+            "pooled_idle_sandboxes": int((st_after.get("pool") or {}).get("pooled_idle_sandboxes") or 0),
             "active_sessions": int((st_after.get("daemon") or {}).get("active_sessions") or 0),
+        },
+        "after_bridge_exit_counts": {
+            "sandboxes": len(st_closed.get("sandboxes") or []),
+            "pooled_idle_sandboxes": int((st_closed.get("pool") or {}).get("pooled_idle_sandboxes") or 0),
         },
         "leftover_hypr_cua_workspaces": leftover_cua_ws,
         "leftover_sandbox_state_files": leftover_sb_json,
         "leftover_sandbox_runtime_dirs": leftover_rt_dirs,
     }
+
+
+def _pss_kb(pid: int) -> int:
+    try:
+        for line in Path(f"/proc/{pid}/smaps_rollup").read_text(encoding="utf-8").splitlines():
+            if line.startswith("Pss:"):
+                return int(line.split()[1])
+    except Exception:
+        pass
+    return 0
+
+
+def _sandbox_pids(meta: dict[str, Any]) -> set[int]:
+    """Every process of one sandbox: its compositor group, daemons, and anything under its runtime dir."""
+    rt = str(meta.get("runtime_dir") or "")
+    pg = int(meta.get("pgid") or 0)
+    pids: set[int] = set()
+    for line in subprocess.check_output(["ps", "-eo", "pid=,pgid=,sid=,args="], text=True).splitlines():
+        parts = line.split(None, 3)
+        if len(parts) < 3:
+            continue
+        pid, pgid, sid = int(parts[0]), int(parts[1]), int(parts[2])
+        args = parts[3] if len(parts) > 3 else ""
+        if (pg and (pgid == pg or sid == pg)) or (rt and rt in args):
+            pids.add(pid)
+    for k in ("wl_daemon_pid", "x11_daemon_pid"):
+        if meta.get(k):
+            pids.add(int(meta[k]))
+    return {p for p in pids if Path(f"/proc/{p}").exists()}
+
+
+def _measure_pids(pids: set[int], seconds: float) -> dict[str, Any]:
+    c0 = {p: _proc_cpu_sec(p) or 0.0 for p in pids}
+    t0 = time.monotonic()
+    time.sleep(seconds)
+    dt = time.monotonic() - t0
+    c1 = {p: _proc_cpu_sec(p) or 0.0 for p in pids}
+    cpu_pct = sum(max(0.0, c1[p] - c0[p]) for p in pids) / dt * 100.0
+    return {
+        "processes": len(pids),
+        "pss_mb": round(sum(_pss_kb(p) for p in pids) / 1024.0, 1),
+        "idle_cpu_pct_of_one_core": round(cpu_pct, 2),
+        "seconds": round(dt, 1),
+    }
+
+
+def check_f_pool_cost(seconds: int = 30) -> dict[str, Any]:
+    """Idle cost of one pooled sandbox (pool on) against nothing (pool off), measured on the pooled processes."""
+    seconds = max(5, min(60, int(seconds)))
+    out: dict[str, Any] = {}
+    # Pool OFF: nothing may be booted in the background, however long the bridge sits idle after sandbox use.
+    cli = McpClient(extra_env={"OMARCHY_CUA_POOL_SIZE": "0"})
+    try:
+        cli.call("cua_sandbox_create", {"name": "cap-pool-off"})
+        cli.call("cua_sandbox_destroy", {"name": "cap-pool-off"})
+        time.sleep(3.5)
+        st = cli.call("cua_status", {}).get("structuredContent") or {}
+        out["pool_off"] = {
+            "pooled_idle_sandboxes": int((st.get("pool") or {}).get("pooled_idle_sandboxes") or 0),
+            "sandbox_dirs_on_disk": len(list(SB_RT_ROOT.iterdir())) if SB_RT_ROOT.is_dir() else 0,
+            "bridge_process": _measure_pids({cli.proc.pid}, 5),
+        }
+    finally:
+        cli.close()
+    # Pool ON (default): one sandbox use arms it, it refills in the background while the bridge idles.
+    cli = McpClient()
+    try:
+        cli.call("cua_sandbox_create", {"name": "cap-pool-on"})
+        cli.call("cua_sandbox_destroy", {"name": "cap-pool-on"})
+        st = _wait_pool_ready(cli)
+        pooled = [m for m in (json.loads(p.read_text()) for p in SANDBOX_STATE_DIR.glob("pool-*.json")) if m.get("pooled")]
+        time.sleep(1.0)
+        pool_proc = _sandbox_pids(pooled[0]) if pooled else set()
+        out["pool_on"] = {
+            "pooled_idle_sandboxes": int((st.get("pool") or {}).get("pooled_idle_sandboxes") or 0),
+            "listed_as_active_agent": any(str(x.get("name", "")).startswith("pool-") for x in (st.get("sandboxes") or [])),
+            "one_pooled_sandbox": _measure_pids(pool_proc, seconds),
+            "bridge_process": _measure_pids({cli.proc.pid}, 5),
+            "workspaces_visible_to_user": len(st.get("workspaces") or []),
+        }
+    finally:
+        cli.close()
+    time.sleep(0.5)
+    out["after_bridge_exit_pooled_files"] = [p.name for p in SANDBOX_STATE_DIR.glob("pool-*.json")]
+    out["pass"] = (
+        out["pool_off"]["pooled_idle_sandboxes"] == 0
+        and out["pool_off"]["sandbox_dirs_on_disk"] == 0
+        and out["pool_on"]["pooled_idle_sandboxes"] >= 1
+        and not out["pool_on"]["listed_as_active_agent"]
+        and not out["after_bridge_exit_pooled_files"]
+    )
+    return out
 
 
 def main() -> int:
@@ -445,6 +563,18 @@ def main() -> int:
     out["d_no_remote_without_key"] = check_d_no_remote_without_key()
     print("[cap (e)] Checking full cleanup leaves zero leftovers...", flush=True)
     out["e_cleanup"] = check_e_cleanup()
+    print("[cap (f)] Measuring warm-pool idle cost (pool on vs off)...", flush=True)
+    out["f_pool_cost"] = check_f_pool_cost(min(args.idle_seconds, 30))
+    # Let teardown telemetry from the previous checks (debounced publishes) land
+    # before the idle window opens; the idle check itself stays strict.
+    _quiet_deadline = time.monotonic() + 20
+    while time.monotonic() < _quiet_deadline:
+        try:
+            if time.time() - TELEMETRY_FILE.stat().st_mtime > 4.0:
+                break
+        except OSError:
+            break
+        time.sleep(0.5)
     print(f"[cap (c)] Measuring idle CPU over {args.idle_seconds}s with no agents running...", flush=True)
     out["c_idle_cpu"] = check_c_idle_cpu(args.idle_seconds)
 

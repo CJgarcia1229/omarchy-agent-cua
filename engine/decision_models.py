@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import functools
 import hashlib
-import http.client
 import json
 import math
 import os
@@ -30,6 +29,21 @@ from collections import OrderedDict
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
+
+from .perception import unescape_field
+
+
+class _LazyHttpClient:
+    """`http.client` loaded on first use (pulls in ssl, ~12 ms of bridge startup nobody needs until a network call)."""
+
+    def __getattr__(self, name: str) -> Any:
+        import http.client as _hc
+
+        return getattr(_hc, name)
+
+
+class http:  # noqa: N801 - keeps the `http.client.X` call sites unchanged
+    client = _LazyHttpClient()
 
 from .config import (
     CONFIG_FILE,
@@ -1309,13 +1323,9 @@ def _parse_candidate_line(line: str, order: int = 0, current_section: str = "") 
             continue
         raw_v = seg[eq + 1:].strip()
         if len(raw_v) >= 2 and raw_v[0] == '"' and raw_v[-1] == '"':
-            v = raw_v[1:-1]
-            if '\\"' in v:
-                v = v.replace('\\"', '"')
+            v = unescape_field(raw_v[1:-1])
         elif raw_v.startswith('"'):
-            v = raw_v[1:].rstrip('"')
-            if '\\"' in v:
-                v = v.replace('\\"', '"')
+            v = unescape_field(raw_v[1:].rstrip('"'))
         else:
             v = raw_v
 
@@ -1390,11 +1400,14 @@ def _parse_candidate_line(line: str, order: int = 0, current_section: str = "") 
     }
 
 
+_UNESCAPED_QUOTE_RE = re.compile(r'(?<!\\)(?:\\\\)*"')
+
+
 def _line_has_unclosed_cand_quote(line: str) -> bool:
     """Detect a candidate line truncated mid-quoted-label by an unescaped newline."""
     if not line or line[0] != "[":
         return False
-    unescaped_quotes = line.count('"') - line.count('\\"')
+    unescaped_quotes = len(_UNESCAPED_QUOTE_RE.findall(line)) if "\\" in line else line.count('"')
     if (unescaped_quotes & 1) == 0:
         return False
     if 'label="' not in line and 'value="' not in line:
@@ -1469,18 +1482,18 @@ def _parse_serialized_state(state: str) -> dict[str, Any]:
             section = "goal"
             continue
         if line.startswith("Window:") or line.startswith("Page:"):
-            window = line.split(":", 1)[1].strip()[:_MAX_FIELD_LEN]
+            window = unescape_field(line.split(":", 1)[1].strip()[:_MAX_FIELD_LEN])
             section = ""
             continue
         if line.startswith("Status:") or line.startswith("Error:") or line.startswith("Dialog:"):
             rest = line.split(":", 1)[1].strip()[:_MAX_LINE_LEN]
-            status_lines.extend([s.strip()[:_MAX_FIELD_LEN] for s in rest.split(" | ") if s.strip()])
+            status_lines.extend([unescape_field(s.strip())[:_MAX_FIELD_LEN] for s in rest.split(" | ") if s.strip()])
             section = ""
             continue
         if line.startswith("Pending Text Inputs:") or line.startswith("Text Inputs:"):
             rest = line.split(":", 1)[1].strip()[:_MAX_LINE_LEN]
-            for m in re.finditer(r'([A-Za-z0-9_.-]{1,64})=(?:"([^"\n]{0,200})"|\'([^\'\n]{0,200})\')', rest):
-                pending_inputs[m.group(1)] = m.group(2) if m.group(2) is not None else (m.group(3) or "")
+            for m in re.finditer(r'([A-Za-z0-9_.-]{1,64})=(?:"((?:[^"\\\n]|\\.){0,400})"|\'([^\'\n]{0,200})\')', rest):
+                pending_inputs[m.group(1)] = unescape_field(m.group(2)) if m.group(2) is not None else (m.group(3) or "")
             section = ""
             continue
         if line.startswith("Step History:"):
@@ -1492,7 +1505,7 @@ def _parse_serialized_state(state: str) -> dict[str, Any]:
             continue
         if section == "history":
             if len(history) < 64:
-                history.append(line.lstrip("- ").strip()[:_MAX_FIELD_LEN])
+                history.append(unescape_field(line.lstrip("- ").strip()[:_MAX_FIELD_LEN]))
             continue
 
         if section == "candidates":

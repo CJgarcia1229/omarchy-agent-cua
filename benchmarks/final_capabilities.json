@@ -1,0 +1,155 @@
+{
+  "timestamp": "2026-12-18T19:45:52-0800",
+  "a_non_disruption": {
+    "pass": true,
+    "strict_desktop_unchanged": true,
+    "agent_non_disruption": true,
+    "agent_workspace_never_focused": true,
+    "agent_window_focused_samples": 0,
+    "agent_on_visible_workspace_samples": 0,
+    "samples_collected": 41,
+    "activewindow_changes": 0,
+    "monitors_active_ws_changes": 0,
+    "cursorpos_changes": 0,
+    "tier1_ok": true,
+    "tier2_ok": true
+  },
+  "b_foreground_refusal": {
+    "pass": true,
+    "bring_to_front": {
+      "isError": true,
+      "message": "{\n  \"error\": \"Blocked `bring_to_front` on the main desktop to avoid disturbing the user's active window/focus.\",\n  \"hint\": \"Use Tier-1 background tools on a silent workspace (`cua_launch_app`), or cre"
+    },
+    "escalate_session": {
+      "isError": true,
+      "message": "{\n  \"error\": \"Blocked `escalate_session` on the main desktop to avoid disturbing the user's active window/focus.\",\n  \"hint\": \"Use Tier-1 background tools on a silent workspace (`cua_launch_app`), or c"
+    },
+    "delivery_mode_foreground": {
+      "isError": true,
+      "message": "{\n  \"error\": \"Blocked `delivery_mode='foreground'` on the main desktop to protect the user's physical cursor and keyboard.\",\n  \"hint\": \"Use default background mode on Tier 1, or pass `sandbox` for iso"
+    }
+  },
+  "d_no_remote_without_key": {
+    "pass": true,
+    "remote_connection_attempts": [],
+    "loopback_probe_attempts": [
+      {
+        "via": "create_connection",
+        "host": "127.0.0.1",
+        "port": 11434,
+        "loopback": true
+      },
+      {
+        "via": "socket.connect",
+        "host": "127.0.0.1",
+        "port": 11434,
+        "loopback": true
+      },
+      {
+        "via": "create_connection",
+        "host": "127.0.0.1",
+        "port": 8080,
+        "loopback": true
+      },
+      {
+        "via": "socket.connect",
+        "host": "127.0.0.1",
+        "port": 8080,
+        "loopback": true
+      }
+    ],
+    "easy_case_backend": "local-heuristic",
+    "easy_case_bypassed": true,
+    "hard_case_backend": "local-heuristic",
+    "hard_case_failover": true,
+    "hard_case_failover_reasons": [
+      "typesafe-jev: TYPESAFE_API_KEY / key file not configured",
+      "ollama: Ollama unreachable or no models at http://127.0.0.1:11434",
+      "openai-compat: No OpenAI-compat server listening at http://127.0.0.1:8080/v1"
+    ]
+  },
+  "e_cleanup": {
+    "pass": true,
+    "mid_workloads": {
+      "workspaces": 1,
+      "active_sandboxes": 1,
+      "pooled_idle_sandboxes": 1,
+      "pooled_listed_as_active_agent": false
+    },
+    "stop_all_output": {
+      "ok": true,
+      "closed_windows": 1,
+      "destroyed_sandboxes": 2,
+      "reaped_sessions": 0
+    },
+    "after_status_counts": {
+      "workspaces": 0,
+      "sandboxes": 0,
+      "pooled_idle_sandboxes": 0,
+      "active_sessions": 0
+    },
+    "after_bridge_exit_counts": {
+      "sandboxes": 0,
+      "pooled_idle_sandboxes": 0
+    },
+    "leftover_hypr_cua_workspaces": [],
+    "leftover_sandbox_state_files": [],
+    "leftover_sandbox_runtime_dirs": []
+  },
+  "f_pool_cost": {
+    "pool_off": {
+      "pooled_idle_sandboxes": 0,
+      "sandbox_dirs_on_disk": 0,
+      "bridge_process": {
+        "processes": 1,
+        "pss_mb": 40.0,
+        "idle_cpu_pct_of_one_core": 0.0,
+        "seconds": 5.0
+      }
+    },
+    "pool_on": {
+      "pooled_idle_sandboxes": 1,
+      "listed_as_active_agent": false,
+      "one_pooled_sandbox": {
+        "processes": 10,
+        "pss_mb": 175.6,
+        "idle_cpu_pct_of_one_core": 0.2,
+        "seconds": 30.0
+      },
+      "bridge_process": {
+        "processes": 1,
+        "pss_mb": 40.0,
+        "idle_cpu_pct_of_one_core": 0.0,
+        "seconds": 5.0
+      },
+      "workspaces_visible_to_user": 0
+    },
+    "after_bridge_exit_pooled_files": [],
+    "pass": true
+  },
+  "c_idle_cpu": {
+    "pass": true,
+    "window_sec": 60.33,
+    "idle_workloads_before": {
+      "workspaces": 0,
+      "sandboxes": 0,
+      "active_sessions": 0
+    },
+    "cua_driver_service": {
+      "pid": 78640,
+      "systemd_cpu_sec": 1.9732,
+      "systemd_avg_cpu_pct": 3.2707,
+      "proc_cpu_sec": 1.98,
+      "proc_avg_cpu_pct": 3.2819
+    },
+    "bar_plugin_idle_path": {
+      "uses_watched_file": true,
+      "active_only_timer_stopped_when_idle": true,
+      "plugin_helper_spawns_observed": 0,
+      "telemetry_file_unchanged": true,
+      "quickshell_host_pid": 1244891,
+      "quickshell_host_avg_cpu_pct": 0.696,
+      "note": "quickshell_host_avg_cpu_pct is the entire Omarchy desktop shell process (all bar widgets/panels), not isolated to Agent CUA."
+    }
+  }
+}

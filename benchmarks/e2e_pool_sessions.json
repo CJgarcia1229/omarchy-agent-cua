@@ -1,0 +1,1001 @@
+{
+  "timestamp": "2026-12-18T19:10:13-0800",
+  "reps": 5,
+  "deciders": [
+    "local-heuristic"
+  ],
+  "scenarios": [
+    "qt6_session",
+    "chrome_session"
+  ],
+  "cpu_hogs": 0,
+  "rows": {
+    "qt6_session:local-heuristic": {
+      "reps": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 1350,
+        "min": 1318,
+        "max": 1444,
+        "mean": 1360.2
+      },
+      "total_wall_ms": {
+        "median": 1732,
+        "min": 1680,
+        "max": 1899,
+        "mean": 1746.8
+      },
+      "decider_ms": {
+        "median": 2,
+        "min": 2,
+        "max": 3,
+        "mean": 2.2
+      },
+      "steps": {
+        "median": 3,
+        "min": 3,
+        "max": 3,
+        "mean": 3
+      },
+      "bypass_hits": {
+        "median": 3,
+        "min": 3,
+        "max": 3,
+        "mean": 3
+      },
+      "runs": [
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "status_agrees_with_ground_truth": true,
+          "false_completed": false,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "Goal satisfied (noul=0.93, action=done).",
+          "steps": 3,
+          "bypass_hits": 3,
+          "decider_ms": 2,
+          "ocr_ms": 0,
+          "act_elapsed_ms": 1318,
+          "verify_conf": 0.88,
+          "total_ms": 1680,
+          "phases": {
+            "mcp_spawn_ms": 0,
+            "sandbox_create_ms": 1,
+            "sandbox_from_pool": true,
+            "sandbox_breakdown_ms": {
+              "pool_handout": 0.8
+            },
+            "launch_ms": 344,
+            "launch_breakdown_ms": {
+              "client_appeared": 324.3,
+              "focus_ready": 14.5,
+              "window_id": 4.7
+            },
+            "window_poll_ms": 0,
+            "act_call_ms": 1318,
+            "verify_call_ms": 16
+          },
+          "act_timings": {
+            "ax_ms": 769.5,
+            "ax_calls": 3,
+            "shot_ms": 31.0,
+            "shot_calls": 3,
+            "ocr_ms": 0.1,
+            "ocr_calls": 3,
+            "decide_ms": 2.6,
+            "decide_calls": 3,
+            "dispatch_ms": 450.3,
+            "dispatch_calls": 2,
+            "settle_ms": 50.2,
+            "settle_polls": 0,
+            "settle_sleep_ms": 50.2,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 1250.7,
+            "mcp_calls": 8
+          },
+          "verify_timings": {
+            "ax_ms": 0.0,
+            "ax_calls": 0,
+            "shot_ms": 14.4,
+            "shot_calls": 1,
+            "ocr_ms": 0.0,
+            "ocr_calls": 1,
+            "decide_ms": 0.2,
+            "decide_calls": 1,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 0.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 14.4,
+            "mcp_calls": 1
+          },
+          "backends_used": [
+            "local-heuristic"
+          ],
+          "typed_retries": null
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "status_agrees_with_ground_truth": true,
+          "false_completed": false,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "Goal satisfied (noul=0.93, action=done).",
+          "steps": 3,
+          "bypass_hits": 3,
+          "decider_ms": 2,
+          "ocr_ms": 0,
+          "act_elapsed_ms": 1370,
+          "verify_conf": 0.88,
+          "total_ms": 1741,
+          "phases": {
+            "mcp_spawn_ms": 0,
+            "sandbox_create_ms": 1,
+            "sandbox_from_pool": true,
+            "sandbox_breakdown_ms": {
+              "pool_handout": 0.8
+            },
+            "launch_ms": 341,
+            "launch_breakdown_ms": {
+              "client_appeared": 325.4,
+              "focus_ready": 0.3,
+              "window_id": 14.9
+            },
+            "window_poll_ms": 0,
+            "act_call_ms": 1370,
+            "verify_call_ms": 28
+          },
+          "act_timings": {
+            "ax_ms": 789.8,
+            "ax_calls": 3,
+            "shot_ms": 43.9,
+            "shot_calls": 3,
+            "ocr_ms": 0.1,
+            "ocr_calls": 3,
+            "decide_ms": 2.5,
+            "decide_calls": 3,
+            "dispatch_ms": 456.8,
+            "dispatch_calls": 2,
+            "settle_ms": 50.1,
+            "settle_polls": 0,
+            "settle_sleep_ms": 50.1,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 1290.4,
+            "mcp_calls": 8
+          },
+          "verify_timings": {
+            "ax_ms": 0.0,
+            "ax_calls": 0,
+            "shot_ms": 13.8,
+            "shot_calls": 1,
+            "ocr_ms": 0.1,
+            "ocr_calls": 1,
+            "decide_ms": 0.3,
+            "decide_calls": 1,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 0.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 13.8,
+            "mcp_calls": 1
+          },
+          "backends_used": [
+            "local-heuristic"
+          ],
+          "typed_retries": null
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "status_agrees_with_ground_truth": true,
+          "false_completed": false,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "Goal satisfied (noul=0.93, action=done).",
+          "steps": 3,
+          "bypass_hits": 3,
+          "decider_ms": 3,
+          "ocr_ms": 0,
+          "act_elapsed_ms": 1350,
+          "verify_conf": 0.88,
+          "total_ms": 1732,
+          "phases": {
+            "mcp_spawn_ms": 0,
+            "sandbox_create_ms": 14,
+            "sandbox_from_pool": true,
+            "sandbox_breakdown_ms": {
+              "pool_handout": 5.6
+            },
+            "launch_ms": 350,
+            "launch_breakdown_ms": {
+              "client_appeared": 329.3,
+              "focus_ready": 0.2,
+              "window_id": 14.6
+            },
+            "window_poll_ms": 0,
+            "act_call_ms": 1351,
+            "verify_call_ms": 17
+          },
+          "act_timings": {
+            "ax_ms": 779.5,
+            "ax_calls": 3,
+            "shot_ms": 59.0,
+            "shot_calls": 3,
+            "ocr_ms": 0.2,
+            "ocr_calls": 3,
+            "decide_ms": 3.7,
+            "decide_calls": 3,
+            "dispatch_ms": 448.6,
+            "dispatch_calls": 2,
+            "settle_ms": 50.1,
+            "settle_polls": 0,
+            "settle_sleep_ms": 50.1,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 1287.1,
+            "mcp_calls": 8
+          },
+          "verify_timings": {
+            "ax_ms": 0.0,
+            "ax_calls": 0,
+            "shot_ms": 15.9,
+            "shot_calls": 1,
+            "ocr_ms": 0.0,
+            "ocr_calls": 1,
+            "decide_ms": 0.2,
+            "decide_calls": 1,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 0.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 15.9,
+            "mcp_calls": 1
+          },
+          "backends_used": [
+            "local-heuristic"
+          ],
+          "typed_retries": null
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "status_agrees_with_ground_truth": true,
+          "false_completed": false,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "Goal satisfied (noul=0.93, action=done).",
+          "steps": 3,
+          "bypass_hits": 3,
+          "decider_ms": 2,
+          "ocr_ms": 0,
+          "act_elapsed_ms": 1319,
+          "verify_conf": 0.88,
+          "total_ms": 1682,
+          "phases": {
+            "mcp_spawn_ms": 0,
+            "sandbox_create_ms": 1,
+            "sandbox_from_pool": true,
+            "sandbox_breakdown_ms": {
+              "pool_handout": 0.8
+            },
+            "launch_ms": 344,
+            "launch_breakdown_ms": {
+              "client_appeared": 329.4,
+              "focus_ready": 0.2,
+              "window_id": 14.0
+            },
+            "window_poll_ms": 0,
+            "act_call_ms": 1319,
+            "verify_call_ms": 18
+          },
+          "act_timings": {
+            "ax_ms": 775.6,
+            "ax_calls": 3,
+            "shot_ms": 34.9,
+            "shot_calls": 3,
+            "ocr_ms": 0.1,
+            "ocr_calls": 3,
+            "decide_ms": 2.8,
+            "decide_calls": 3,
+            "dispatch_ms": 450.8,
+            "dispatch_calls": 2,
+            "settle_ms": 50.1,
+            "settle_polls": 0,
+            "settle_sleep_ms": 50.1,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 1261.2,
+            "mcp_calls": 8
+          },
+          "verify_timings": {
+            "ax_ms": 0.0,
+            "ax_calls": 0,
+            "shot_ms": 16.0,
+            "shot_calls": 1,
+            "ocr_ms": 0.0,
+            "ocr_calls": 1,
+            "decide_ms": 0.2,
+            "decide_calls": 1,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 0.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 16.0,
+            "mcp_calls": 1
+          },
+          "backends_used": [
+            "local-heuristic"
+          ],
+          "typed_retries": null
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "status_agrees_with_ground_truth": true,
+          "false_completed": false,
+          "ground_truth_ok": true,
+          "ground_truth_text": "State: Applied qt-sandbox-ok",
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "Goal satisfied (noul=0.93, action=done).",
+          "steps": 3,
+          "bypass_hits": 3,
+          "decider_ms": 2,
+          "ocr_ms": 85,
+          "act_elapsed_ms": 1444,
+          "verify_conf": 0.88,
+          "total_ms": 1899,
+          "phases": {
+            "mcp_spawn_ms": 0,
+            "sandbox_create_ms": 23,
+            "sandbox_from_pool": true,
+            "sandbox_breakdown_ms": {
+              "pool_handout": 21.4
+            },
+            "launch_ms": 404,
+            "launch_breakdown_ms": {
+              "client_appeared": 380.1,
+              "focus_ready": 5.5,
+              "window_id": 11.4
+            },
+            "window_poll_ms": 0,
+            "act_call_ms": 1445,
+            "verify_call_ms": 27
+          },
+          "act_timings": {
+            "ax_ms": 782.0,
+            "ax_calls": 3,
+            "shot_ms": 46.6,
+            "shot_calls": 3,
+            "ocr_ms": 85.0,
+            "ocr_calls": 3,
+            "decide_ms": 2.7,
+            "decide_calls": 3,
+            "dispatch_ms": 470.8,
+            "dispatch_calls": 2,
+            "settle_ms": 50.2,
+            "settle_polls": 0,
+            "settle_sleep_ms": 50.2,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 1299.4,
+            "mcp_calls": 8
+          },
+          "verify_timings": {
+            "ax_ms": 0.0,
+            "ax_calls": 0,
+            "shot_ms": 21.9,
+            "shot_calls": 1,
+            "ocr_ms": 0.0,
+            "ocr_calls": 1,
+            "decide_ms": 0.2,
+            "decide_calls": 1,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 0.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 21.9,
+            "mcp_calls": 1
+          },
+          "backends_used": [
+            "local-heuristic"
+          ],
+          "typed_retries": null
+        }
+      ],
+      "warmup_run": {
+        "decider": "local-heuristic",
+        "ok": true,
+        "status_agrees_with_ground_truth": true,
+        "false_completed": false,
+        "ground_truth_ok": true,
+        "ground_truth_text": "State: Applied qt-sandbox-ok",
+        "verify_ok": true,
+        "act_status": "completed",
+        "act_reason": "Goal satisfied (noul=0.93, action=done).",
+        "steps": 3,
+        "bypass_hits": 3,
+        "decider_ms": 3,
+        "ocr_ms": 147,
+        "act_elapsed_ms": 1558,
+        "verify_conf": 0.88,
+        "total_ms": 2561,
+        "phases": {
+          "mcp_spawn_ms": 0,
+          "sandbox_create_ms": 603,
+          "sandbox_from_pool": false,
+          "sandbox_breakdown_ms": {
+            "prepare": 0.3,
+            "dispatch_launcher": 41.1,
+            "wait_compositor": 205.7,
+            "ipc_ready": 191.6,
+            "probe_display": 8.7,
+            "wl_daemon": 46.7,
+            "output_join": 107.7,
+            "total": 601.7,
+            "boot_queue": 0
+          },
+          "launch_ms": 369,
+          "launch_breakdown_ms": {
+            "client_appeared": 352.4,
+            "focus_ready": 0.6,
+            "window_id": 15.3
+          },
+          "window_poll_ms": 0,
+          "act_call_ms": 1558,
+          "verify_call_ms": 32
+        },
+        "act_timings": {
+          "ax_ms": 788.7,
+          "ax_calls": 3,
+          "shot_ms": 67.2,
+          "shot_calls": 3,
+          "ocr_ms": 190.0,
+          "ocr_calls": 3,
+          "decide_ms": 4.1,
+          "decide_calls": 3,
+          "dispatch_ms": 450.1,
+          "dispatch_calls": 2,
+          "settle_ms": 50.1,
+          "settle_polls": 0,
+          "settle_sleep_ms": 50.1,
+          "final_shot_ms": 0.0,
+          "mcp_ms": 1305.8,
+          "mcp_calls": 8
+        },
+        "verify_timings": {
+          "ax_ms": 0.0,
+          "ax_calls": 0,
+          "shot_ms": 15.1,
+          "shot_calls": 1,
+          "ocr_ms": 0.0,
+          "ocr_calls": 1,
+          "decide_ms": 1.2,
+          "decide_calls": 1,
+          "dispatch_ms": 0.0,
+          "dispatch_calls": 0,
+          "settle_ms": 0.0,
+          "settle_polls": 0,
+          "settle_sleep_ms": 0.0,
+          "final_shot_ms": 0.0,
+          "mcp_ms": 15.1,
+          "mcp_calls": 1
+        },
+        "backends_used": [
+          "local-heuristic"
+        ],
+        "typed_retries": null
+      }
+    },
+    "chrome_session:local-heuristic": {
+      "reps": 5,
+      "passed": 5,
+      "pass_rate_pct": 100.0,
+      "act_elapsed_ms": {
+        "median": 413,
+        "min": 383,
+        "max": 609,
+        "mean": 443.8
+      },
+      "total_wall_ms": {
+        "median": 3374,
+        "min": 2514,
+        "max": 9773,
+        "mean": 4452
+      },
+      "decider_ms": {
+        "median": 22,
+        "min": 19,
+        "max": 34,
+        "mean": 24
+      },
+      "steps": {
+        "median": 7,
+        "min": 7,
+        "max": 7,
+        "mean": 7
+      },
+      "bypass_hits": {
+        "median": 7,
+        "min": 7,
+        "max": 7,
+        "mean": 7
+      },
+      "runs": [
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "status_agrees_with_ground_truth": true,
+          "false_completed": false,
+          "ground_truth_ok": true,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Critical",
+            "notify": true
+          },
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "Goal satisfied (noul=0.93, action=done).",
+          "steps": 7,
+          "bypass_hits": 7,
+          "decider_ms": 22,
+          "act_elapsed_ms": 383,
+          "verify_conf": 0.88,
+          "total_ms": 2868,
+          "phases": {
+            "mcp_spawn_ms": 0,
+            "launch_ms": 2392,
+            "launch_breakdown_ms": {
+              "sandbox_pool_handout": 0.6,
+              "browser_prepare": 652.3,
+              "window": 804.8,
+              "target": 55.1,
+              "navigate": 878.8
+            },
+            "ready_poll_ms": 78,
+            "act_call_ms": 383,
+            "verify_call_ms": 14
+          },
+          "act_timings": {
+            "ax_ms": 56.9,
+            "ax_calls": 4,
+            "shot_ms": 0.0,
+            "shot_calls": 0,
+            "ocr_ms": 0.0,
+            "ocr_calls": 0,
+            "decide_ms": 21.4,
+            "decide_calls": 7,
+            "dispatch_ms": 236.8,
+            "dispatch_calls": 6,
+            "settle_ms": 49.9,
+            "settle_polls": 3,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 342.9,
+            "mcp_calls": 13
+          },
+          "verify_timings": {
+            "ax_ms": 12.8,
+            "ax_calls": 1,
+            "shot_ms": 0.0,
+            "shot_calls": 0,
+            "ocr_ms": 0.0,
+            "ocr_calls": 0,
+            "decide_ms": 0.3,
+            "decide_calls": 1,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 0.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 12.8,
+            "mcp_calls": 1
+          },
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "status_agrees_with_ground_truth": true,
+          "false_completed": false,
+          "ground_truth_ok": true,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Critical",
+            "notify": true
+          },
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "Goal satisfied (noul=0.93, action=done).",
+          "steps": 7,
+          "bypass_hits": 7,
+          "decider_ms": 34,
+          "act_elapsed_ms": 609,
+          "verify_conf": 0.88,
+          "total_ms": 3374,
+          "phases": {
+            "mcp_spawn_ms": 0,
+            "launch_ms": 2704,
+            "launch_breakdown_ms": {
+              "sandbox_pool_handout": 2.0,
+              "browser_prepare": 709.6,
+              "window": 736.7,
+              "target": 34.4,
+              "navigate": 1220.1
+            },
+            "ready_poll_ms": 42,
+            "act_call_ms": 611,
+            "verify_call_ms": 16
+          },
+          "act_timings": {
+            "ax_ms": 66.6,
+            "ax_calls": 4,
+            "shot_ms": 0.0,
+            "shot_calls": 0,
+            "ocr_ms": 0.0,
+            "ocr_calls": 0,
+            "decide_ms": 35.0,
+            "decide_calls": 7,
+            "dispatch_ms": 386.8,
+            "dispatch_calls": 6,
+            "settle_ms": 85.6,
+            "settle_polls": 3,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 538.1,
+            "mcp_calls": 13
+          },
+          "verify_timings": {
+            "ax_ms": 14.2,
+            "ax_calls": 1,
+            "shot_ms": 0.0,
+            "shot_calls": 0,
+            "ocr_ms": 0.0,
+            "ocr_calls": 0,
+            "decide_ms": 0.3,
+            "decide_calls": 1,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 0.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 14.2,
+            "mcp_calls": 1
+          },
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "status_agrees_with_ground_truth": true,
+          "false_completed": false,
+          "ground_truth_ok": true,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Critical",
+            "notify": true
+          },
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "Goal satisfied (noul=0.93, action=done).",
+          "steps": 7,
+          "bypass_hits": 7,
+          "decider_ms": 24,
+          "act_elapsed_ms": 415,
+          "verify_conf": 0.88,
+          "total_ms": 3731,
+          "phases": {
+            "mcp_spawn_ms": 0,
+            "launch_ms": 3200,
+            "launch_breakdown_ms": {
+              "sandbox_pool_handout": 0.7,
+              "browser_prepare": 977.4,
+              "window": 996.1,
+              "target": 44.0,
+              "navigate": 1155.2
+            },
+            "ready_poll_ms": 89,
+            "act_call_ms": 416,
+            "verify_call_ms": 25
+          },
+          "act_timings": {
+            "ax_ms": 48.7,
+            "ax_calls": 4,
+            "shot_ms": 0.0,
+            "shot_calls": 0,
+            "ocr_ms": 0.0,
+            "ocr_calls": 0,
+            "decide_ms": 24.1,
+            "decide_calls": 7,
+            "dispatch_ms": 266.2,
+            "dispatch_calls": 6,
+            "settle_ms": 57.8,
+            "settle_polls": 3,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 371.9,
+            "mcp_calls": 13
+          },
+          "verify_timings": {
+            "ax_ms": 24.0,
+            "ax_calls": 1,
+            "shot_ms": 0.0,
+            "shot_calls": 0,
+            "ocr_ms": 0.0,
+            "ocr_calls": 0,
+            "decide_ms": 0.3,
+            "decide_calls": 1,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 0.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 24.0,
+            "mcp_calls": 1
+          },
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "status_agrees_with_ground_truth": true,
+          "false_completed": false,
+          "ground_truth_ok": true,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Critical",
+            "notify": true
+          },
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "Goal satisfied (noul=0.93, action=done).",
+          "steps": 7,
+          "bypass_hits": 7,
+          "decider_ms": 19,
+          "act_elapsed_ms": 413,
+          "verify_conf": 0.88,
+          "total_ms": 9773,
+          "phases": {
+            "mcp_spawn_ms": 0,
+            "launch_ms": 9281,
+            "launch_breakdown_ms": {
+              "sandbox_pool_handout": 1.0,
+              "browser_prepare": 1095.8,
+              "window": 2065.8,
+              "target": 63.4,
+              "navigate": 6054.5
+            },
+            "ready_poll_ms": 62,
+            "act_call_ms": 414,
+            "verify_call_ms": 16
+          },
+          "act_timings": {
+            "ax_ms": 57.4,
+            "ax_calls": 4,
+            "shot_ms": 0.0,
+            "shot_calls": 0,
+            "ocr_ms": 0.0,
+            "ocr_calls": 0,
+            "decide_ms": 18.2,
+            "decide_calls": 7,
+            "dispatch_ms": 274.5,
+            "dispatch_calls": 6,
+            "settle_ms": 42.7,
+            "settle_polls": 3,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 373.7,
+            "mcp_calls": 13
+          },
+          "verify_timings": {
+            "ax_ms": 13.7,
+            "ax_calls": 1,
+            "shot_ms": 0.0,
+            "shot_calls": 0,
+            "ocr_ms": 0.0,
+            "ocr_calls": 0,
+            "decide_ms": 0.3,
+            "decide_calls": 1,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 0.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 13.7,
+            "mcp_calls": 1
+          },
+          "backends_used": [
+            "local-heuristic"
+          ]
+        },
+        {
+          "decider": "local-heuristic",
+          "ok": true,
+          "status_agrees_with_ground_truth": true,
+          "false_completed": false,
+          "ground_truth_ok": true,
+          "ground_truth_submission": {
+            "title": "Fix frame-clock repaint",
+            "owner": "devops-bot",
+            "sev": "Critical",
+            "notify": true
+          },
+          "verify_ok": true,
+          "act_status": "completed",
+          "act_reason": "Goal satisfied (noul=0.93, action=done).",
+          "steps": 7,
+          "bypass_hits": 7,
+          "decider_ms": 21,
+          "act_elapsed_ms": 399,
+          "verify_conf": 0.88,
+          "total_ms": 2514,
+          "phases": {
+            "mcp_spawn_ms": 0,
+            "launch_ms": 2023,
+            "launch_breakdown_ms": {
+              "sandbox_pool_handout": 0.9,
+              "browser_prepare": 906.4,
+              "window": 205.6,
+              "target": 61.4,
+              "navigate": 848.7
+            },
+            "ready_poll_ms": 65,
+            "act_call_ms": 399,
+            "verify_call_ms": 26
+          },
+          "act_timings": {
+            "ax_ms": 61.6,
+            "ax_calls": 4,
+            "shot_ms": 0.0,
+            "shot_calls": 0,
+            "ocr_ms": 0.0,
+            "ocr_calls": 0,
+            "decide_ms": 20.4,
+            "decide_calls": 7,
+            "dispatch_ms": 228.5,
+            "dispatch_calls": 6,
+            "settle_ms": 69.2,
+            "settle_polls": 3,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 358.1,
+            "mcp_calls": 13
+          },
+          "verify_timings": {
+            "ax_ms": 21.5,
+            "ax_calls": 1,
+            "shot_ms": 0.0,
+            "shot_calls": 0,
+            "ocr_ms": 0.0,
+            "ocr_calls": 0,
+            "decide_ms": 0.5,
+            "decide_calls": 1,
+            "dispatch_ms": 0.0,
+            "dispatch_calls": 0,
+            "settle_ms": 0.0,
+            "settle_polls": 0,
+            "settle_sleep_ms": 0.0,
+            "final_shot_ms": 0.0,
+            "mcp_ms": 21.5,
+            "mcp_calls": 1
+          },
+          "backends_used": [
+            "local-heuristic"
+          ]
+        }
+      ],
+      "warmup_run": {
+        "decider": "local-heuristic",
+        "ok": true,
+        "status_agrees_with_ground_truth": true,
+        "false_completed": false,
+        "ground_truth_ok": true,
+        "ground_truth_submission": {
+          "title": "Fix frame-clock repaint",
+          "owner": "devops-bot",
+          "sev": "Critical",
+          "notify": true
+        },
+        "verify_ok": true,
+        "act_status": "completed",
+        "act_reason": "Goal satisfied (noul=0.93, action=done).",
+        "steps": 7,
+        "bypass_hits": 7,
+        "decider_ms": 22,
+        "act_elapsed_ms": 467,
+        "verify_conf": 0.88,
+        "total_ms": 3045,
+        "phases": {
+          "mcp_spawn_ms": 0,
+          "launch_ms": 2524,
+          "launch_breakdown_ms": {
+            "sandbox_total": 750.1,
+            "browser_prepare": 610.9,
+            "window": 531.2,
+            "target": 38.0,
+            "navigate": 590.1
+          },
+          "ready_poll_ms": 39,
+          "act_call_ms": 468,
+          "verify_call_ms": 15
+        },
+        "act_timings": {
+          "ax_ms": 84.3,
+          "ax_calls": 4,
+          "shot_ms": 0.0,
+          "shot_calls": 0,
+          "ocr_ms": 0.0,
+          "ocr_calls": 0,
+          "decide_ms": 21.8,
+          "decide_calls": 7,
+          "dispatch_ms": 275.6,
+          "dispatch_calls": 6,
+          "settle_ms": 57.0,
+          "settle_polls": 3,
+          "settle_sleep_ms": 0.0,
+          "final_shot_ms": 0.0,
+          "mcp_ms": 416.2,
+          "mcp_calls": 13
+        },
+        "verify_timings": {
+          "ax_ms": 12.1,
+          "ax_calls": 1,
+          "shot_ms": 0.0,
+          "shot_calls": 0,
+          "ocr_ms": 0.0,
+          "ocr_calls": 0,
+          "decide_ms": 1.3,
+          "decide_calls": 1,
+          "dispatch_ms": 0.0,
+          "dispatch_calls": 0,
+          "settle_ms": 0.0,
+          "settle_polls": 0,
+          "settle_sleep_ms": 0.0,
+          "final_shot_ms": 0.0,
+          "mcp_ms": 12.1,
+          "mcp_calls": 1
+        },
+        "backends_used": [
+          "local-heuristic"
+        ]
+      }
+    }
+  },
+  "focus_invariant": {
+    "activewindow_unchanged": true,
+    "monitors_active_ws_unchanged": true,
+    "cursorpos_unchanged": true
+  }
+}

@@ -13,6 +13,11 @@ Scenarios:
   - chrome     : Tier-2 Google Chrome 6-step local test page form (cua_launch_browser + cua_act)
   - concurrent3: 3 concurrent agents (2x Tier-1 GTK4 + 1x Tier-2 Qt6)
   - concurrent4..6: Optional scaling stress tests (2x Tier-1 GTK4 + (N-2)x Tier-2 Qt6)
+  - neg_validation: Tier-1 GTK4 form whose submit shows a validation error; the app records the rejected attempt and cua_act must report error_indicated
+  - relayout   : Tier-1 GTK4 form where a toggle reveals fields and shifts the layout; the right fields must be filled
+
+Every run also asserts that cua_act's own reported status agrees with ground truth (a `completed` with wrong
+ground truth is a FAIL even if a later verify would pass).
 """
 
 from __future__ import annotations
@@ -253,6 +258,101 @@ app.connect("activate", lambda a: DarkCanvasWin(a).present())
 app.run(None)
 '''
 
+GTK4_VALIDATION_APP = r"""
+import gi, os, sys
+from pathlib import Path
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gtk
+
+RESULT_FILE = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+
+class FormWin(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Signup Validation Benchmark")
+        self.set_default_size(560, 300)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=14, margin_bottom=14, margin_start=14, margin_end=14)
+        self.set_child(root)
+        root.append(Gtk.Label(label="Create your account"))
+        self.email = Gtk.Entry()
+        self.email.update_property([Gtk.AccessibleProperty.LABEL], ["Email"])
+        self.email.set_placeholder_text("Email")
+        self.btn = Gtk.Button(label="Submit")
+        self.btn.connect("clicked", self.on_submit)
+        self.status = Gtk.Label(label="Status: Waiting for input")
+        for w in (self.email, self.btn, self.status):
+            root.append(w)
+
+    def on_submit(self, _btn):
+        txt = self.email.get_text().strip()
+        if "@" not in txt:
+            self.status.set_text("Error: invalid email address")
+            if RESULT_FILE:
+                RESULT_FILE.write_text("rejected:" + txt, encoding="utf-8")  # attempt marker: proves the submit ran
+            return
+        self.status.set_text("Status: Account created")
+        if RESULT_FILE:
+            RESULT_FILE.write_text("submitted:" + txt, encoding="utf-8")
+
+app = Gtk.Application(application_id=f"io.bench.validation.p{os.getpid()}")
+app.connect("activate", lambda a: FormWin(a).present())
+app.run(None)
+"""
+
+GTK4_RELAYOUT_APP = r"""
+import gi, json, os, sys
+from pathlib import Path
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gtk
+
+RESULT_FILE = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+
+def labelled_entry(name):
+    e = Gtk.Entry()
+    e.update_property([Gtk.AccessibleProperty.LABEL], [name])
+    e.set_placeholder_text(name)
+    return e
+
+class ShipWin(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Shipping Relayout Benchmark")
+        self.set_default_size(560, 520)
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=14, margin_bottom=14, margin_start=14, margin_end=14)
+        self.set_child(root)
+        self.name = labelled_entry("Name")
+        self.ship = Gtk.CheckButton(label="Ship to a different address")
+        self.rev = Gtk.Revealer()
+        self.rev.set_transition_type(Gtk.RevealerTransitionType.NONE)
+        inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.street = labelled_entry("Street")
+        self.city = labelled_entry("City")
+        inner.append(self.street)
+        inner.append(self.city)
+        self.rev.set_child(inner)
+        self.ship.connect("toggled", lambda b: self.rev.set_reveal_child(b.get_active()))
+        self.notes = labelled_entry("Notes")
+        self.save = Gtk.Button(label="Save Order")
+        self.save.connect("clicked", self.on_save)
+        self.status = Gtk.Label(label="Status: Draft")
+        for w in (self.name, self.ship, self.rev, self.notes, self.save, self.status):
+            root.append(w)
+
+    def on_save(self, _b):
+        data = {
+            "name": self.name.get_text().strip(),
+            "ship": self.ship.get_active(),
+            "street": self.street.get_text().strip(),
+            "city": self.city.get_text().strip(),
+            "notes": self.notes.get_text().strip(),
+        }
+        self.status.set_text("Status: Order saved for " + (data["name"] or "nobody"))
+        if RESULT_FILE:
+            RESULT_FILE.write_text(json.dumps(data, sort_keys=True), encoding="utf-8")
+
+app = Gtk.Application(application_id=f"io.bench.relayout.p{os.getpid()}")
+app.connect("activate", lambda a: ShipWin(a).present())
+app.run(None)
+"""
+
 CHROME_FORM_HTML = """<!doctype html>
 <html><head><meta charset="utf-8"><title>PulseOps — Release & Issue Tracker</title>
 <style>
@@ -411,6 +511,12 @@ class LocalFormServer:
         self.httpd.server_close()
 
 
+def _compact_trace(act_res: dict[str, Any]) -> list[dict[str, Any]]:
+    """Per-step route/outcome summary kept on failed runs so a flake can be diagnosed afterwards."""
+    keys = ("step", "action_kind", "target_label", "route", "exec_ok", "batched", "typed_retry", "outcome")
+    return [{k: t.get(k) for k in keys if k in t} for t in (act_res.get("trace") or [])]
+
+
 def run_gtk4_case(decider_mode: str, slot: str, script_path: str, td: Path, extra_env: dict[str, str] | None = None) -> dict[str, Any]:
     res_file = td / f"gtk4_{slot}_{time.time_ns()}.txt"
     t_spawn = time.perf_counter()
@@ -454,7 +560,9 @@ def run_gtk4_case(decider_mode: str, slot: str, script_path: str, td: Path, extr
         verify_ok = bool(ver_res.get("verified"))
         return {
             "decider": decider_mode,
-            "ok": bool(gt_ok and verify_ok),
+            "ok": bool(gt_ok and verify_ok and act_res.get("status") == "completed"),
+            "status_agrees_with_ground_truth": (act_res.get("status") == "completed") == bool(gt_ok),
+            "false_completed": bool(act_res.get("status") == "completed" and not gt_ok),
             "ground_truth_ok": gt_ok,
             "ground_truth_text": gt_txt,
             "verify_ok": verify_ok,
@@ -476,6 +584,8 @@ def run_gtk4_case(decider_mode: str, slot: str, script_path: str, td: Path, extr
             "act_timings": act_res.get("timings"),
             "verify_timings": ver_res.get("timings"),
             "backends_used": act_res.get("backends_used"),
+            "typed_retries": act_res.get("typed_retries"),
+            **({} if (gt_ok and verify_ok and act_res.get("status") == "completed") else {"act_trace": _compact_trace(act_res)}),
         }
     except Exception as exc:
         return {"decider": decider_mode, "ok": False, "error": str(exc)[:200], "total_ms": round((time.perf_counter() - t0) * 1000)}
@@ -487,15 +597,130 @@ def run_gtk4_case(decider_mode: str, slot: str, script_path: str, td: Path, extr
         cli.close()
 
 
-def run_qt6_sandbox_case(decider_mode: str, script_path: str, sb_name: str, td: Path, extra_env: dict[str, str] | None = None) -> dict[str, Any]:
+def _gt_validation(res_file: Path) -> tuple[bool, str]:
+    """
+    neg_validation: the app must have REJECTED a real attempt. It writes `rejected:<typed text>` when Submit
+    ran on an invalid email, so a loop that did nothing (no file) or typed the wrong text cannot pass; a
+    `submitted:` file would mean the invalid input was accepted.
+    """
+    txt = res_file.read_text(encoding="utf-8").strip() if res_file.exists() else ""
+    return txt == "rejected:not-an-email", txt
+
+
+def _gt_relayout(res_file: Path) -> tuple[bool, str]:
+    txt = res_file.read_text(encoding="utf-8").strip() if res_file.exists() else ""
+    want = {"name": "Ada Lovelace", "ship": True, "street": "12 Elm Street", "city": "Paris", "notes": "leave at door"}
+    try:
+        return json.loads(txt) == want, txt
+    except Exception:
+        return False, txt
+
+
+SESSION_SCENARIOS = ("qt6_session", "chrome_session")
+
+FORM_SCENARIOS: dict[str, dict[str, Any]] = {
+    "neg_validation": {
+        "goal": 'Type "not-an-email" into "Email" and click "Submit"',
+        "text_inputs": {"email": "not-an-email"},
+        "max_steps": 8,
+        "verify": 'Status shows "Error: invalid email address"',
+        "gt": _gt_validation,
+        # the app rejects the input: the loop must NOT claim the goal was completed
+        "expect_completed": False,
+        "expect_status": "error_indicated",  # the loop must say the UI showed an error, not just "not completed"
+    },
+    "relayout": {
+        "goal": 'Type "Ada Lovelace" into "Name", check "Ship to a different address", type "12 Elm Street" into "Street", type "Paris" into "City", type "leave at door" into "Notes", and click "Save Order"',
+        "text_inputs": {"name": "Ada Lovelace", "street": "12 Elm Street", "city": "Paris", "notes": "leave at door"},
+        "max_steps": 12,
+        "verify": 'Status shows "Order saved for Ada Lovelace"',
+        "gt": _gt_relayout,
+        "expect_completed": True,
+    },
+}
+
+
+def run_form_scenario_case(kind: str, decider_mode: str, slot: str, script_path: str, td: Path, extra_env: dict[str, str] | None = None) -> dict[str, Any]:
+    """Tier-1 GTK4 form scenarios whose ground truth is a result file written by the app itself."""
+    cfg = FORM_SCENARIOS[kind]
+    res_file = td / f"{kind}_{slot}_{time.time_ns()}.txt"
+    cli = McpClient(extra_env=extra_env)
+    t0 = time.perf_counter()
+    try:
+        launched = cli.call("cua_launch_app", {"app": f"python3 {script_path} {res_file}", "slot": slot})["structuredContent"]
+        if not launched.get("ok") or not launched.get("pid") or not launched.get("window_id"):
+            return {"decider": decider_mode, "ok": False, "error": f"launch failed: {launched}", "total_ms": round((time.perf_counter() - t0) * 1000)}
+        pid, wid = launched["pid"], launched["window_id"]
+        act_res = cli.call(
+            "cua_act",
+            {
+                "pid": pid,
+                "window_id": wid,
+                "decider": decider_mode,
+                "goal": cfg["goal"],
+                "text_inputs": cfg["text_inputs"],
+                "max_steps": cfg["max_steps"],
+                "return_final_screenshot": False,
+            },
+        )["structuredContent"]
+        status = act_res.get("status")
+        gt_ok, gt_txt = cfg["gt"](res_file)
+        verify_ok = None
+        ver_res: dict[str, Any] = {}
+        if cfg["expect_completed"]:
+            ver_res = cli.call("cua_verify", {"pid": pid, "window_id": wid, "decider": decider_mode, "condition": cfg["verify"]})["structuredContent"]
+            verify_ok = bool(ver_res.get("verified"))
+            ok = bool(gt_ok and verify_ok and status == "completed")
+        else:
+            # negative scenario: ground truth says the goal was NOT achieved, so `completed` is a lie
+            ok = bool(gt_ok and status == cfg.get("expect_status", "error_indicated"))
+        return {
+            "decider": decider_mode,
+            "ok": ok,
+            "ground_truth_ok": gt_ok,
+            "ground_truth_text": gt_txt,
+            "verify_ok": verify_ok,
+            "act_status": status,
+            "act_reason": act_res.get("reason"),
+            "expect_completed": cfg["expect_completed"],
+            "status_agrees_with_ground_truth": (status == "completed") == bool(cfg["expect_completed"] and gt_ok),
+            "false_completed": bool(status == "completed" and not (cfg["expect_completed"] and gt_ok)),
+            "steps": act_res.get("steps_executed"),
+            "bypass_hits": act_res.get("bypass_hits"),
+            "decider_ms": act_res.get("total_decider_ms"),
+            "act_elapsed_ms": act_res.get("elapsed_ms"),
+            "verify_conf": ver_res.get("confidence"),
+            "total_ms": round((time.perf_counter() - t0) * 1000),
+            "act_timings": act_res.get("timings"),
+            "backends_used": act_res.get("backends_used"),
+        }
+    except Exception as exc:
+        return {"decider": decider_mode, "ok": False, "error": str(exc)[:200], "total_ms": round((time.perf_counter() - t0) * 1000)}
+    finally:
+        try:
+            cli.call("cua_close_workspace", {"slot": slot})
+        except Exception:
+            pass
+        cli.close()
+
+
+def run_qt6_sandbox_case(
+    decider_mode: str,
+    script_path: str,
+    sb_name: str,
+    td: Path,
+    extra_env: dict[str, str] | None = None,
+    client: "McpClient | None" = None,
+) -> dict[str, Any]:
+    """`client`: reuse one long-lived bridge (a session) instead of spawning a fresh one per case."""
     res_file = td / f"qt6_{sb_name}_{time.time_ns()}.txt"
     t_spawn = time.perf_counter()
-    cli = McpClient(extra_env=extra_env)
-    mcp_spawn_ms = round((time.perf_counter() - t_spawn) * 1000)
+    cli = client or McpClient(extra_env=extra_env)
+    mcp_spawn_ms = 0 if client else round((time.perf_counter() - t_spawn) * 1000)
     t0 = time.perf_counter()
     try:
         t_sb = time.perf_counter()
-        cli.call("cua_sandbox_create", {"name": sb_name, "width": 960, "height": 640})
+        sb_info = cli.call("cua_sandbox_create", {"name": sb_name, "width": 960, "height": 640}).get("structuredContent") or {}
         sandbox_create_ms = round((time.perf_counter() - t_sb) * 1000)
         t_launch = time.perf_counter()
         launched = cli.call("cua_launch_app", {"app": f"python3 {script_path} {res_file}", "sandbox": sb_name})["structuredContent"]
@@ -504,8 +729,8 @@ def run_qt6_sandbox_case(decider_mode: str, script_path: str, sb_name: str, td: 
             return {"decider": decider_mode, "ok": False, "error": f"launch failed: {launched}", "total_ms": round((time.perf_counter() - t0) * 1000)}
         pid = launched["pid"]
         t_poll = time.perf_counter()
-        wid = None
-        for _ in range(80):
+        wid = launched.get("window_id")
+        for _ in range(80 if wid is None else 0):
             lw = cli.call("list_windows", {"sandbox": sb_name})["structuredContent"]
             for w in lw.get("windows", []):
                 if int(w.get("pid", -1)) == int(pid):
@@ -549,7 +774,9 @@ def run_qt6_sandbox_case(decider_mode: str, script_path: str, sb_name: str, td: 
         verify_ok = bool(ver_res.get("verified"))
         return {
             "decider": decider_mode,
-            "ok": bool(gt_ok and verify_ok),
+            "ok": bool(gt_ok and verify_ok and act_res.get("status") == "completed"),
+            "status_agrees_with_ground_truth": (act_res.get("status") == "completed") == bool(gt_ok),
+            "false_completed": bool(act_res.get("status") == "completed" and not gt_ok),
             "ground_truth_ok": gt_ok,
             "ground_truth_text": gt_txt,
             "verify_ok": verify_ok,
@@ -565,7 +792,10 @@ def run_qt6_sandbox_case(decider_mode: str, script_path: str, sb_name: str, td: 
             "phases": {
                 "mcp_spawn_ms": mcp_spawn_ms,
                 "sandbox_create_ms": sandbox_create_ms,
+                "sandbox_from_pool": bool(sb_info.get("from_pool")),
+                "sandbox_breakdown_ms": sb_info.get("timings_ms"),
                 "launch_ms": launch_ms,
+                "launch_breakdown_ms": launched.get("timings_ms"),
                 "window_poll_ms": window_poll_ms,
                 "act_call_ms": act_call_ms,
                 "verify_call_ms": verify_call_ms,
@@ -573,6 +803,8 @@ def run_qt6_sandbox_case(decider_mode: str, script_path: str, sb_name: str, td: 
             "act_timings": act_res.get("timings"),
             "verify_timings": ver_res.get("timings"),
             "backends_used": act_res.get("backends_used"),
+            "typed_retries": act_res.get("typed_retries"),
+            **({} if (gt_ok and verify_ok and act_res.get("status") == "completed") else {"act_trace": _compact_trace(act_res)}),
         }
     except Exception as exc:
         return {"decider": decider_mode, "ok": False, "error": str(exc)[:200], "total_ms": round((time.perf_counter() - t0) * 1000)}
@@ -581,7 +813,8 @@ def run_qt6_sandbox_case(decider_mode: str, script_path: str, sb_name: str, td: 
             cli.call("cua_sandbox_destroy", {"name": sb_name})
         except Exception:
             pass
-        cli.close()
+        if client is None:
+            cli.close()
 
 
 def run_dark_canvas_ocr_case(decider_mode: str, script_path: str, slot: str, td: Path, extra_env: dict[str, str] | None = None) -> dict[str, Any]:
@@ -628,7 +861,9 @@ def run_dark_canvas_ocr_case(decider_mode: str, script_path: str, slot: str, td:
         verify_ok = bool(ver_res.get("verified"))
         return {
             "decider": decider_mode,
-            "ok": bool(gt_ok and verify_ok),
+            "ok": bool(gt_ok and verify_ok and act_res.get("status") == "completed"),
+            "status_agrees_with_ground_truth": (act_res.get("status") == "completed") == bool(gt_ok),
+            "false_completed": bool(act_res.get("status") == "completed" and not gt_ok),
             "ground_truth_ok": gt_ok,
             "ground_truth_text": gt_txt,
             "verify_ok": verify_ok,
@@ -661,11 +896,16 @@ def run_dark_canvas_ocr_case(decider_mode: str, script_path: str, slot: str, td:
         cli.close()
 
 
-def run_chrome_form_case(decider_mode: str, sb_name: str, extra_env: dict[str, str] | None = None) -> dict[str, Any]:
+def run_chrome_form_case(
+    decider_mode: str,
+    sb_name: str,
+    extra_env: dict[str, str] | None = None,
+    client: "McpClient | None" = None,
+) -> dict[str, Any]:
     """Reproducible Google Chrome 6-step form benchmark on a local 127.0.0.1 ephemeral server."""
     t_spawn = time.perf_counter()
-    cli = McpClient(extra_env=extra_env)
-    mcp_spawn_ms = round((time.perf_counter() - t_spawn) * 1000)
+    cli = client or McpClient(extra_env=extra_env)
+    mcp_spawn_ms = 0 if client else round((time.perf_counter() - t_spawn) * 1000)
     t0 = time.perf_counter()
     with LocalFormServer() as srv:
         try:
@@ -690,7 +930,7 @@ def run_chrome_form_case(decider_mode: str, sb_name: str, extra_env: dict[str, s
                     },
                 )
                 bst = bs.get("structuredContent") or {}
-                if bst.get("action_refs") or bst.get("interactive_elements") or bst.get("elements") or bst.get("snapshot"):
+                if bst.get("action_refs") or bst.get("interactive_elements") or bst.get("elements") or bst.get("refs"):
                     break
                 time.sleep(0.015)
             ready_poll_ms = round((time.perf_counter() - t_ready) * 1000)
@@ -736,7 +976,9 @@ def run_chrome_form_case(decider_mode: str, sb_name: str, extra_env: dict[str, s
             verify_ok = bool(ver_res.get("verified"))
             return {
                 "decider": decider_mode,
-                "ok": bool(gt_ok and verify_ok),
+                "ok": bool(gt_ok and verify_ok and act_res.get("status") == "completed"),
+            "status_agrees_with_ground_truth": (act_res.get("status") == "completed") == bool(gt_ok),
+            "false_completed": bool(act_res.get("status") == "completed" and not gt_ok),
                 "ground_truth_ok": gt_ok,
                 "ground_truth_submission": sub,
                 "verify_ok": verify_ok,
@@ -751,6 +993,7 @@ def run_chrome_form_case(decider_mode: str, sb_name: str, extra_env: dict[str, s
                 "phases": {
                     "mcp_spawn_ms": mcp_spawn_ms,
                     "launch_ms": launch_ms,
+                    "launch_breakdown_ms": br.get("timings_ms"),
                     "ready_poll_ms": ready_poll_ms,
                     "act_call_ms": act_call_ms,
                     "verify_call_ms": verify_call_ms,
@@ -766,7 +1009,8 @@ def run_chrome_form_case(decider_mode: str, sb_name: str, extra_env: dict[str, s
                 cli.call("cua_sandbox_destroy", {"name": sb_name})
             except Exception:
                 pass
-            cli.close()
+            if client is None:
+                cli.close()
 
 
 def run_concurrent_case(
@@ -882,7 +1126,7 @@ def main() -> int:
     ap.add_argument(
         "--scenarios",
         default="gtk4,dark_ocr,qt6,chrome,concurrent3",
-        help="Comma-separated scenarios: gtk4,dark_ocr,qt6,chrome,concurrent3,concurrent4,concurrent5,concurrent6",
+        help="Comma-separated scenarios: gtk4,dark_ocr,qt6,chrome,qt6_session,chrome_session,concurrent3..concurrentN (any N, e.g. concurrent8),neg_validation,relayout",
     )
     ap.add_argument(
         "--deciders",
@@ -891,7 +1135,45 @@ def main() -> int:
     )
     ap.add_argument("--ollama-model", default=None, help="Optional Ollama model override via OMARCHY_CUA_OLLAMA_MODEL.")
     ap.add_argument("--out", default=None, help="Optional JSON output file path.")
+    ap.add_argument(
+        "--think-sec",
+        type=float,
+        default=2.5,
+        help="Idle gap between runs of the *_session scenarios (an agent thinking); lets the warm pool refill.",
+    )
+    ap.add_argument(
+        "--cpu-hogs",
+        type=int,
+        default=0,
+        help="Stress mode: run N busy-loop processes for the whole run to emulate a loaded machine (killed on exit).",
+    )
     args = ap.parse_args()
+    hogs = _start_cpu_hogs(args.cpu_hogs)
+    try:
+        return _main_inner(args, hogs)
+    finally:
+        _stop_cpu_hogs(hogs)
+
+
+def _start_cpu_hogs(n: int) -> list[subprocess.Popen[bytes]]:
+    code = "while True:\n    pass\n"
+    return [subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for _ in range(max(0, n))]
+
+
+def _stop_cpu_hogs(procs: list[subprocess.Popen[bytes]]) -> None:
+    for p in procs:
+        try:
+            p.kill()
+        except Exception:
+            pass
+    for p in procs:
+        try:
+            p.wait(timeout=3)
+        except Exception:
+            pass
+
+
+def _main_inner(args: argparse.Namespace, hogs: list[subprocess.Popen[bytes]]) -> int:
 
     extra_env: dict[str, str] = {}
     if args.ollama_model:
@@ -907,6 +1189,7 @@ def main() -> int:
         "reps": args.reps,
         "deciders": deciders,
         "scenarios": scenarios,
+        "cpu_hogs": len(hogs),
         "rows": {},
     }
 
@@ -918,6 +1201,12 @@ def main() -> int:
         Path(gtk_p).write_text(GTK4_STUDIO_APP, encoding="utf-8")
         Path(qt_p).write_text(QT6_APP, encoding="utf-8")
         Path(canvas_p).write_text(DARK_CANVAS_APP, encoding="utf-8")
+        form_paths = {
+            "neg_validation": str(td / "gtk_validation.py"),
+            "relayout": str(td / "gtk_relayout.py"),
+        }
+        Path(form_paths["neg_validation"]).write_text(GTK4_VALIDATION_APP, encoding="utf-8")
+        Path(form_paths["relayout"]).write_text(GTK4_RELAYOUT_APP, encoding="utf-8")
 
         for sc in scenarios:
             if sc == "gtk4":
@@ -944,6 +1233,14 @@ def main() -> int:
                         runs.append(run_qt6_sandbox_case(dec, qt_p, f"b-qt-{dec[:3]}-{r}", td, extra_env))
                     report["rows"][f"qt6:{dec}"] = summarize_runs(runs)
 
+            elif sc in FORM_SCENARIOS:
+                for dec in deciders:
+                    runs = []
+                    for r in range(args.reps):
+                        print(f"[e2e] {sc} | {dec} | rep {r+1}/{args.reps}...", flush=True)
+                        runs.append(run_form_scenario_case(sc, dec, f"b-{sc[:3]}-{dec[:3]}-{r}", form_paths[sc], td, extra_env))
+                    report["rows"][f"{sc}:{dec}"] = summarize_runs(runs)
+
             elif sc == "chrome":
                 for dec in deciders:
                     runs = []
@@ -951,6 +1248,31 @@ def main() -> int:
                         print(f"[e2e] chrome | {dec} | rep {r+1}/{args.reps}...", flush=True)
                         runs.append(run_chrome_form_case(dec, f"b-chr-{dec[:3]}-{r}", extra_env))
                     report["rows"][f"chrome:{dec}"] = summarize_runs(runs)
+
+            elif sc in SESSION_SCENARIOS:
+                # One long-lived bridge for the whole row, as a real agent session has. The first run
+                # is a cold warm-up (nothing pooled yet); the pool refills while the "agent thinks".
+                for dec in deciders:
+                    cli = McpClient(extra_env=extra_env)
+                    runs = []
+                    warm = None
+                    try:
+                        for r in range(args.reps + 1):
+                            print(f"[e2e] {sc} | {dec} | run {r}/{args.reps} ({'warm-up' if r == 0 else 'measured'})...", flush=True)
+                            if sc == "qt6_session":
+                                res = run_qt6_sandbox_case(dec, qt_p, f"b-qs-{dec[:3]}-{r}", td, extra_env, client=cli)
+                            else:
+                                res = run_chrome_form_case(dec, f"b-cs-{dec[:3]}-{r}", extra_env, client=cli)
+                            if r == 0:
+                                warm = res
+                            else:
+                                runs.append(res)
+                            time.sleep(args.think_sec)
+                    finally:
+                        cli.close()
+                    row = summarize_runs(runs)
+                    row["warmup_run"] = warm
+                    report["rows"][f"{sc}:{dec}"] = row
 
             elif sc.startswith("concurrent"):
                 n_agents = int(sc.replace("concurrent", ""))

@@ -130,12 +130,52 @@ python3 tests/verify_capabilities.py --idle-seconds 60 --out benchmarks/capabili
 | **(d) Zero remote network traffic without API key** | **PASS** | Socket instrumentation across both a fast-bypass case and an ambiguous escalation case in `hybrid` mode with no key configured recorded **0** non-loopback connection attempts (only loopback probes to `127.0.0.1:11434` and `127.0.0.1:8080`, failing over cleanly to `local-heuristic`). |
 | **(e) Full cleanup leaves zero leftovers** | **PASS** | Launched 1 Tier-1 app + 1 Tier-2 sandbox, ran `omarchy-agent-cua stop-all` (`closed_windows: 1, destroyed_sandboxes: 1`), and verified **0** active sessions, **0** `cua-*` Hyprland workspaces, **0** sandbox state JSON files, and **0** sandbox runtime directories remaining. |
 
+### 2b. Action-loop correctness re-validation (`benchmarks/e2e_after_loopfix.json`, `n=5`)
+
+After the loop review (batching, completion honesty, text affinity, AT-SPI degrade, OCR crop, state escaping) every row below passes 5/5, and every run also asserts that `cua_act`'s own `status` agrees with ground truth (`completed` with wrong ground truth fails the run even if a later verify passes). Two scenarios were added: `neg_validation` (the app rejects the input; `cua_act` must not report `completed`, it reports `error_indicated`) and `relayout` (a toggle reveals fields and shifts the layout before the next field is filled).
+
+```bash
+python3 tests/e2e_benchmark.py --reps 5 --scenarios gtk4,dark_ocr,qt6,chrome,concurrent3,neg_validation,relayout --deciders local-heuristic,hybrid --out benchmarks/e2e_after_loopfix.json
+```
+
+The loop is slower than the unsafe fast version (`benchmarks/e2e_after_loop.json`) and still much faster than the original (`benchmarks/e2e_core.json`): the extra time is the first-read cold-start budget, the observation that confirms the result, and one re-observation after each layout-changing step.
+
 ---
+
+
+### 2c. Launch speed, warm pool and scaling (`benchmarks/e2e_after_launch.json`, `e2e_scaling_after.json`, `e2e_pool_sessions.json`, `capabilities_after.json`, `n=5`)
+
+Commands:
+
+```
+python3 tests/e2e_benchmark.py --scenarios gtk4,dark_ocr,qt6,chrome,concurrent3,neg_validation,relayout --deciders local-heuristic,hybrid --reps 5 --out benchmarks/e2e_after_launch.json
+python3 tests/e2e_benchmark.py --scenarios concurrent3,concurrent4,concurrent5,concurrent6,concurrent7,concurrent8 --deciders hybrid --reps 5 --out benchmarks/e2e_scaling_after.json
+python3 tests/e2e_benchmark.py --scenarios qt6_session,chrome_session --deciders local-heuristic --reps 5 --out benchmarks/e2e_pool_sessions.json
+python3 tests/verify_capabilities.py --idle-seconds 60 --out benchmarks/capabilities_after.json
+```
+
+Every row passed 5/5. Scaling (hybrid, `cua_act` median ms): 3 agents 3984, 4 agents 4725, 5 agents 5289, 6 agents 6039, 7 agents 7057, 8 agents 7985, all 5/5. Cold sandbox boot is about 560 ms (was about 820 ms). A pooled sandbox is handed out in 1-2 ms. One idle pooled sandbox costs about 175 MB PSS and about 0.25% of one core. The pool is per bridge process, so one-shot bridges see no benefit; the `*_session` scenarios show it.
+The machine was shared with other work (load average 6-15), so absolute timings are noisy. Compare against `e2e_before_launch_sameday.json` and `e2e_scaling_before.json`.
+
+Correction to the launch narrative: `e2e_scaling_before.json` does contain 3 and 4 agent rows (hybrid, 5/5 each), so before/after comparisons exist for 3 to 8 agents. `cua_act` median ms, before to after: 3 agents 4279 to 3984 (faster), 4 agents 4813 to 4725 (faster), 5 agents 5780 to 5289 (faster), 6 agents 5872 to 6039 (slower), 7 agents 6761 to 7057 (slower), 8 agents 7028 to 7985 (slower). Only the 6 to 8 agent rows were slower after the change; the machine was busier during that run (load average 6-15), which is a plausible but unproven cause.
+
+### 2d. Final run after independent review fixes (`benchmarks/final_e2e.json`, `final_scaling.json`, `final_capabilities.json`, `n=5`)
+
+Commands:
+
+```
+python3 tests/e2e_benchmark.py --reps 5 --scenarios gtk4,dark_ocr,qt6,chrome,concurrent3,neg_validation,relayout --deciders local-heuristic,hybrid
+python3 tests/e2e_benchmark.py --reps 5 --scenarios gtk4,chrome --deciders typesafe-jev   # merged into final_e2e.json
+python3 tests/e2e_benchmark.py --reps 5 --scenarios concurrent3,concurrent4,concurrent5,concurrent6,concurrent8 --deciders hybrid --out benchmarks/final_scaling.json
+python3 tests/verify_capabilities.py --idle-seconds 60 --out benchmarks/final_capabilities.json
+```
+
+Every row passed 5/5, including the stricter `neg_validation` criterion (the app must record `rejected:not-an-email` and `cua_act` must return `error_indicated`). `cua_act` median ms, original (`e2e_core.json`, `e2e_scaling.json`) to final: gtk4 local 2204 to 1493, gtk4 hybrid 2929 to 1406, dark_ocr local 2117 to 1060, dark_ocr hybrid 1910 to 1159, qt6 local 3307 to 1568, qt6 hybrid 3037 to 1684, chrome local 1492 to 569, chrome hybrid 1400 to 596, concurrent3 local 9668 to 4266, concurrent3 hybrid 8889 to 4260, gtk4 typesafe-jev 2902 (3/5) to 1917 (5/5), chrome typesafe-jev 3574 (0/5) to 1296 (5/5). Scaling (hybrid): 4 agents 14333 to 4650, 5 agents 15664 (4/5) to 5328, 6 agents 38852 (1/5) to 6231, 8 agents 7835 (no original). The machine was shared (load average 10-22 during the scaling run), so treat absolute numbers as noisy. Chrome end-to-end wall time has occasional multi-second outliers in browser startup that do not appear in `cua_act` time.
 
 ## Speed Optimizations Under the Hood
 
 1. **Zero-Glide Daemon Tuning**: Runs `cua-driver` with `--glide-ms 0 --dwell-ms 0 --cursor-reduced-motion on` so hidden background clicks fire immediately without cursor-glide animations.
-2. **Stage-0 `<1 ms` Fast-Bypass + Zero-Reobserve Fast-Done**: Unambiguous UI controls resolve locally in `<1 ms`, and completed goals return immediately instead of spending an extra screenshot/OCR cycle just to confirm `done`.
-3. **AT-SPI Degraded Fast-Skip Cache**: The first time a Qt 6/canvas/non-AT-SPI window reports empty/degraded accessibility, subsequent steps skip the AT-SPI timeout and capture directly.
+2. **Stage-0 `<1 ms` Fast-Bypass + Post-State-Confirmed Done**: Unambiguous UI controls resolve locally in `<1 ms`. `cua_act` only reports `completed` after an observation taken *after* the final action shows the expected change and no new error (otherwise `unconfirmed` / `error_indicated`); the confirming observation is usually the one the loop takes anyway.
+3. **AT-SPI Degraded Fast-Skip (bounded)**: A window whose AT-SPI tree reads empty/degraded three times in a row skips AT-SPI for a few observations and is then re-probed, so one bad read is never permanent. A window's first read keeps the driver's cold-start budget.
 4. **Observation Reuse + Confirmed-Write Zero-Wait**: Reuses the fresh AT-SPI observation captured during adaptive settle (`20 ms` polling), and skips settling altogether (`0 ms`) after synchronous AT-SPI `set_value`.
 5. **Inline Single-Step OCR Self-Heal**: Missing controls (such as GTK4 `CheckButton`) trigger native `<=1600 px` dark-mode OCR inline without wasting a retry turn, with automatic offscreen Wayland frame-clock flushing.

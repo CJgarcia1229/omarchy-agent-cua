@@ -167,6 +167,7 @@ def update_runtime_snapshot(
     workspaces: list[dict[str, Any]],
     sandboxes: list[dict[str, Any]],
     decider_meta: dict[str, Any] | None = None,
+    pool: dict[str, Any] | None = None,
     path: Path | None = None,
 ) -> dict[str, Any]:
     """Refresh live daemon/workspace/sandbox snapshot while preserving rolling metrics."""
@@ -175,6 +176,8 @@ def update_runtime_snapshot(
         st["daemon"] = daemon
         st["workspaces"] = workspaces[:16]
         st["sandboxes"] = sandboxes[:16]
+        if pool is not None:
+            st["pool"] = pool  # idle pre-booted sandboxes: reported apart from active agents
         if decider_meta:
             dec = st.setdefault("decider", {})
             dec.update(decider_meta)

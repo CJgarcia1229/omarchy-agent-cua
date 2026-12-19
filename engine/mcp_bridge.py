@@ -25,11 +25,13 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Any
+from contextlib import contextmanager
+from typing import Any, Iterator
 
 from .config import VALID_DECIDER_MODES, load_config, save_config, validate_endpoint_url
 from .cua_loop import SystemOneEngine
 from .decision_models import DecisionRouter, run_decider_benchmark
+from .gate import FileGate, GateTimeout
 from .trace_memory import (
     DEFAULT_STORE_FILE,
     MemoryStore,
@@ -46,13 +48,19 @@ from .workspace_mgr import (
     create_sandbox,
     destroy_sandbox,
     ensure_main_daemon,
+    ensure_x11_daemon,
     focus_sandbox_workspace,
+    get_pool,
     hydrate_desktop_env,
     launch_isolated_app,
     load_sandbox,
     publish_telemetry_snapshot,
     reap_sessions,
+    request_telemetry_publish,
     sandbox_env,
+    set_driver_call,
+    start_pool,
+    stop_pool,
 )
 
 DEFAULT_MEMORY_MODE = "off"  # switched to "auto" once live replay is validated
@@ -73,6 +81,31 @@ SANDBOX_FOREGROUND_INPUT_TOOLS = {
     "hotkey",
     "run_steps",
 }
+
+
+_CONTENTION_WORDS = ("lane", "busy", "reserved", "capacity", "lease")
+_NON_IDEMPOTENT_TOOLS = SANDBOX_FOREGROUND_INPUT_TOOLS | {"browser_click", "browser_type", "browser_pointer", "browser_select", "invoke_menu", "launch_app"}
+
+
+def _should_retry_contention(name: str, result: dict[str, Any]) -> bool:
+    """
+    Retry a failed driver call only when it is provably a lane/lease contention rejection that happened
+    BEFORE anything ran. Input tools may already have acted, so a keyword in free text (an element label, an app
+    message) is not enough:
+      - run_steps: only when the driver reports `executed == 0` explicitly (and the failure reads as contention);
+      - other input tools: only when the machine-readable `code` names contention;
+      - read-only / idempotent tools: contention keywords in the error text.
+    """
+    sc = result.get("structuredContent") if isinstance(result.get("structuredContent"), dict) else {}
+    text = " ".join(c.get("text", "") for c in (result.get("content") or []) if c.get("type") == "text").lower()
+    code = str(sc.get("code") or "").lower()
+    code_hit = any(w in code for w in _CONTENTION_WORDS)
+    text_hit = any(w in text for w in _CONTENTION_WORDS)
+    if name == "run_steps":
+        return sc.get("executed") == 0 and (code_hit or text_hit)
+    if name in _NON_IDEMPOTENT_TOOLS:
+        return code_hit
+    return code_hit or text_hit
 
 
 def _text_result(obj: Any, *, is_error: bool = False, extra_content: list[dict[str, Any]] | None = None) -> dict[str, Any]:
@@ -116,6 +149,21 @@ class McpChild:
         resp = self._rpc_unlocked("initialize", self.client_init_params)
         self.init_result = resp.get("result", {})
         self._notify_unlocked("notifications/initialized", {})
+
+    def prewarm(self) -> threading.Thread:
+        """Spawn and initialize the driver child in the background, overlapping other startup work."""
+
+        def run() -> None:
+            try:
+                with self._lock:
+                    if self._proc is None or self._proc.poll() is not None:
+                        self._start()
+            except Exception:
+                pass
+
+        t = threading.Thread(target=run, name="mcp-child-prewarm", daemon=True)
+        t.start()
+        return t
 
     def _stop_unlocked(self) -> None:
         if self._proc is not None:
@@ -292,7 +340,7 @@ def _build_custom_tool_schemas() -> list[dict[str, Any]]:
         },
         {
             "name": "cua_act",
-            "description": "Fast System-1 multi-step GUI executor powered by the active pluggable decision model + AT-SPI/CDP/adaptive dark-mode OCR. Completes multi-step clicks, tabs, toggles, and form typing in one call and returns a verified final screenshot.",
+            "description": "Fast System-1 multi-step GUI executor powered by the active pluggable decision model + AT-SPI/CDP/adaptive dark-mode OCR. Completes multi-step clicks, tabs, toggles, and form typing in one call and returns a final screenshot. `status` is `completed` only when an observation taken after the final action confirms the result; otherwise it is `unconfirmed` (actions ran, no confirming change seen), `error_indicated` (the UI shows a new error), `escalate_system2`, `action_error` or `max_steps_reached`.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -413,6 +461,12 @@ def _build_custom_tool_schemas() -> list[dict[str, Any]]:
 
 
 class BridgeServer:
+    # Class-level defaults keep lightly-constructed servers (tests) working: no gate means no queueing.
+    _act_gate: FileGate | None = None
+    _seat_gate: FileGate | None = None
+    _queue_timeout: float = 120.0
+    pool: Any = None
+
     def __init__(self, extra_alias_prefix: str = ""):
         hydrate_desktop_env()
         tag = f"{os.getpid()}-{secrets.token_hex(2)}"
@@ -430,6 +484,7 @@ class BridgeServer:
         main_env["CUA_DRIVER_RS_ENABLE_WAYLAND"] = "1"
         main_env["CUA_DRIVER_FAST_PATH"] = "on"
         self.main_child = McpChild(str(MAIN_SOCKET), main_env)
+        self.main_child.prewarm()  # overlaps with router/engine/memory construction below
         self.sandbox_children: dict[tuple[str, str], McpChild] = {}
         self.router = DecisionRouter()
         self.engine = SystemOneEngine(self.router)
@@ -439,6 +494,20 @@ class BridgeServer:
             self.memory_store = MemoryStore(DEFAULT_STORE_FILE)
         self.memory = MuscleMemoryController(self.memory_store, default_mode=DEFAULT_MEMORY_MODE)
         self._cleaned = False
+        ccfg = load_config().get("concurrency") or {}
+        def _env_num(name: str, default: float) -> float:
+            try:
+                return float(os.environ[name])
+            except (KeyError, ValueError):
+                return default
+
+        self._act_gate = FileGate("act", int(_env_num("OMARCHY_CUA_MAX_ACTS", float(ccfg.get("max_active_acts", 8)))))
+        # Tier-1 agents share the main desktop's input seats: more agents than seats must queue.
+        self._seat_gate = FileGate("seat", int(ccfg.get("tier1_seats", 2)))
+        self._queue_timeout = _env_num("OMARCHY_CUA_QUEUE_TIMEOUT_SEC", float(ccfg.get("queue_timeout_sec", 120.0)))
+        # Internal driver calls (window lookup, reaping) reuse the persistent main connection.
+        set_driver_call(self._driver_call)
+        self.pool = start_pool()
 
         # Build alias lookup map if an optional prefix was requested via CLI/env
         self._alias_to_canonical: dict[str, str] = {}
@@ -457,10 +526,43 @@ class BridgeServer:
                 f"{p}_jev_verify": "cua_verify",
             }
 
+    def _driver_call(self, tool: str, payload: dict[str, Any]) -> Any:
+        """`cua-driver call` equivalent over the already-open main connection."""
+        resp = self.main_child.request("tools/call", {"name": tool, "arguments": payload or {}})
+        result = resp.get("result") or {}
+        if result.get("isError"):
+            txt = " ".join(c.get("text", "") for c in (result.get("content") or []) if c.get("type") == "text")
+            raise RuntimeError(f"{tool} failed: {txt[:200]}")
+        sc = result.get("structuredContent")
+        if isinstance(sc, dict):
+            return sc
+        for c in result.get("content") or []:
+            if c.get("type") == "text":
+                try:
+                    return json.loads(c.get("text", ""))
+                except json.JSONDecodeError:
+                    break
+        return {}
+
+    def _window_lookup(self, pid: int, sandbox: str | None, backend: str) -> Any:
+        args: dict[str, Any] = {}
+        if sandbox:
+            args["sandbox"] = sandbox
+            args["backend"] = backend
+        lw = self._call_native("list_windows", args)
+        for w in (lw.get("structuredContent") or {}).get("windows") or []:
+            if int(w.get("pid") or -1) == int(pid):
+                return w.get("window_id")
+        return None
+
     def cleanup(self) -> None:
         if self._cleaned:
             return
         self._cleaned = True
+        try:
+            stop_pool()  # destroys every idle pooled sandbox this bridge booted
+        except Exception:
+            pass
         for sess in list(self.owned_main_sessions):
             try:
                 self.main_child.request("tools/call", {"name": "end_session", "arguments": {"session": sess}}, retry_reconnect=False)
@@ -484,12 +586,34 @@ class BridgeServer:
         meta = load_sandbox(sandbox_name)
         if not meta:
             raise RuntimeError(f"Sandbox '{sandbox_name}' is not running; call cua_sandbox_create first.")
+        if backend == "x11":
+            meta = ensure_x11_daemon(sandbox_name)  # started lazily on first x11 use
         sock = meta.get("x11_socket") if backend == "x11" else meta.get("wl_socket")
         if not sock:
             raise RuntimeError(f"Sandbox '{sandbox_name}' does not have a '{backend}' cua-driver socket.")
         child = McpChild(str(sock), sandbox_env(meta, backend), self.client_init_params)
         self.sandbox_children[key] = child
         return child
+
+    @contextmanager
+    def _act_slots(self, args: dict[str, Any]) -> Iterator[int]:
+        """Queue for the machine-wide act slot (and a hardware seat for Tier-1); yields ms spent queued."""
+        if self._act_gate is None:
+            yield 0
+            return
+        with self._act_gate.slot(timeout=self._queue_timeout) as q1:
+            if self._seat_gate is not None and not args.get("sandbox"):
+                with self._seat_gate.slot(timeout=self._queue_timeout) as q2:
+                    yield q1 + q2
+            else:
+                yield q1
+
+    def _prewarm_sandbox_child(self, sandbox_name: str) -> None:
+        """Start the sandbox's driver connection in the background so the first call finds it open."""
+        try:
+            self._get_sandbox_child(sandbox_name, "wayland").prewarm()
+        except Exception:
+            pass
 
     def _handle_tools_list(self) -> dict[str, Any]:
         if self.cached_tools is not None:
@@ -668,7 +792,7 @@ class BridgeServer:
             args["steps"] = san_steps
 
         if name == "launch_app" and args.get("app"):
-            res = launch_isolated_app(str(args["app"]), slot=self.default_slot)
+            res = launch_isolated_app(str(args["app"]), slot=self.default_slot, window_lookup=self._window_lookup)
             return _text_result(res, is_error=not res.get("ok"))
 
         # Ensure tool_props populated
@@ -690,21 +814,33 @@ class BridgeServer:
             self.owned_main_sessions.add(str(args["session"]))
 
         # Execute with automatic lane-contention retry
-        for attempt in range(3):
+        for attempt in range(8):  # seat/lane contention queues (bounded ~3 s) rather than failing
             resp = self.main_child.request("tools/call", {"name": name, "arguments": args})
             result = resp.get("result") or {}
             if not result.get("isError"):
                 if name == "end_session" and args.get("session"):
                     self.owned_main_sessions.discard(str(args["session"]))
                 return result
-            err_txt = " ".join(c.get("text", "") for c in (result.get("content") or []) if c.get("type") == "text").lower()
-            if attempt < 2 and ("lane" in err_txt or "busy" in err_txt or "reserved" in err_txt or "capacity" in err_txt or "lease" in err_txt):
-                time.sleep(0.35 * (attempt + 1))
+            if attempt < 7 and _should_retry_contention(name, result):
+                time.sleep(min(0.5, 0.15 * (attempt + 1)))
                 continue
             return result
         return _text_result("Tool call failed after retry", is_error=True)
 
     def _handle_tool_call(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        # The pool refills only while no tool call is in flight, so it never competes with an agent.
+        pool = get_pool()
+        if self._alias_to_canonical.get(name, name) in ("cua_status", "cua_decider_status"):
+            pool = None  # monitoring polls are not agent activity and must not postpone a refill
+        if pool is not None:
+            pool.begin_call()
+        try:
+            return self._handle_tool_call_inner(name, args)
+        finally:
+            if pool is not None:
+                pool.end_call()
+
+    def _handle_tool_call_inner(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         canonical = self._alias_to_canonical.get(name, name)
         try:
             if canonical == "cua_status":
@@ -719,6 +855,7 @@ class BridgeServer:
                     sandbox=args.get("sandbox"),
                     workspace=args.get("workspace"),
                     wait_sec=float(args.get("wait_sec") or 8.0),
+                    window_lookup=self._window_lookup,
                 )
                 return _text_result(res, is_error=not res.get("ok"))
 
@@ -746,35 +883,60 @@ class BridgeServer:
                                 "effects": {"trail": "on", "glow": "on", "ripple": "on", "squish": "on"},
                             },
                         )
+                tm: dict[str, float] = {}
+                t_lap = time.perf_counter()
+
+                def lap(key: str) -> None:
+                    nonlocal t_lap
+                    now = time.perf_counter()
+                    tm[key] = round((now - t_lap) * 1000, 1)
+                    t_lap = now
+
+                if sb_meta is not None:
+                    tm.update({f"sandbox_{k}": v for k, v in (sb_meta.get("timings_ms") or {}).items() if k in ("total", "pool_handout")})
+                    self._prewarm_sandbox_child(str(sb))
                 prof_name = str(args.get("profile_name") or "").strip()
                 prof_obj = {"mode": "isolated_named", "name": prof_name[:64]} if prof_name else {"mode": "isolated_new"}
                 prep_args: dict[str, Any] = {**route, "allow_launch": True, "profile": prof_obj}
                 bp = self._call_native("browser_prepare", prep_args)
                 if bp.get("isError"):
                     return bp
+                lap("browser_prepare")
                 bst = bp.get("structuredContent") or {}
                 pid = bst.get("prepared_pid")
                 wid = None
-                for _ in range(40):
-                    lw = self._call_native("list_windows", {"sandbox": str(sb)} if sb else {})
+                win_args = {"sandbox": str(sb)} if sb else {}
+                deadline = time.monotonic() + 8.0
+                while wid is None and time.monotonic() < deadline:
+                    lw = self._call_native("list_windows", dict(win_args))
                     for w in (lw.get("structuredContent") or {}).get("windows") or []:
                         if pid and int(w.get("pid") or -1) == int(pid):
                             wid = w.get("window_id")
                             break
-                    if wid:
-                        break
-                    time.sleep(0.08)
+                    if wid is None:
+                        time.sleep(0.01)
+                lap("window")
+                # The CDP target can trail the window by a moment: retry tightly, and navigate the
+                # instant a tab exists instead of after a fixed settle.
+                tid = tab_id = None
                 bs_args: dict[str, Any] = {**route, "pid": pid, "window_id": wid, "snapshot_format": "semantic_v2"}
-                bs = self._call_native("get_browser_state", bs_args)
-                bs_st = bs.get("structuredContent") or {}
-                tid = bs_st.get("target_id")
-                tabs = bs_st.get("tabs") or []
-                tab_id = tabs[0].get("tab_id") if tabs else bs_st.get("tab_id")
                 url = str(args.get("url") or "").strip()
+                deadline = time.monotonic() + 6.0
+                while wid is not None and time.monotonic() < deadline:
+                    bs = self._call_native("get_browser_state", dict(bs_args))
+                    bs_st = bs.get("structuredContent") or {}
+                    tid = bs_st.get("target_id")
+                    tabs = bs_st.get("tabs") or []
+                    tab_id = tabs[0].get("tab_id") if tabs else bs_st.get("tab_id")
+                    if tid and tab_id:
+                        break
+                    time.sleep(0.01)
+                lap("target")
                 if url and tid and tab_id:
                     nav_args: dict[str, Any] = {**route, "target_id": tid, "tab_id": tab_id, "url": url}
                     self._call_native("browser_navigate", nav_args)
-                publish_telemetry_snapshot(self.router)
+                lap("navigate")
+                request_telemetry_publish(self.router)
                 return _text_result(
                     {
                         "ok": bool(tid and tab_id),
@@ -785,6 +947,7 @@ class BridgeServer:
                         "target_id": tid,
                         "tab_id": tab_id,
                         "url": url or "about:blank",
+                        "timings_ms": tm,
                     },
                     is_error=not (tid and tab_id),
                 )
@@ -799,6 +962,7 @@ class BridgeServer:
                     height=int(args.get("height") or 800),
                     show_cursor=bool(args.get("show_cursor", False)),
                 )
+                self._prewarm_sandbox_child(str(args["name"]))
                 return _text_result(res)
 
             if canonical == "cua_sandbox_destroy":
@@ -806,6 +970,7 @@ class BridgeServer:
                 for key in list(self.sandbox_children.keys()):
                     if key[0] == sb:
                         self.sandbox_children.pop(key).close()
+                self.engine.forget_sandbox(sb)
                 return _text_result(destroy_sandbox(sb))
 
             if canonical == "cua_sandbox_focus_workspace":
@@ -852,12 +1017,28 @@ class BridgeServer:
 
             if canonical == "cua_act":
                 supports_rs = ("run_steps" in self.tool_props) if self.tool_props else True
-                summary, img = self.memory.execute_cua_act(
-                    self._call_native,
-                    self.engine.act,
-                    args,
-                    supports_run_steps=supports_rs,
-                )
+                # Bounded machine-wide concurrency: queue for a slot rather than thrash the CPU.
+                try:
+                    with self._act_slots(args) as queued_ms:
+                        summary, img = self.memory.execute_cua_act(
+                            self._call_native,
+                            self.engine.act,
+                            args,
+                            supports_run_steps=supports_rs,
+                        )
+                except GateTimeout as exc:
+                    return _text_result(
+                        {
+                            "status": "busy",
+                            "completed": False,
+                            "reason": f"Too many agents are acting at once ({exc.slots} slots); queued {exc.waited_ms} ms and gave up. Nothing was executed; retry later.",
+                            "queued_ms": exc.waited_ms,
+                            "retryable": True,
+                        },
+                        is_error=True,
+                    )
+                if queued_ms > 50 and isinstance(summary, dict) and isinstance(summary.get("timings"), dict):
+                    summary["timings"]["queued_ms"] = queued_ms
                 return _text_result(summary, extra_content=[img] if img else None)
 
             if canonical == "cua_memory_list":

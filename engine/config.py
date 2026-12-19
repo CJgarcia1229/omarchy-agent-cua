@@ -37,6 +37,21 @@ ENV_VAR_RE = re.compile(r"^[A-Z][A-Z0-9_]{0,63}$")
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "schema_version": 1,
+    "pool": {
+        # Warm pool of pre-booted idle Tier-2 sandboxes (per bridge process). 0 disables it.
+        "size": 1,
+        "idle_timeout_sec": 300.0,  # destroyed after this long unused; pool disarms until next sandbox use
+        "refill_idle_sec": 1.0,  # refill only after the bridge has been idle this long
+        "max_total": 2,  # machine-wide cap on idle pooled sandboxes across all bridge processes
+        "max_cpu_busy": 0.85,  # skip refill while the machine is more than this busy (instantaneous CPU fraction)
+    },
+    "concurrency": {
+        # Cross-process gates; callers queue instead of failing, then get a clean `busy` refusal.
+        "max_active_acts": 8,  # concurrent cua_act loops machine-wide
+        "max_boots": 3,  # concurrent sandbox boots machine-wide
+        "tier1_seats": 2,  # Tier-1 agents share the main desktop's two hardware input seats
+        "queue_timeout_sec": 120.0,
+    },
     "decider": {
         "mode": "hybrid",
         "primary": "auto",  # auto | typesafe-jev | ollama | openai-compat | local-heuristic

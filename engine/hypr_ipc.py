@@ -1,0 +1,105 @@
+"""
+Direct Hyprland IPC client (request socket), replacing per-call `hyprctl` spawns.
+
+One request is one connection: write the command, read until EOF. A round trip
+costs well under a millisecond, where spawning `hyprctl` costs 4-16 ms of fork,
+exec and dynamic linking. Used for window polling, dispatching launches and
+sandbox bring-up, for both the main compositor and nested sandbox compositors.
+
+Everything here is best effort: callers fall back to `hyprctl` when the socket
+is unreachable (`HyprIPCError`).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import socket
+import time
+from pathlib import Path
+from typing import Any
+
+
+class HyprIPCError(RuntimeError):
+    """`sent` is True when the command may already have reached the compositor (so it may have run)."""
+
+    sent: bool = False
+
+
+def socket_path(runtime_dir: str | os.PathLike[str], signature: str) -> str:
+    return str(Path(runtime_dir) / "hypr" / str(signature) / ".socket.sock")
+
+
+def main_socket_path(env: dict[str, str] | None = None) -> str:
+    e = env if env is not None else os.environ
+    rt = e.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    sig = e.get("HYPRLAND_INSTANCE_SIGNATURE") or ""
+    if not sig:
+        raise HyprIPCError("HYPRLAND_INSTANCE_SIGNATURE is not set")
+    return socket_path(rt, sig)
+
+
+def sandbox_socket_path(meta: dict[str, Any]) -> str:
+    return socket_path(meta["runtime_dir"], meta["hypr_sig"])
+
+
+def request(path: str, command: str, timeout: float = 3.0) -> str:
+    """Send one raw IPC command and return the full reply text."""
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sent = False
+    try:
+        s.settimeout(timeout)
+        s.connect(path)
+        s.sendall(command.encode("utf-8"))
+        sent = True
+        chunks: list[bytes] = []
+        while True:
+            data = s.recv(262144)
+            if not data:
+                break
+            chunks.append(data)
+        return b"".join(chunks).decode("utf-8", errors="replace")
+    except OSError as exc:
+        err = HyprIPCError(f"hypr ipc {command.split(' ', 1)[0]} failed: {exc}")
+        err.sent = sent
+        raise err from exc
+    finally:
+        s.close()
+
+
+def request_json(path: str, what: str, timeout: float = 3.0) -> Any:
+    """`j/<what>` query, e.g. `clients` or `monitors`."""
+    text = request(path, f"j/{what}", timeout)
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise HyprIPCError(f"hypr ipc {what}: bad JSON ({text[:80]!r})") from exc
+
+
+def dispatch(path: str, lua_dispatcher: str, timeout: float = 3.0) -> str:
+    """Run a Lua dispatcher expression such as `hl.dsp.exec_cmd("exec foo")`."""
+    out = request(path, f"dispatch {lua_dispatcher}", timeout).strip()
+    if out != "ok":
+        raise HyprIPCError(f"hypr ipc dispatch rejected: {out[:160]}")
+    return out
+
+
+def eval_lua(path: str, code: str, timeout: float = 3.0) -> str:
+    out = request(path, f"eval {code}", timeout).strip()
+    if out != "ok":
+        raise HyprIPCError(f"hypr ipc eval rejected: {out[:160]}")
+    return out
+
+
+def wait_ready(path: str, deadline_s: float, interval_s: float = 0.004) -> bool:
+    """Wait until the request socket accepts connections and answers a query."""
+    end = time.monotonic() + deadline_s
+    while time.monotonic() < end:
+        if os.path.exists(path):
+            try:
+                if request(path, "version", timeout=1.0):
+                    return True
+            except HyprIPCError:
+                pass
+        time.sleep(interval_s)
+    return False
