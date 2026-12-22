@@ -1,0 +1,665 @@
+{
+ "about": "tests/agent/run.py: headless Claude Code (sonnet) with one MCP server, one goal per task (tests/agent/tasks.py), result file checked by a script. One machine (i7-9700F, 8 cores), shared with other work; load is the 1-minute average when the round started. Cost is Claude Code's own figure at API prices. Rounds are in the order they were run. Left out: three rounds that hit the account's usage limit before doing anything, and rounds made before agent-desk 359e3d6.",
+ "rounds": [
+  {
+   "round": "old-A",
+   "tool": "1.x",
+   "version": null,
+   "load_at_start": "14 to 19",
+   "runs": [
+    {
+     "task": "freecad",
+     "model": "sonnet",
+     "pass": true,
+     "check": "size [10.0, 20.0, 40.0], volume 7717 (want 7717)",
+     "seconds": 145.0,
+     "calls": 92,
+     "tool_seconds": 20.1,
+     "turns": 93,
+     "input_tokens": 4630283,
+     "output_tokens": 15703,
+     "cost_usd": 0.96
+    },
+    {
+     "task": "audacity",
+     "model": "sonnet",
+     "pass": true,
+     "check": "3.00s at 440 Hz",
+     "seconds": 49.2,
+     "calls": 33,
+     "tool_seconds": 6.0,
+     "turns": 34,
+     "input_tokens": 1392957,
+     "output_tokens": 4971,
+     "cost_usd": 0.32
+    },
+    {
+     "task": "blender",
+     "model": "sonnet",
+     "pass": true,
+     "check": "PNG (640, 360)",
+     "seconds": 84.7,
+     "calls": 41,
+     "tool_seconds": 52.6,
+     "turns": 42,
+     "input_tokens": 1833746,
+     "output_tokens": 6982,
+     "cost_usd": 0.448
+    },
+    {
+     "task": "webqa",
+     "model": "sonnet",
+     "pass": true,
+     "check": "named the planted bug",
+     "seconds": 68.6,
+     "calls": 39,
+     "tool_seconds": 11.7,
+     "turns": 40,
+     "input_tokens": 1368493,
+     "output_tokens": 9525,
+     "cost_usd": 0.462
+    }
+   ]
+  },
+  {
+   "round": "old-B",
+   "tool": "1.x",
+   "version": null,
+   "load_at_start": 21,
+   "runs": [
+    {
+     "task": "freecad",
+     "model": "sonnet",
+     "pass": true,
+     "check": "size [10.0, 20.0, 40.0], volume 7717 (want 7717)",
+     "seconds": 162.1,
+     "calls": 95,
+     "tool_seconds": 21.1,
+     "turns": 96,
+     "input_tokens": 4094318,
+     "output_tokens": 15245,
+     "cost_usd": 0.898
+    },
+    {
+     "task": "audacity",
+     "model": "sonnet",
+     "pass": true,
+     "check": "3.00s at 440 Hz",
+     "seconds": 209.8,
+     "calls": 93,
+     "tool_seconds": 89.4,
+     "turns": 94,
+     "input_tokens": 4478027,
+     "output_tokens": 15948,
+     "cost_usd": 0.932
+    },
+    {
+     "task": "blender",
+     "model": "sonnet",
+     "pass": true,
+     "check": "PNG (640, 360)",
+     "seconds": 134.3,
+     "calls": 43,
+     "tool_seconds": 49.1,
+     "turns": 44,
+     "input_tokens": 2649921,
+     "output_tokens": 7704,
+     "cost_usd": 0.534
+    },
+    {
+     "task": "webqa",
+     "model": "sonnet",
+     "pass": true,
+     "check": "named the planted bug",
+     "seconds": 82.9,
+     "calls": 38,
+     "tool_seconds": 22.1,
+     "turns": 39,
+     "input_tokens": 1389309,
+     "output_tokens": 9290,
+     "cost_usd": 0.452
+    }
+   ]
+  },
+  {
+   "round": "rec",
+   "tool": "agent-desk",
+   "version": "359e3d6",
+   "load_at_start": 41.58,
+   "runs": [
+    {
+     "task": "freecad",
+     "model": "sonnet",
+     "pass": true,
+     "check": "size [10.0, 20.0, 40.0], volume 7720 (want 7717)",
+     "seconds": 179.1,
+     "calls": 25,
+     "tool_seconds": 123.3,
+     "turns": 26,
+     "input_tokens": 750301,
+     "output_tokens": 3885,
+     "cost_usd": 0.302
+    },
+    {
+     "task": "blender",
+     "model": "sonnet",
+     "pass": true,
+     "check": "PNG (640, 360)",
+     "seconds": 77.1,
+     "calls": 10,
+     "tool_seconds": 56.2,
+     "turns": 11,
+     "input_tokens": 121150,
+     "output_tokens": 1487,
+     "cost_usd": 0.084
+    },
+    {
+     "task": "audacity",
+     "model": "sonnet",
+     "pass": true,
+     "check": "3.00s at 440 Hz",
+     "seconds": 75.4,
+     "calls": 10,
+     "tool_seconds": 49.3,
+     "turns": 11,
+     "input_tokens": 144812,
+     "output_tokens": 1352,
+     "cost_usd": 0.095
+    },
+    {
+     "task": "webqa",
+     "model": "sonnet",
+     "pass": true,
+     "check": "named the planted bug",
+     "seconds": 70.4,
+     "calls": 11,
+     "tool_seconds": 50.7,
+     "turns": 12,
+     "input_tokens": 149962,
+     "output_tokens": 1593,
+     "cost_usd": 0.109
+    }
+   ]
+  },
+  {
+   "round": "desk-1",
+   "tool": "agent-desk",
+   "version": "359e3d6",
+   "load_at_start": 38.17,
+   "runs": [
+    {
+     "task": "freecad",
+     "model": "sonnet",
+     "pass": true,
+     "check": "size [10.0, 20.0, 40.0], volume 7720 (want 7717)",
+     "seconds": 100.5,
+     "calls": 14,
+     "tool_seconds": 69.8,
+     "turns": 15,
+     "input_tokens": 248119,
+     "output_tokens": 2466,
+     "cost_usd": 0.143
+    },
+    {
+     "task": "audacity",
+     "model": "sonnet",
+     "pass": true,
+     "check": "3.00s at 440 Hz",
+     "seconds": 81.2,
+     "calls": 9,
+     "tool_seconds": 63.4,
+     "turns": 10,
+     "input_tokens": 125375,
+     "output_tokens": 1601,
+     "cost_usd": 0.091
+    },
+    {
+     "task": "blender",
+     "model": "sonnet",
+     "pass": true,
+     "check": "PNG (640, 360)",
+     "seconds": 46.8,
+     "calls": 8,
+     "tool_seconds": 29.0,
+     "turns": 9,
+     "input_tokens": 105576,
+     "output_tokens": 1300,
+     "cost_usd": 0.08
+    },
+    {
+     "task": "webqa",
+     "model": "sonnet",
+     "pass": true,
+     "check": "named the planted bug",
+     "seconds": 59.9,
+     "calls": 10,
+     "tool_seconds": 46.4,
+     "turns": 11,
+     "input_tokens": 113539,
+     "output_tokens": 1520,
+     "cost_usd": 0.099
+    }
+   ]
+  },
+  {
+   "round": "idle-1",
+   "tool": "agent-desk",
+   "version": "359e3d6",
+   "load_at_start": 4.4,
+   "runs": [
+    {
+     "task": "freecad",
+     "model": "sonnet",
+     "pass": true,
+     "check": "size [10.0, 20.0, 40.0], volume 7720 (want 7717)",
+     "seconds": 154.1,
+     "calls": 19,
+     "tool_seconds": 113.4,
+     "turns": 20,
+     "input_tokens": 411251,
+     "output_tokens": 3210,
+     "cost_usd": 0.198
+    },
+    {
+     "task": "audacity",
+     "model": "sonnet",
+     "pass": true,
+     "check": "3.00s at 440 Hz",
+     "seconds": 46.3,
+     "calls": 8,
+     "tool_seconds": 29.8,
+     "turns": 9,
+     "input_tokens": 102972,
+     "output_tokens": 1290,
+     "cost_usd": 0.083
+    },
+    {
+     "task": "blender",
+     "model": "sonnet",
+     "pass": true,
+     "check": "PNG (640, 360)",
+     "seconds": 51.6,
+     "calls": 6,
+     "tool_seconds": 35.1,
+     "turns": 7,
+     "input_tokens": 72324,
+     "output_tokens": 1045,
+     "cost_usd": 0.067
+    },
+    {
+     "task": "webqa",
+     "model": "sonnet",
+     "pass": true,
+     "check": "named the planted bug",
+     "seconds": 110.9,
+     "calls": 12,
+     "tool_seconds": 82.1,
+     "turns": 13,
+     "input_tokens": 192597,
+     "output_tokens": 1784,
+     "cost_usd": 0.122
+    }
+   ]
+  },
+  {
+   "round": "idle-2",
+   "tool": "agent-desk",
+   "version": "359e3d6",
+   "load_at_start": 31.79,
+   "runs": [
+    {
+     "task": "freecad",
+     "model": "sonnet",
+     "pass": true,
+     "check": "size [10.0, 20.0, 40.0], volume 7720 (want 7717)",
+     "seconds": 85.9,
+     "calls": 16,
+     "tool_seconds": 53.1,
+     "turns": 17,
+     "input_tokens": 307984,
+     "output_tokens": 2682,
+     "cost_usd": 0.169
+    },
+    {
+     "task": "audacity",
+     "model": "sonnet",
+     "pass": true,
+     "check": "3.00s at 440 Hz",
+     "seconds": 61.7,
+     "calls": 11,
+     "tool_seconds": 41.1,
+     "turns": 12,
+     "input_tokens": 164789,
+     "output_tokens": 1437,
+     "cost_usd": 0.099
+    },
+    {
+     "task": "blender",
+     "model": "sonnet",
+     "pass": true,
+     "check": "PNG (640, 360)",
+     "seconds": 35.4,
+     "calls": 10,
+     "tool_seconds": 19.1,
+     "turns": 11,
+     "input_tokens": 120977,
+     "output_tokens": 1363,
+     "cost_usd": 0.083
+    },
+    {
+     "task": "webqa",
+     "model": "sonnet",
+     "pass": true,
+     "check": "named the planted bug",
+     "seconds": 39.5,
+     "calls": 10,
+     "tool_seconds": 23.7,
+     "turns": 11,
+     "input_tokens": 129662,
+     "output_tokens": 1563,
+     "cost_usd": 0.101
+    }
+   ]
+  },
+  {
+   "round": "legacy-2",
+   "tool": "1.x",
+   "version": null,
+   "load_at_start": 15.06,
+   "runs": [
+    {
+     "task": "freecad",
+     "model": "sonnet",
+     "pass": true,
+     "check": "size [10.0, 20.0, 40.0], volume 7717 (want 7717)",
+     "seconds": 101.7,
+     "calls": 55,
+     "tool_seconds": 37.9,
+     "turns": 56,
+     "input_tokens": 3010608,
+     "output_tokens": 9847,
+     "cost_usd": 0.905
+    },
+    {
+     "task": "audacity",
+     "model": "sonnet",
+     "pass": true,
+     "check": "3.00s at 440 Hz",
+     "seconds": 67.8,
+     "calls": 45,
+     "tool_seconds": 16.4,
+     "turns": 46,
+     "input_tokens": 2066317,
+     "output_tokens": 6701,
+     "cost_usd": 0.712
+    },
+    {
+     "task": "blender",
+     "model": "sonnet",
+     "pass": true,
+     "check": "PNG (640, 360)",
+     "seconds": 91.3,
+     "calls": 51,
+     "tool_seconds": 40.7,
+     "turns": 52,
+     "input_tokens": 2519825,
+     "output_tokens": 9281,
+     "cost_usd": 0.567
+    },
+    {
+     "task": "webqa",
+     "model": "sonnet",
+     "pass": true,
+     "check": "named the planted bug",
+     "seconds": 62.1,
+     "calls": 36,
+     "tool_seconds": 11.6,
+     "turns": 37,
+     "input_tokens": 1365286,
+     "output_tokens": 8840,
+     "cost_usd": 0.434
+    }
+   ]
+  },
+  {
+   "round": "final-1",
+   "tool": "agent-desk",
+   "version": "b4bcb2e",
+   "load_at_start": 7.69,
+   "runs": [
+    {
+     "task": "freecad",
+     "model": "sonnet",
+     "pass": true,
+     "check": "size [10.0, 20.0, 40.0], volume 7720 (want 7717)",
+     "seconds": 69.2,
+     "calls": 15,
+     "tool_seconds": 37.4,
+     "turns": 16,
+     "input_tokens": 279639,
+     "output_tokens": 3026,
+     "cost_usd": 0.169
+    },
+    {
+     "task": "audacity",
+     "model": "sonnet",
+     "pass": true,
+     "check": "3.00s at 440 Hz",
+     "seconds": 33.6,
+     "calls": 10,
+     "tool_seconds": 16.5,
+     "turns": 11,
+     "input_tokens": 141734,
+     "output_tokens": 1263,
+     "cost_usd": 0.097
+    },
+    {
+     "task": "blender",
+     "model": "sonnet",
+     "pass": true,
+     "check": "PNG (640, 360)",
+     "seconds": 28.9,
+     "calls": 8,
+     "tool_seconds": 13.9,
+     "turns": 9,
+     "input_tokens": 104872,
+     "output_tokens": 1176,
+     "cost_usd": 0.078
+    },
+    {
+     "task": "webqa",
+     "model": "sonnet",
+     "pass": true,
+     "check": "named the planted bug",
+     "seconds": 35.2,
+     "calls": 10,
+     "tool_seconds": 23.2,
+     "turns": 11,
+     "input_tokens": 116749,
+     "output_tokens": 1567,
+     "cost_usd": 0.1
+    }
+   ]
+  },
+  {
+   "round": "final-2",
+   "tool": "agent-desk",
+   "version": "b4bcb2e",
+   "load_at_start": 4.96,
+   "runs": [
+    {
+     "task": "freecad",
+     "model": "sonnet",
+     "pass": true,
+     "check": "size [10.0, 20.0, 40.0], volume 7720 (want 7717)",
+     "seconds": 68.8,
+     "calls": 17,
+     "tool_seconds": 36.3,
+     "turns": 18,
+     "input_tokens": 341602,
+     "output_tokens": 2941,
+     "cost_usd": 0.176
+    },
+    {
+     "task": "audacity",
+     "model": "sonnet",
+     "pass": true,
+     "check": "3.00s at 440 Hz",
+     "seconds": 35.8,
+     "calls": 12,
+     "tool_seconds": 16.1,
+     "turns": 13,
+     "input_tokens": 163219,
+     "output_tokens": 1637,
+     "cost_usd": 0.101
+    },
+    {
+     "task": "blender",
+     "model": "sonnet",
+     "pass": true,
+     "check": "PNG (640, 360)",
+     "seconds": 37.3,
+     "calls": 10,
+     "tool_seconds": 18.0,
+     "turns": 11,
+     "input_tokens": 146221,
+     "output_tokens": 1567,
+     "cost_usd": 0.098
+    },
+    {
+     "task": "webqa",
+     "model": "sonnet",
+     "pass": true,
+     "check": "named the planted bug",
+     "seconds": 32.7,
+     "calls": 11,
+     "tool_seconds": 18.3,
+     "turns": 12,
+     "input_tokens": 135551,
+     "output_tokens": 1582,
+     "cost_usd": 0.108
+    }
+   ]
+  },
+  {
+   "round": "legacy-3",
+   "tool": "1.x",
+   "version": null,
+   "load_at_start": 12.49,
+   "runs": [
+    {
+     "task": "freecad",
+     "model": "sonnet",
+     "pass": true,
+     "check": "size [10.0, 20.0, 40.0], volume 7717 (want 7717)",
+     "seconds": 117.7,
+     "calls": 54,
+     "tool_seconds": 32.4,
+     "turns": 55,
+     "input_tokens": 3765613,
+     "output_tokens": 11841,
+     "cost_usd": 0.8
+    },
+    {
+     "task": "audacity",
+     "model": "sonnet",
+     "pass": true,
+     "check": "3.00s at 440 Hz",
+     "seconds": 275.5,
+     "calls": 115,
+     "tool_seconds": 281.3,
+     "turns": 116,
+     "input_tokens": 5949263,
+     "output_tokens": 17464,
+     "cost_usd": 1.109
+    },
+    {
+     "task": "blender",
+     "model": "sonnet",
+     "pass": true,
+     "check": "PNG (640, 360)",
+     "seconds": 136.2,
+     "calls": 40,
+     "tool_seconds": 96.1,
+     "turns": 41,
+     "input_tokens": 2569158,
+     "output_tokens": 8870,
+     "cost_usd": 0.5
+    },
+    {
+     "task": "webqa",
+     "model": "sonnet",
+     "pass": true,
+     "check": "named the planted bug",
+     "seconds": 57.9,
+     "calls": 37,
+     "tool_seconds": 5.7,
+     "turns": 38,
+     "input_tokens": 1260208,
+     "output_tokens": 8815,
+     "cost_usd": 0.421
+    }
+   ]
+  },
+  {
+   "round": "final-3",
+   "tool": "agent-desk",
+   "version": "b4bcb2e",
+   "load_at_start": 8.39,
+   "runs": [
+    {
+     "task": "freecad",
+     "model": "sonnet",
+     "pass": true,
+     "check": "size [10.0, 20.0, 40.0], volume 7720 (want 7717)",
+     "seconds": 70.9,
+     "calls": 20,
+     "tool_seconds": 36.4,
+     "turns": 21,
+     "input_tokens": 395823,
+     "output_tokens": 3384,
+     "cost_usd": 0.199
+    },
+    {
+     "task": "audacity",
+     "model": "sonnet",
+     "pass": true,
+     "check": "3.00s at 440 Hz",
+     "seconds": 32.0,
+     "calls": 10,
+     "tool_seconds": 14.6,
+     "turns": 11,
+     "input_tokens": 141557,
+     "output_tokens": 1355,
+     "cost_usd": 0.089
+    },
+    {
+     "task": "blender",
+     "model": "sonnet",
+     "pass": true,
+     "check": "PNG (640, 360)",
+     "seconds": 27.0,
+     "calls": 7,
+     "tool_seconds": 13.0,
+     "turns": 8,
+     "input_tokens": 87652,
+     "output_tokens": 1196,
+     "cost_usd": 0.071
+    },
+    {
+     "task": "webqa",
+     "model": "sonnet",
+     "pass": true,
+     "check": "named the planted bug",
+     "seconds": 36.3,
+     "calls": 11,
+     "tool_seconds": 19.3,
+     "turns": 12,
+     "input_tokens": 150368,
+     "output_tokens": 1620,
+     "cost_usd": 0.109
+    }
+   ]
+  }
+ ]
+}

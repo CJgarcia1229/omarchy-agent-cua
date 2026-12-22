@@ -11,6 +11,9 @@ description: >
   on screen instead of asking the user to click manually.
 ---
 
+> This skill belongs to the older, driver-based version (see docs/LEGACY.md). Agent Desk needs no skill: its four tools
+> explain themselves.
+
 # Isolated Multi-Agent Computer Use on Omarchy
 
 Use the `cua-driver` MCP server (`omarchy-cua-mcp`) to run autonomous GUI workflows

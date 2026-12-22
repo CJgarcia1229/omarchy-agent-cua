@@ -1,5 +1,7 @@
 # Benchmarks and verification
 
+> Agent Desk's own results are in the [README](../README.md#results) and [benchmarks/agent_gui.json](../benchmarks/agent_gui.json). Everything below measures the older, driver-based version ([LEGACY.md](LEGACY.md)).
+
 Every number in the README and in this file comes from a JSON file in [benchmarks/](../benchmarks/). All runs were made on **2026-12-18** on one machine. The machine was shared with other work during the runs (load average roughly 10 to 22 during the final scaling run), so absolute times are noisy and **speed-ups are indicative, not guaranteed.** Failed runs are kept in every median, range and pass rate. Sample sizes are small: n=5 per end-to-end row, a single pass for the decider set.
 
 ## Test environment

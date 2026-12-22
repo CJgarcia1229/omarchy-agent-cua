@@ -6,7 +6,7 @@ it is the agent's own tool calls from the same run's log, on the same clock.
   AGENT_DESK_RECORD=/tmp/rec tests/agent/run.py freecad --logs /tmp/rec
   scripts/demo/make_demo.py spec.json assets/demo.mp4
 
-spec.json: {"title": "...", "sub": "...", "end": ["...", ...], "runs": [{"clip", "log", "goal", "result", "seconds"}]}
+spec.json: {"title": "...", "sub": "...", "end": ["...", ...], "runs": [{"clip", "log", "goal", "result", "seconds", "from"?, "until"?}]}
 `seconds` is the time on screen; the speed-up needed for it is worked out and shown.
 """
 
@@ -113,9 +113,10 @@ def main() -> None:
     for run in spec["runs"]:
         calls, _ = load(run)
         dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", run["clip"]], capture_output=True, text=True).stdout)
-        dur = min(dur, run.get("until", dur))
+        skip = run.get("from", 0.0)  # the desk is black until the app's first window
+        dur = min(dur, run.get("until", dur)) - skip
         speed = max(1.0, dur / run["seconds"])
-        dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", run["clip"], "-t", str(dur), "-vf", f"setpts=PTS/{speed},fps={FPS},scale={CW}:{CH}:flags=lanczos", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
+        dec = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", str(skip), "-i", run["clip"], "-t", str(dur), "-vf", f"setpts=PTS/{speed},fps={FPS},scale={CW}:{CH}:flags=lanczos", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
         n, frame = 0, None
         total = int(dur / speed * FPS)
         hold = int(1.6 * FPS)
@@ -131,7 +132,7 @@ def main() -> None:
                 frame = Image.frombytes("RGB", (CW, CH), raw)
             if frame is None:
                 break
-            t = min(n, total) / FPS * speed
+            t = skip + min(n, total) / FPS * speed
             im = base.copy()
             d = ImageDraw.Draw(im)
             im.paste(frame, (CX, CY))

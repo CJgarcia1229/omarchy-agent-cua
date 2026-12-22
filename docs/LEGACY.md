@@ -8,9 +8,9 @@ Normally a desktop-driving agent fights you for the screen: windows pop up on yo
 
 ![Agent CUA in action: isolated multi-app demo](../assets/demo-preview.gif)
 
-[![Each agent gets its own cursor; click to play the demo video](../assets/demo-poster.png)](../assets/demo.mp4)
+[![Each agent gets its own cursor; click to play the demo video](../assets/demo-legacy-poster.png)](../assets/demo-legacy.mp4)
 
-> **Demo video:** [assets/demo.mp4](../assets/demo.mp4) (47 s, no sound, 1280x720). Every app segment is a real recording of a real app: a Chrome smoke test of a local web app, FreeCAD (box with a hole to STL), Blender (render to PNG) and three apps at once. Sped-up parts are labelled on screen (4x, 3x), the cut parts are marked, and the result shown for each is the one read back from the app's own output or log. The numbers on the proof card come from [benchmarks/](../benchmarks/) (see [docs/EXAMPLES.md](EXAMPLES.md) for every on-screen claim and its source). The opening "desktop hijacked" shot and the "your coding session is untouched" shot use a staged coding terminal next to real sandboxed apps.
+> **Demo video:** [assets/demo-legacy.mp4](../assets/demo-legacy.mp4) (47 s, no sound, 1280x720). Every app segment is a real recording of a real app: a Chrome smoke test of a local web app, FreeCAD (box with a hole to STL), Blender (render to PNG) and three apps at once. Sped-up parts are labelled on screen (4x, 3x), the cut parts are marked, and the result shown for each is the one read back from the app's own output or log. The numbers on the proof card come from [benchmarks/](../benchmarks/) (see [docs/EXAMPLES.md](EXAMPLES.md) for every on-screen claim and its source). The opening "desktop hijacked" shot and the "your coding session is untouched" shot use a staged coding terminal next to real sandboxed apps.
 
 This is an early, solo-developer project. It is independent and unofficial (see [Credits](#credits-and-disclaimer)).
 
@@ -308,7 +308,7 @@ python3 tests/verify_capabilities.py --idle-seconds 60
 
 ## Security and privacy
 
-See [SECURITY.md](SECURITY.md). In short: foreground takeover is blocked on the main desktop; API keys are never written to config or telemetry and key files must be mode `0600`, owned by you and not symlinks; remote endpoints must be `https://` (or loopback `http://`); the plugin UI renders plain text only and its helper takes a strict allowlist of commands.
+See [SECURITY.md](../SECURITY.md). In short: foreground takeover is blocked on the main desktop; API keys are never written to config or telemetry and key files must be mode `0600`, owned by you and not symlinks; remote endpoints must be `https://` (or loopback `http://`); the plugin UI renders plain text only and its helper takes a strict allowlist of commands.
 
 ---
 
@@ -323,4 +323,4 @@ See [SECURITY.md](SECURITY.md). In short: foreground takeover is blocked on the 
 
 ## License
 
-[MIT](LICENSE)
+[MIT](../LICENSE)

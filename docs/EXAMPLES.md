@@ -68,7 +68,7 @@ inside `cua_file_dialog`. The JSON key is still called `steps_needing_fallback`.
 - **Fallbacks:** 46 native input calls (median of 3 runs). This example is mostly a native-input background and concurrency demo, not a plain-language GUI demo: in the run logged on 2026-12-19, `cua_act` escalated on the calculator sum, on the note and on Audacity's Generate menu, and only dismissed one first-run dialog. The calculator keypad glyphs are not read by OCR, so every key is a pixel click; Audacity's menus and fields and the omawrite editor and Save icon are pixel clicks and typing; the save itself goes through `cua_file_dialog`. The native path now runs only when `cua_act` did not return `completed` (and replaces, never appends to, text it may have typed), and every pass is judged on the files and the calculator display, not on `cua_act`'s report.
 - **Non-disruption:** in the earlier 5-pass concurrent trial a watcher sampled the real desktop (`hyprctl` active window, monitors, clients) about every 100 ms (381 to 458 samples per pass) and recorded 0 violations: no change to the active window and no agent window on a visible workspace. A positive control with changed class filters did flag real windows, so the detector works. One real leak happened during development, when the GTK portal file chooser opened on the real desktop; it was fixed by pointing the activation environment at the sandbox and was not seen again. That fix has only been exercised by this example. This trial figure is not in `benchmarks/*.json`.
 
-## On-screen claims in `assets/demo.mp4` and where they come from
+## On-screen claims in `assets/demo-legacy.mp4` and where they come from
 
 | On screen | Source |
 |---|---|

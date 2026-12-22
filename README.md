@@ -63,7 +63,7 @@ Input arrives as real pointer and key events from the desk's own compositor, and
 
 Small models misclick and OCR misreads, so both are kept away from guessing:
 
-- **Each line is read against its own background.** Selected rows, highlighted menu items, dark themes and coloured buttons read as well as black on white. On 300 labels in 12 styles that were not used for tuning, 296 can be clicked by their text ([`tests/labels.py`](tests/labels.py), images included).
+- **Each line is read against its own background.** Selected rows, highlighted menu items, dark themes and coloured buttons read as well as black on white. On 300 labels in 12 styles that were never used for tuning, 278 (93%) can be clicked by their text and none led to a wrong click ([`tests/labels.py`](tests/labels.py), images included). For the rest the agent uses the position it sees in the screenshot.
 - **`copy` returns exact text.** For a serial number or a price the agent selects and copies it through the desk's own clipboard, so `0O1lI` comes back as `0O1lI`. Your clipboard is not involved.
 
 ### When it is unsure, it stops
@@ -85,13 +85,30 @@ Text has to match a whole label, so "Save" does not click "Save As", and a seria
 ## Watch it work
 
 ```bash
-agent-desk watch                  # live, read-only view of every desk in your browser
+agent-desk watch                  # live, read-only view of every desk in your browser, with the pointer and clicks drawn in
 agent-desk record main-1a2b out.mp4
 agent-desk list
 agent-desk stop                   # close everything
 ```
 
-<!-- RESULTS -->
+## Results
+
+A headless Claude Code session (Sonnet) got one goal in plain words and one MCP server, nothing else. A script then checked the file it produced. Median of 3 rounds with Agent Desk and of 4 with version 1.x of this project, a 92-tool bridge that drove apps through accessibility data:
+
+| Goal | Time | Tool calls | Cost at API prices |
+|---|---|---|---|
+| FreeCAD: model a box with a hole, export an STL | **69 s** (was 131) | **17** (was 74) | **$0.18** (was $0.90) |
+| Blender: render at 640x360, save a PNG | **29 s** (was 113) | **8** (was 42) | **$0.08** (was $0.52) |
+| Audacity: make a 3 s 440 Hz tone, export a WAV | **34 s** (was 139) | **10** (was 69) | **$0.10** (was $0.82) |
+| Chrome: smoke-test a sample web app with one planted bug, name the bug | **35 s** (was 65) | **11** (was 38) | **$0.11** (was $0.44) |
+
+What to keep in mind:
+
+- Both versions finished every task, so this shows speed and cost, not a better success rate. These are four short tasks and a handful of runs.
+- One 8-core PC that was also doing other work. The new rounds started at a load of 5 to 8, the old ones at 12 to 21, which favours the new version a little. An almost identical build tested at a load of 4 to 42 also passed all 16 runs but took up to 179 s for FreeCAD.
+- It has not been compared with other computer-use tools.
+
+Every run is in [`benchmarks/agent_gui.json`](benchmarks/agent_gui.json), and you can repeat them with [`tests/agent/run.py`](tests/agent/run.py).
 
 ## Limits
 
