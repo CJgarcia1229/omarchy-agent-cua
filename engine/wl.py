@@ -6,13 +6,15 @@ the compositor's own seat, exactly like a physical mouse and keyboard plugged in
 on the sandbox's screen: popup menus, combo lists, icon toolbars, OpenGL canvases, X11 windows. No accessibility tree,
 window id, focus grab or element token is involved.
 
-Safety: `WaylandDesk` only opens a socket below the sandbox runtime root. The user's own compositor lives in
-/run/user/<uid>/ and is refused, so nothing here can move the real cursor or type into a real window.
+Safety: `WaylandDesk` only opens a socket below the desk's runtime folder, and before sending anything it asks the
+kernel who answered: the other end must be a process this desk's keeper started. The user's own compositor fails both
+checks, so nothing here can move the real cursor or type into a real window.
 """
 
 from __future__ import annotations
 
 import array
+import contextlib
 import ctypes
 import ctypes.util
 import mmap
@@ -23,7 +25,9 @@ import struct
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
+
+from .keeper import stat_of
 
 BTN = {"left": 0x110, "right": 0x111, "middle": 0x112}
 MODS = {"shift": (42, 1), "ctrl": (29, 4), "control": (29, 4), "alt": (56, 8), "super": (125, 64), "meta": (125, 64), "win": (125, 64), "cmd": (125, 64)}
@@ -49,6 +53,42 @@ _SPARE = list(range(183, 195)) + list(range(195, 206)) + list(range(231, 240))
 
 class WaylandError(RuntimeError):
     pass
+
+
+def parse_key(combo: str) -> tuple[tuple[str, ...], int | None]:
+    """`ctrl+shift+s` -> (modifiers, key code). The code is None for a modifier pressed on its own."""
+    raw = combo.strip()
+    if not raw:
+        raise ValueError("empty key")
+    parts = [p for p in raw.replace("++", "+plus").split("+") if p] if raw != "+" else ["plus"]
+    *mods, last = parts
+    mods = [m.lower() for m in mods]
+    bad = [m for m in mods if m not in MODS]
+    if bad:
+        raise ValueError(f"unknown modifier {bad[0]!r} in {combo!r}")
+    low = last.lower()
+    if low in MODS and not mods:
+        return (low,), None
+    if low in KEYS:
+        code, shift = KEYS[low], low == "plus"
+    elif len(last) == 1 and last in CHARS:
+        code, shift = CHARS[last if not mods or not last.isalpha() else low]
+    else:
+        raise ValueError(f"unknown key {last!r} in {combo!r}")
+    if shift and "shift" not in mods:
+        mods.append("shift")
+    return tuple(mods), code
+
+
+def _descends(pid: int, ancestor: int) -> bool:
+    for _ in range(64):
+        if pid == ancestor:
+            return True
+        st = stat_of(pid)
+        if not st or st[0] <= 1:
+            return False
+        pid = st[0]
+    return False
 
 
 def _pad(n: int) -> int:
@@ -116,16 +156,29 @@ class Frame:
 
 
 class WaylandDesk:
-    def __init__(self, socket_path: str | Path, *, allowed_root: str | Path, input: bool = True):
+    def __init__(self, socket_path: str | Path, *, allowed_root: str | Path, keeper: int, input: bool = True):
         real, root = Path(socket_path).resolve(), Path(allowed_root).resolve()
         if root == Path("/") or root == Path(f"/run/user/{os.getuid()}") or root not in real.parents:
             raise WaylandError(f"refusing to open {real}: not inside the sandbox runtime directory")
         self._lock = threading.RLock()
         self._s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self._s.settimeout(5)
-        self._s.connect(str(real))
+        self.broken = False
+        try:
+            self._s.connect(str(real))
+            pid = struct.unpack("3i", self._s.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
+            if not _descends(pid, keeper):
+                raise WaylandError(f"refusing to use {real}: process {pid} behind it does not belong to this desk")
+            self._setup(input)
+        except BaseException:
+            self.close()
+            raise
+
+    def _setup(self, input: bool) -> None:
         self._buf = b""
         self._next = 2
+        self._free: list[int] = []
+        self._down: list[tuple[str, int]] = []  # keys and buttons currently held
         self._on: dict[int, Callable[[int, bytes], None]] = {1: self._display_event}
         self._globals: dict[str, tuple[int, int]] = {}
         self._shm_cache: tuple[tuple[int, int, int, int], mmap.mmap, int] | None = None
@@ -144,6 +197,8 @@ class WaylandDesk:
         self._seat = self._bind("wl_seat", 1)
         self._output = self._bind("wl_output", 1, self._output_event)
         self._shm = self._bind("wl_shm", 1)
+        if self._globals["zwlr_screencopy_manager_v1"][1] < 3:
+            raise WaylandError("compositor is too old: screen capture protocol version 3 is needed")
         self._copy = self._bind("zwlr_screencopy_manager_v1", 3)
         if not input:
             self._roundtrip()
@@ -158,28 +213,49 @@ class WaylandDesk:
 
     # -- wire ---------------------------------------------------------------------------------------------------
     def _new(self, handler: Callable[[int, bytes], None] | None = None) -> int:
-        i = self._next
-        self._next += 1
+        i = self._free.pop() if self._free else self._next
+        self._next += i == self._next
         self._on[i] = handler or (lambda _o, _b: None)
         return i
 
+    def _break(self) -> None:
+        """The stream can no longer be trusted. Hanging up also removes this client's virtual mouse and keyboard."""
+        self.broken = True
+        self.close()
+
     def _send(self, obj: int, op: int, body: bytes = b"", fd: int | None = None) -> None:
+        if self.broken:
+            raise WaylandError("the connection to the desk was lost")
         msg = struct.pack("<II", obj, ((8 + len(body)) << 16) | op) + body
-        if fd is None:
-            self._s.sendall(msg)
-        else:
-            self._s.sendmsg([msg], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [fd]))])
+        try:
+            if fd is not None:  # the descriptor travels with the first byte; the rest must follow without it
+                msg = msg[self._s.sendmsg([msg], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [fd]))]):]
+            if msg:
+                self._s.sendall(msg)
+        except OSError as exc:
+            self._break()
+            raise WaylandError(f"the desk stopped responding ({exc})") from exc
 
     def _pump(self, timeout: float) -> bool:
-        if not select.select([self._s], [], [], max(0.0, timeout))[0]:
-            return False
-        chunk = self._s.recv(65536)
+        if self.broken:
+            raise WaylandError("the connection to the desk was lost")
+        try:
+            if not select.select([self._s], [], [], max(0.0, timeout))[0]:
+                return False
+            chunk = self._s.recv(65536)
+        except OSError as exc:
+            self._break()
+            raise WaylandError(f"the desk stopped responding ({exc})") from exc
         if not chunk:
-            raise WaylandError("sandbox compositor closed the connection")
+            self._break()
+            raise WaylandError("the desk's compositor closed the connection")
         self._buf += chunk
         while len(self._buf) >= 8:
             obj, so = struct.unpack_from("<II", self._buf)
             size = so >> 16
+            if size < 8 or size % 4:
+                self._break()
+                raise WaylandError(f"malformed message from the compositor (size {size})")
             if len(self._buf) < size:
                 break
             body, self._buf = self._buf[8:size], self._buf[size:]
@@ -200,8 +276,11 @@ class WaylandDesk:
         hit: list[int] = []
         cb = self._new(lambda _o, _b: hit.append(1))
         self._send(1, 0, struct.pack("<I", cb))
-        self._until(lambda: bool(hit), 5, "the compositor")
-        self._on.pop(cb, None)
+        try:
+            self._until(lambda: bool(hit), 5, "the compositor")
+        except WaylandError:
+            self._break()
+            raise
 
     def _bind(self, iface: str, ver: int, handler: Callable[[int, bytes], None] | None = None) -> int:
         name, have = self._globals[iface]
@@ -212,7 +291,12 @@ class WaylandDesk:
     def _display_event(self, op: int, b: bytes) -> None:
         if op == 0:
             obj, code, n = struct.unpack_from("<III", b)
+            self._break()
             raise WaylandError(f"protocol error on object {obj} code {code}: {b[12:12 + n - 1].decode(errors='replace')}")
+        if op == 1:  # delete_id: the compositor has forgotten this object, so its number may be used again
+            i = struct.unpack_from("<I", b)[0]
+            if self._on.pop(i, None):
+                self._free.append(i)
 
     def _registry_event(self, op: int, b: bytes) -> None:
         if op == 0:
@@ -245,29 +329,45 @@ class WaylandDesk:
 
             fr = self._new(ev)
             self._send(self._copy, 0, struct.pack("<IiI", fr, int(cursor), self._output))
-            self._until(lambda: "done" in info or "failed" in info, 3, "a screen capture")
-            if "buf" not in info:
-                raise WaylandError("screen capture was refused")
-            fmt, w, h, stride = info["buf"]
-            if not self._shm_cache or self._shm_cache[0] != info["buf"]:
-                size = stride * h
-                fd = os.memfd_create("agent-frame", os.MFD_CLOEXEC)
-                os.ftruncate(fd, size)
-                pool, buf = self._new(), self._new()
-                self._send(self._shm, 0, struct.pack("<Ii", pool, size), fd)
-                self._send(pool, 0, struct.pack("<IiiiiI", buf, 0, w, h, stride, fmt))
-                self._send(pool, 1)
-                self._shm_cache = (info["buf"], mmap.mmap(fd, size), buf)
-                os.close(fd)
-            _, mm, buf = self._shm_cache
-            self._send(fr, 0, struct.pack("<I", buf))
-            self._until(lambda: "ready" in info or "failed" in info, 3, "a screen capture")
-            self._send(fr, 1)
-            self._on.pop(fr, None)
+            try:
+                self._until(lambda: "done" in info or "failed" in info, 3, "a screen capture")
+                if "buf" not in info:
+                    raise WaylandError("screen capture was refused")
+                fmt, w, h, stride = info["buf"]
+                mm, buf = self._shm_buffer(info["buf"])
+                self._send(fr, 0, struct.pack("<I", buf))
+                self._until(lambda: "ready" in info or "failed" in info, 3, "a screen capture")
+            finally:
+                if not self.broken:
+                    self._send(fr, 1)  # its number comes back through delete_id
             if "failed" in info:
                 raise WaylandError("screen capture failed")
             self.size = (w, h)
             return Frame(w, h, _to_bgrx(mm[:], fmt, w, h, stride, bool(info.get("flags", 0) & 1)), time.monotonic())
+
+    def _shm_buffer(self, spec: tuple[int, int, int, int]) -> tuple[mmap.mmap, int]:
+        if self._shm_cache and self._shm_cache[0] == spec:
+            return self._shm_cache[1], self._shm_cache[2]
+        fmt, w, h, stride = spec
+        size = stride * h
+        if not (0 < w <= 16384 and 0 < h <= 16384 and w <= stride <= w * 16):
+            raise WaylandError(f"unreasonable capture size {w}x{h}, stride {stride}")
+        old, self._shm_cache = self._shm_cache, None
+        if old:
+            self._send(old[2], 0)
+            old[1].close()
+        fd = os.memfd_create("agent-frame", os.MFD_CLOEXEC)
+        try:
+            os.ftruncate(fd, size)
+            mm = mmap.mmap(fd, size)
+            pool, buf = self._new(), self._new()
+            self._send(self._shm, 0, struct.pack("<Ii", pool, size), fd)
+            self._send(pool, 0, struct.pack("<IiiiiI", buf, 0, w, h, stride, fmt))
+            self._send(pool, 1)
+        finally:
+            os.close(fd)
+        self._shm_cache = (spec, mm, buf)
+        return mm, buf
 
     # -- hands --------------------------------------------------------------------------------------------------
     @staticmethod
@@ -276,6 +376,32 @@ class WaylandDesk:
 
     def _frame(self) -> None:
         self._send(self._ptr, 4)
+
+    @contextlib.contextmanager
+    def _gesture(self) -> Iterator[None]:
+        """Whatever goes wrong half way, no key or button stays down."""
+        with self._lock:
+            try:
+                yield
+            except BaseException:
+                try:
+                    if not self.broken:
+                        self._s.settimeout(0.5)
+                        for kind, code in reversed(self._down):
+                            self._send(self._ptr if kind == "b" else self._kbd, 2 if kind == "b" else 1, struct.pack("<III", self._ms(), code, 0))
+                        self._set_mods(0)
+                        self._frame()
+                except (WaylandError, OSError):
+                    pass
+                self._down.clear()
+                self._break()
+                raise
+
+    def _hold(self, kind: str, code: int, down: bool) -> None:
+        if down:
+            self._down.append((kind, code))
+        elif (kind, code) in self._down:
+            self._down.remove((kind, code))
 
     def move(self, x: float, y: float) -> None:
         with self._lock:
@@ -286,12 +412,16 @@ class WaylandDesk:
             self.pos = (x, y)
 
     def button(self, name: str, down: bool) -> None:
-        with self._lock:
+        with self._gesture():
+            if down:
+                self._hold("b", BTN[name], True)
             self._send(self._ptr, 2, struct.pack("<III", self._ms(), BTN[name], int(down)))
             self._frame()
+            if not down:
+                self._hold("b", BTN[name], False)
 
     def click(self, x: float, y: float, *, button: str = "left", count: int = 1, mods: tuple[str, ...] = ()) -> None:
-        with self._lock:
+        with self._gesture():
             # Arrive one pixel off, then land: toolkits that need a hover before a press (Blender, some menus) get one.
             if self.pos != (int(round(x)), int(round(y))):
                 self.move(x - 1 if x >= 1 else x + 1, y)
@@ -311,7 +441,7 @@ class WaylandDesk:
             self._roundtrip()
 
     def drag(self, pts: list[tuple[float, float]], *, button: str = "left", mods: tuple[str, ...] = ()) -> None:
-        with self._lock:
+        with self._gesture():
             self.move(*pts[0])
             time.sleep(0.03)
             self._mods_down(mods)
@@ -329,7 +459,7 @@ class WaylandDesk:
 
     def scroll(self, x: float, y: float, *, dy: int = 0, dx: int = 0) -> None:
         """Positive dy scrolls down, positive dx scrolls right. One unit is one wheel notch."""
-        with self._lock:
+        with self._gesture():
             self.move(x, y)
             self._roundtrip()
             for axis, n in ((0, dy), (1, dx)):
@@ -378,7 +508,11 @@ class WaylandDesk:
             os.close(fd)
 
     def _key(self, code: int, down: bool) -> None:
+        if down:
+            self._hold("k", code, True)
         self._send(self._kbd, 1, struct.pack("<III", self._ms(), code, int(down)))
+        if not down:
+            self._hold("k", code, False)
 
     def _set_mods(self, mask: int) -> None:
         self._send(self._kbd, 2, struct.pack("<IIII", mask, 0, 0, 0))
@@ -399,37 +533,19 @@ class WaylandDesk:
 
     def key(self, combo: str, *, hold: float = 0.012) -> None:
         """Press one key or chord such as `Return`, `ctrl+shift+s`, `alt+F4`, `ctrl++`."""
-        raw = combo.strip()
-        parts = [p for p in raw.replace("++", "+plus").split("+") if p] if raw not in ("+",) else ["plus"]
-        *mods, last = parts
-        mods = [m.lower() for m in mods]
-        bad = [m for m in mods if m not in MODS]
-        if bad:
-            raise ValueError(f"unknown modifier {bad[0]!r} in {combo!r}")
-        low = last.lower()
-        with self._lock:
-            if low in MODS and not mods:
-                self._mods_down((low,)); time.sleep(hold); self._mods_up((low,)); self._roundtrip()
-                return
-            if low in KEYS:
-                code = KEYS[low]
-                if low == "plus" and "shift" not in mods:
-                    mods.append("shift")
-            elif len(last) == 1 and last in CHARS:
-                code, sh = CHARS[last if not mods else last.lower() if last.isalpha() else last]
-                if sh and "shift" not in mods:
-                    mods.append("shift")
-            else:
-                raise ValueError(f"unknown key {last!r} in {combo!r}")
-            self._mods_down(tuple(mods))
-            self._key(code, True)
+        mods, code = parse_key(combo)
+        with self._gesture():
+            self._mods_down(mods)
+            if code is not None:
+                self._key(code, True)
             time.sleep(hold)
-            self._key(code, False)
-            self._mods_up(tuple(mods))
+            if code is not None:
+                self._key(code, False)
+            self._mods_up(mods)
             self._roundtrip()
 
     def type(self, text: str, *, delay: float = 0.004) -> None:
-        with self._lock:
+        with self._gesture():
             new = [c for c in dict.fromkeys(text) if c not in CHARS and c not in self._extra and c != "\r"]
             if new:
                 if len(self._extra) + len(new) > len(_SPARE):

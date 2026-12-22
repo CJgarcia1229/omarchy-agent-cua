@@ -17,9 +17,9 @@ sys.path.insert(0, str(ROOT))
 SERVER = ROOT / "bin" / "agent-desk-mcp"
 
 PKGS = {
-    "pacman": "sudo pacman -S --needed sway python-numpy python-pillow tesseract tesseract-data-eng libxkbcommon",
-    "apt": "sudo apt install sway python3-numpy python3-pil libtesseract5 tesseract-ocr-eng libxkbcommon0 dbus",
-    "dnf": "sudo dnf install sway python3-numpy python3-pillow tesseract tesseract-langpack-eng libxkbcommon dbus-daemon",
+    "pacman": "sudo pacman -S --needed sway bubblewrap python-numpy python-pillow tesseract tesseract-data-eng libxkbcommon",
+    "apt": "sudo apt install sway bubblewrap python3-numpy python3-pil libtesseract5 tesseract-ocr-eng libxkbcommon0 dbus",
+    "dnf": "sudo dnf install sway bubblewrap python3-numpy python3-pillow tesseract tesseract-langpack-eng libxkbcommon dbus-daemon",
 }
 
 
@@ -54,6 +54,10 @@ def doctor(_a: argparse.Namespace) -> int:
         have = screens.available()
         screens_ok = bool(have)
         line(screens_ok, f"private screen: {', '.join(have) or 'none'}", "install sway")
+        if screens.can_wall():
+            print("  ok      bubblewrap: apps cannot reach your session's sockets")
+        else:
+            print("  weaker  bubblewrap is missing or not allowed here: apps are pointed at their own desk, but one that goes looking could still find your session's sockets")
     if bad:
         pm = next((p for p in PKGS if shutil.which(p)), None)
         print("\nInstall what is missing:\n  " + (PKGS[pm] if pm else "sway, numpy, Pillow, Tesseract with English data, libxkbcommon"))
@@ -85,11 +89,11 @@ def setup(a: argparse.Namespace) -> int:
 
 
 def list_(_a: argparse.Namespace) -> int:
-    from engine.desk_view import desks
+    from engine.screens import desks
 
     ds = desks()
     for m in ds:
-        print(f"{m['name']:24} {m.get('compositor', 'hyprland'):9} {m['width']}x{m['height']}  open {int(time.time() - m['created_at'])}s")
+        print(f"{m['name']:24} {m['compositor']:9} {m['width']}x{m['height']}  open {int(time.time() - m['created_at'])}s")
     if not ds:
         print("No desk is open.")
     return 0
@@ -116,14 +120,14 @@ def record(a: argparse.Namespace) -> int:
 
 
 def stop(a: argparse.Namespace) -> int:
-    from engine.desk_view import desks
-    from engine.workspace_mgr import destroy_sandbox
+    from engine import screens
 
-    names = [m["name"] for m in desks() if a.desk in (None, m["name"])]
-    for n in names:
-        destroy_sandbox(n)
-    print(f"Closed {', '.join(names)}." if names else "Nothing to close.")
-    return 0
+    done = {m["name"]: screens.stop(m) for m in screens.desks() if a.desk in (None, m["name"])}
+    for n, ok in done.items():
+        print(f"{n}: {'closed' if ok else 'did not close in time'}")
+    if not done:
+        print("Nothing to close.")
+    return 0 if all(done.values()) else 1
 
 
 def main() -> int:

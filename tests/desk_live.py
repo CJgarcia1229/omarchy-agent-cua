@@ -72,7 +72,7 @@ def main() -> int:
             d.do([{"click": "Canvas area", "count": 2}, {"click": "Canvas area", "button": "right"}, {"key": "F2"}, {"key": "ctrl+alt+k"}]),
         ]
         x, y, _ = d.locate("Canvas area", {}, 3)
-        r.append(d.do([{"drag": [[x, y + 40], [x + 200, y + 90]]}, {"click": "Choose File"}, {"wait": 1500}]))
+        r.append(d.do([{"drag": [[x, y + 40], [x + 200, y + 90]]}, {"click": "Choose File"}, {"wait": "Cancel", "timeout": 20}]))
         r.append(d.do([{"type": str(up)}, {"click": "Open"}, {"wait_gone": "Cancel"}, {"wait": "hello.txt"}, {"scroll": [600, 600], "dy": 5}, {"wait": 600}]))
         secs = time.monotonic() - t0
         r.append(d.do([{"click": "Text that does not exist", "timeout": 0.5}, {"key": "F2"}]))

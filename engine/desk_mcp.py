@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import atexit
 import base64
 import json
 import os
@@ -10,7 +9,7 @@ import signal
 import sys
 import threading
 import traceback
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 from typing import Any
 
@@ -67,7 +66,7 @@ TOOLS = [
     },
     {
         "name": "desk_see",
-        "description": "Look at a desk without acting. region [x,y,w,h] returns that part enlarged, for small text or icons. text:true returns the visible text with coordinates instead of an image.",
+        "description": "Look at a desk without acting. region [x,y,w,h] returns that part enlarged, for small text or icons. text:true returns the visible text with coordinates instead of an image; ~ marks an uncertain read.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -92,6 +91,7 @@ class Server:
         self.locks: dict[str, threading.Lock] = {}
         self.out_lock = threading.Lock()
         self.pool = ThreadPoolExecutor(16, thread_name_prefix="call")
+        self.running: set[Any] = set()
         self.closed = False
 
     def _named_lock(self, name: str) -> threading.Lock:
@@ -129,7 +129,12 @@ class Server:
                     w, h = (a.get("size") or [1280, 800])[:2]
                     # Unique on disk, short in chat: two agent sessions may both call their desk "main".
                     d = Desk(f"{desk[:14]}-{os.getpid() % 0xFFFF:x}", width=w, height=h, profile=a.get("profile") or "clean") if (a.get("profile") != "saved") else Desk(desk, width=w, height=h, profile="saved")
-                    self.desks[desk] = d
+                    with self.lock:
+                        if not self.closed:
+                            self.desks[desk] = d
+                    if self.closed:
+                        d.close()
+                        raise RuntimeError("the session is ending")
                     if os.environ.get("AGENT_DESK_RECORD"):
                         self._record(d)
                 try:
@@ -165,11 +170,12 @@ class Server:
                 with d.lock:
                     region = a.get("region")
                     if a.get("text"):
-                        return self._ok("\n".join(f"[{ln['x'] + ln['w'] / 2:.0f},{ln['y'] + ln['h'] / 2:.0f}] {ln['t']}" for ln in d.text(region)) or "No readable text.")
+                        return self._ok("\n".join(f"[{ln['x'] + ln['w'] / 2:.0f},{ln['y'] + ln['h'] / 2:.0f}] {'~' if min(w['c'] for w in ln['words']) < 45 else ''}{ln['t']}" for ln in d.text(region)) or "No readable text.")
                     d.look()
                     return self._ok("Windows: " + ("; ".join(d.windows()) or "none"), self._img(d, region))
             if name == "desk_close":
-                d = self.desks.pop(desk, None)
+                with self.lock:
+                    d = self.desks.pop(desk, None)
                 if d:
                     d.close()
                 return self._ok(f"Desk \"{desk}\" closed." if d else f"Desk \"{desk}\" was not open.")
@@ -182,8 +188,11 @@ class Server:
     def send(self, obj: dict[str, Any]) -> None:
         line = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
         with self.out_lock:
-            sys.stdout.write(line + "\n")
-            sys.stdout.flush()
+            try:
+                sys.stdout.write(line + "\n")
+                sys.stdout.flush()
+            except (BrokenPipeError, ValueError):
+                pass  # the client is gone; end of input follows and shuts everything down
 
     def handle(self, req: dict[str, Any]) -> None:
         rid, method = req.get("id"), req.get("method")
@@ -194,7 +203,10 @@ class Server:
         elif method == "tools/list":
             self.send({"jsonrpc": "2.0", "id": rid, "result": {"tools": TOOLS}})
         elif method == "tools/call":
-            self.pool.submit(self._call, rid, req.get("params") or {})
+            if not self.closed:
+                f = self.pool.submit(self._call, rid, req.get("params") or {})
+                self.running.add(f)
+                f.add_done_callback(self.running.discard)
         elif method == "ping":
             self.send({"jsonrpc": "2.0", "id": rid, "result": {}})
         elif rid is not None:
@@ -216,6 +228,7 @@ class Server:
             self.closed = True
             desks = list(self.desks.values())
             self.desks.clear()
+        self.pool.shutdown(wait=False, cancel_futures=True)
         ts = [threading.Thread(target=lambda d=d: _quiet(d.close)) for d in desks]
         for t in ts:
             t.start()
@@ -232,9 +245,10 @@ def _quiet(fn: Any) -> None:
 
 def main() -> None:
     srv = Server()
-    atexit.register(srv.shutdown)
+    # Ending at once is enough: each desk's keeper notices this process is gone and closes the desk. The same holds
+    # for SIGKILL, a crash, or a desk that was only half open.
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        signal.signal(s, lambda *_: (srv.shutdown(), os._exit(0)))
+        signal.signal(s, lambda *_: os._exit(0))
     for line in sys.stdin:
         line = line.strip()
         if not line:
@@ -245,8 +259,10 @@ def main() -> None:
             srv.send({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}})
             continue
         srv.handle(req)
-    srv.pool.shutdown(wait=True)
+    wait(list(srv.running), timeout=float(os.environ.get("AGENT_DESK_DRAIN", "2")))  # let answers in progress finish
     srv.shutdown()
+    sys.stdout.flush()
+    os._exit(0)
 
 
 if __name__ == "__main__":

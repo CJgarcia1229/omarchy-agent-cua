@@ -13,19 +13,15 @@ import time
 from pathlib import Path
 from typing import Any
 
+from .screens import desks, find_desk
 from .wl import WaylandDesk, WaylandError
-from .workspace_mgr import list_sandboxes, load_sandbox
-
-
-def desks() -> list[dict[str, Any]]:
-    return [m for m in list_sandboxes(include_pooled=False) if m.get("driverless")]
 
 
 def attach(name: str) -> WaylandDesk:
-    m = load_sandbox(name)
-    if not m or not m.get("driverless"):
+    m = find_desk(name)
+    if not m:
         raise RuntimeError(f"No open desk named {name!r}. Open: {', '.join(d['name'] for d in desks()) or 'none'}")
-    return WaylandDesk(Path(m["runtime_dir"]) / m["wayland_display"], allowed_root=m["runtime_dir"], input=False)
+    return WaylandDesk(Path(m["runtime_dir"]) / m["wayland_display"], allowed_root=m["runtime_dir"], keeper=m["keeper"], input=False)
 
 
 def record(name: str, out: str, seconds: float | None = None, fps: int = 15) -> None:
@@ -91,15 +87,18 @@ def serve(port: int = 0, fps: float = 8) -> tuple[http.server.ThreadingHTTPServe
             self.send_response(200)
             self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=f")
             self.end_headers()
-            last = b""
+            last, sent = b"", 0.0
             try:
+                self.wfile.write(b"--f\r\n")
                 while True:
                     f = d.capture(cursor=True)
-                    if f.data != last:
-                        last = f.data
+                    # A still picture is sent again now and then, which is also how a closed tab is noticed.
+                    if f.data != last or time.monotonic() - sent > 5:
+                        last, sent = f.data, time.monotonic()
                         b = io.BytesIO()
                         f.image().save(b, "JPEG", quality=82)
-                        self.wfile.write(b"--f\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n" % b.tell() + b.getvalue() + b"\r\n")
+                        # Browsers draw a picture once the boundary after it arrives, so it goes out right away.
+                        self.wfile.write(b"Content-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n" % b.tell() + b.getvalue() + b"\r\n--f\r\n")
                     time.sleep(1 / fps)
             except (WaylandError, OSError):
                 pass

@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import socket
+import struct
+import subprocess
 import sys
 import tempfile
 import threading
@@ -18,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import numpy as np
 
 from engine import desk as D
-from engine import desk_mcp, sight, wl
+from engine import desk_mcp, screens, sight, wl
 
 
 def frame(arr):
@@ -36,7 +38,7 @@ class Isolation(unittest.TestCase):
         rt = f"/run/user/{os.getuid()}"
         for root in (rt, "/", "/tmp/c1000/x"):
             with self.assertRaises(wl.WaylandError):
-                wl.WaylandDesk(f"{rt}/wayland-1", allowed_root=root)
+                wl.WaylandDesk(f"{rt}/wayland-1", allowed_root=root, keeper=1)
 
     def test_refuses_symlink_out_of_the_sandbox(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
@@ -44,8 +46,117 @@ class Isolation(unittest.TestCase):
             s.bind(f"{b}/real")
             os.symlink(f"{b}/real", f"{a}/wayland-1")
             with self.assertRaises(wl.WaylandError):
-                wl.WaylandDesk(f"{a}/wayland-1", allowed_root=a)
+                wl.WaylandDesk(f"{a}/wayland-1", allowed_root=a, keeper=1)
             s.close()
+
+    def test_refuses_a_server_the_keeper_did_not_start(self):
+        with tempfile.TemporaryDirectory() as a:
+            s = socket.socket(socket.AF_UNIX)
+            s.bind(f"{a}/wayland-1")
+            s.listen(1)
+            sleeper = subprocess.Popen(["sleep", "20"])
+            try:
+                with self.assertRaisesRegex(wl.WaylandError, "does not belong"):
+                    wl.WaylandDesk(f"{a}/wayland-1", allowed_root=a, keeper=sleeper.pid)
+                c, _ = s.accept()
+                self.assertEqual(c.recv(64), b"")  # hung up without having sent anything
+                c.close()
+            finally:
+                sleeper.kill()
+                sleeper.wait()
+                s.close()
+
+    def test_apps_get_named_variables_only(self):
+        env = {"PATH": "/bin", "LC_TIME": "C", "DATABASE_URL": "x", "HTTPS_PROXY": "http://u:p@h", "SSH_AUTH_SOCK": "/s", "WAYLAND_DISPLAY": "wayland-1", "MY_KEY": "k", "EXTRA": "1", "AGENT_DESK_PASS_ENV": "EXTRA"}
+        with mock.patch.dict(os.environ, env, clear=True):
+            self.assertEqual(set(screens.base_env()), {"PATH", "LC_TIME", "EXTRA"})
+
+    def test_wall_hides_the_session_and_other_desks_but_not_its_own(self):
+        w = screens.wall(Path("/tmp/c1/abc"), hide=(Path("/etc"),))
+        hidden = [w[i + 1] for i, a in enumerate(w) if a == "--tmpfs"]
+        self.assertIn("/etc", hidden)
+        self.assertNotIn("/tmp", hidden)
+        self.assertGreater(w.index("--bind"), max(i for i, a in enumerate(w) if a == "--tmpfs"))
+
+
+class Wire(unittest.TestCase):
+    """The Wayland stream itself, against a scripted other end."""
+
+    def client(self):
+        a, b = socket.socketpair()
+        k = object.__new__(wl.WaylandDesk)
+        k._lock, k._s, k._buf, k.broken = threading.RLock(), a, b"", False
+        k._on, k._free, k._next, k._down = {1: k._display_event}, [], 2, []
+        a.settimeout(0.3)
+        self.addCleanup(b.close)
+        self.addCleanup(a.close)
+        return k, b
+
+    def test_malformed_sizes_end_the_connection(self):
+        for size in (0, 4, 10):
+            k, b = self.client()
+            b.sendall(struct.pack("<II", 5, size << 16) + b"\0" * 16)
+            with self.assertRaisesRegex(wl.WaylandError, "malformed"):
+                k._pump(1)
+            self.assertTrue(k.broken)
+
+    def test_fragments_and_several_messages_in_one_read(self):
+        k, b = self.client()
+        got = []
+        i = k._new(lambda op, body: got.append((op, body)))
+        m = b"".join(struct.pack("<III", i, 12 << 16 | n, n) for n in range(3))
+        b.sendall(m[:15])
+        k._pump(1)
+        b.sendall(m[15:])
+        k._pump(1)
+        self.assertEqual(got, [(n, struct.pack("<I", n)) for n in range(3)])
+
+    def test_numbers_are_reused_only_after_delete_id(self):
+        k, b = self.client()
+        i = k._new()
+        self.assertNotEqual(k._new(), i)
+        b.sendall(struct.pack("<III", 1, 12 << 16 | 1, i))
+        k._pump(1)
+        self.assertEqual(k._new(), i)
+
+    def test_short_write_sends_the_rest_without_the_descriptor(self):
+        k, b = self.client()
+        real, fds = k._s, []
+
+        class Slow:
+            def sendmsg(self, bufs, anc):
+                fds.append(anc)
+                return real.sendmsg([bufs[0][:3]], anc)
+
+            def __getattr__(self, n):
+                return getattr(real, n)
+
+        k._s = Slow()
+        with tempfile.TemporaryFile() as f:
+            k._send(7, 2, b"abcdefgh", fd=f.fileno())
+        data, anc, *_ = b.recvmsg(64, 64)
+        while len(data) < 16:
+            data += b.recv(64)
+        for _, _, raw in anc:
+            os.close(struct.unpack("i", raw[:4])[0])
+        self.assertEqual((data, len(fds)), (struct.pack("<II", 7, 16 << 16 | 2) + b"abcdefgh", 1))
+
+    def test_failed_gesture_releases_everything_and_hangs_up(self):
+        k, b = self.client()
+        k._ptr, k._kbd, k.size, k.pos = 20, 21, (100, 100), (0, 0)
+        with mock.patch.object(k, "move", side_effect=[None, wl.WaylandError("stuck")]):
+            with self.assertRaises(wl.WaylandError):
+                k.drag([(1, 1), (50, 50)], mods=("ctrl",))
+        self.assertTrue(k.broken)
+        data = b.recv(4096)
+        held = {}
+        while data:
+            obj, so = struct.unpack_from("<II", data)
+            if (obj, so & 0xFFFF) in ((20, 2), (21, 1)):
+                _, code, down = struct.unpack_from("<III", data, 8)
+                held[code] = down
+            data = data[so >> 16:]
+        self.assertEqual(held, {0x110: 0, 29: 0})
 
 
 class Steps(unittest.TestCase):
@@ -66,7 +177,14 @@ class Steps(unittest.TestCase):
         self.bad([{"click": "A", "buton": "right"}], "unknown option buton")
         self.bad([{"scroll": [1, 1]}], "needs dy or dx")
         self.bad([{"click": "ok"}, {"drag": [[1, 1]]}], "step 2")
-        self.bad([{"wait": True}], "milliseconds or the text")
+        self.bad([{"wait": True}], "milliseconds, or the text")
+        self.bad([{"wait_file": "/x", "timeout": float("inf")}], "0 to 300")
+        self.bad([{"wait_file": "/x", "timeout": float("nan")}], "0 to 300")
+        self.bad([{"click": [float("nan"), 1]}], "target must be")
+        self.bad([{"click": "ok"}, {"key": "ctrl+nope"}], "step 2: unknown key")
+        self.bad([{"click": "a", "near": 5}], "target must be")
+        self.bad([{"click": "a", "nth": 0}], "nth must be")
+        self.bad([{"key": "a", "times": 5000}], "times must be")
 
     def test_nothing_runs_when_a_later_step_is_invalid(self):
         d = object.__new__(D.Desk)
@@ -101,10 +219,30 @@ class Finding(unittest.TestCase):
         self.assertFalse(sight.find(words(("Enable", 0, 0)), "Delete"))
         self.assertFalse(sight.find(words(("Discard", 0, 0)), "Save changes"))
 
-    def pick(self, ws, target, recent=None, **step):
+    def pick(self, ws, target, before=None, **step):
         d = object.__new__(D.Desk)
-        d._recent = recent
+        d._prev = before and mock.Mock()
+        d.reader = mock.Mock(words=lambda _a: before)
         return d._pick(sight.find(ws, target), {**step, "_t": target})
+
+    def test_a_label_inside_a_longer_one_is_never_clicked(self):
+        for ws in (words(("Save", 10, 10), ("As...", 46, 10)), words(("Saved", 10, 10)), words(("Deselect", 10, 10)), words(("Don't", 10, 10), ("save", 54, 10))):
+            target = "Select" if ws[0]["t"] == "Deselect" else "Save"
+            hits = sight.find(ws, target)
+            self.assertIsNone(self.pick(ws, target), ws)
+            if hits:
+                self.assertIn(ws[0]["t"], D.Desk._suggest(hits))
+        ws = words(("Save", 10, 10), ("As...", 46, 10))
+        self.assertIsNotNone(self.pick(ws, "Save", near=[20, 15]))  # told where, so it is no guess
+
+    def test_a_separate_tab_on_the_same_line_is_its_own_label(self):
+        self.assertIsNotNone(self.pick(words(("View", 10, 10), ("Data", 58, 10)), "Data"))
+
+    def test_misread_labels_count_only_when_the_read_was_uncertain(self):
+        ws = words(("Generote", 10, 10))
+        self.assertIsNone(self.pick(ws, "Generate"))
+        ws[0]["c"] = 55
+        self.assertIsNotNone(self.pick(ws, "Generate"))
 
     def test_ambiguity_stops_instead_of_guessing(self):
         ws = words(("OK", 10, 10), ("OK", 300, 200))
@@ -115,11 +253,12 @@ class Finding(unittest.TestCase):
         self.assertEqual(self.pick(ws, "OK", nth=1)["y"], 17)
         self.assertIsNone(self.pick(ws, "OK", nth=5))
 
-    def test_ambiguity_prefers_what_the_last_action_opened(self):
+    def test_ambiguity_prefers_the_label_that_was_not_there_before(self):
         ws = words(("Export", 10, 10), ("Export", 300, 200))
-        t = np.zeros((50, 80), bool)
-        t[12:14, 18:24] = True
-        self.assertEqual(self.pick(ws, "Export", recent=t)["y"], 207)
+        self.assertEqual(self.pick(ws, "Export", before=words(("Export", 10, 10)))["y"], 207)
+        for before in (ws, words(("Other", 0, 0))):  # both old, or both new: still a question for the caller
+            with self.assertRaises(D.StepError):
+                self.pick(ws, "Export", before=before)
 
 
 class Seeing(unittest.TestCase):
@@ -166,7 +305,8 @@ class Settling(unittest.TestCase):
             return last[0]
 
         d.wl = mock.Mock(capture=cap)
-        d.last = d._recent = None
+        d.last = d._prev = None
+        d._stop = threading.Event()
         return d
 
     def f(self, v):
@@ -225,7 +365,7 @@ class Keyboard(unittest.TestCase):
     def kb(self):
         k = object.__new__(wl.WaylandDesk)
         k._lock = threading.RLock()
-        k._kbd, k._extra, k.sent = 9, {}, []
+        k._kbd, k._extra, k.sent, k._down, k.broken = 9, {}, [], [], False
         k._send = lambda o, op, body=b"", fd=None: k.sent.append((op, body))
         k._roundtrip = lambda: None
         k._base_keymap = wl.us_keymap()

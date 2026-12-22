@@ -238,7 +238,10 @@ def _read_box(crop: Any) -> list[tuple[str, float, float, float, float, float]]:
     out = []
     for raw in _tsv(im, 7 if h <= 34 else 6).splitlines()[1:]:
         c = raw.split("\t")
-        if len(c) < 12 or not c[11].strip() or float(c[10]) < 25:
+        if len(c) < 12 or not (t := c[11].strip()):
+            continue
+        # Icons read as short junk with no confidence. Long codes and paths also get none, but are real text.
+        if float(c[10]) < 25 and (len(t) < 6 or sum(ch.isalnum() for ch in t) < 0.6 * len(t)):
             continue
         out.append((c[11].strip(), (int(c[6]) - 10) / k, (int(c[7]) - 10) / k, int(c[8]) / k, int(c[9]) / k, float(c[10])))
     return out
@@ -358,14 +361,39 @@ def _fold(s: str) -> str:
 _SHORT = set("a as to in on of at by or no up go is it my me we us do be an if so ok hi am pm x y z".split())
 
 
+# Tesseract's own confidence, 0 to 100. Real words it got right score above this; its spelling slips score below.
+MISREAD = 80
+
+
 def _is_noise(t: str) -> bool:
     """An icon next to a label reads as a stray scrap: "Cv", "|", "Wy". Real short words and numbers do not count."""
     n = _norm(t)
     return len(n) <= 2 and n not in _SHORT and not n.isdigit()
 
 
+def _stands_alone(ws: list[dict[str, Any]], i: int, j: int) -> bool:
+    """
+    Whether words i to j of a line are a label of their own. Words of one label sit about a third of their height apart
+    (0.26 to 0.50 measured in real apps); the next tab, button or column is a full height away or more.
+    """
+    h = max(6.0, sorted(w["h"] for w in ws)[len(ws) // 2])
+    for order in (ws[i::-1], ws[j:]):
+        for a, b in zip(order, order[1:]):
+            left, right = (a, b) if a["x"] <= b["x"] else (b, a)
+            gap = right["x"] - left["x"] - left["w"]
+            if gap > 0.7 * h or gap < -0.5 * h:  # well apart, or a second reading of the same spot
+                break
+            if not _is_noise(b["t"]):
+                return False
+    return True
+
+
 def find(words: list[dict[str, Any]], target: str) -> list[dict[str, Any]]:
-    """Matches for `target`, best first. score: 1.0 whole phrase, 0.9 inside a longer phrase, below that a fuzzy read."""
+    """
+    Matches for `target`, best first. score: 1.0 whole phrase, 0.9 inside a longer phrase, below that a fuzzy read.
+    `sure` marks the ones safe to click: the whole label, read exactly or with the kind of slip a blurry read makes.
+    "Save" inside "Save As", or "Saved" read clearly, is a different control and is never sure.
+    """
     want, fold = _norm(target), _fold(target)
     if not fold:
         return []
@@ -393,11 +421,13 @@ def find(words: list[dict[str, Any]], target: str) -> list[dict[str, Any]]:
                         continue
                 else:
                     continue
-                if k == len(ws) or all(_is_noise(w["t"]) for w in ws[:i] + ws[i + k:]):
+                exact = s >= 0.88
+                whole = _stands_alone(ws, i, i + k - 1)
+                if whole:
                     s += 0.1
                 if best is None or s > best["score"]:
                     b = _line(seg)
-                    best = {"text": txt, "score": round(s, 3), "x": round(b["x"] + b["w"] / 2), "y": round(b["y"] + b["h"] / 2), "box": [round(b["x"]), round(b["y"]), round(b["w"]), round(b["h"])], "line": ln["t"]}
+                    best = {"text": txt, "score": round(s, 3), "x": round(b["x"] + b["w"] / 2), "y": round(b["y"] + b["h"] / 2), "box": [round(b["x"]), round(b["y"]), round(b["w"]), round(b["h"])], "line": ln["t"], "sure": whole and (exact or (abs(len(f) - len(fold)) <= 1 and min(w["c"] for w in seg) < MISREAD))}
         if best:
             hits.append(best)
     hits.sort(key=lambda o: -o["score"])

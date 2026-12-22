@@ -333,7 +333,7 @@ def load_sandbox(name: str) -> dict[str, Any] | None:
         return None
     if meta.get("booting") and _boot_in_flight(meta):
         return None  # another process is still booting it: not usable yet, and not ours to clean up
-    if _sandbox_alive(meta):
+    if pid_alive(meta.get("hypr_pid")) and Path(meta.get("wl_socket", "")).exists():
         return meta
     cleanup_sandbox_meta(meta, p)
     return None
@@ -356,10 +356,6 @@ def _boot_in_flight(meta: dict[str, Any]) -> bool:
 
 
 def _sandbox_alive(meta: dict[str, Any]) -> bool:
-    if meta.get("driverless"):
-        # A desk belongs to the MCP server that opened it: once that is gone, so is the desk.
-        sock = Path(str(meta.get("runtime_dir") or "/nonexistent")) / str(meta.get("wayland_display") or "none")
-        return pid_alive(meta.get("hypr_pid")) and _owner_alive(meta) and sock.exists()
     return pid_alive(meta.get("hypr_pid")) and Path(meta.get("wl_socket", "")).exists()
 
 
@@ -572,20 +568,19 @@ def _boot_sandbox(
     show_cursor: bool,
     pooled: bool,
     gate_wait: bool = True,
-    driver: bool = True,
 ) -> dict[str, Any]:
     """Boot a nested Hyprland sandbox with its private Wayland cua-driver daemon."""
     gate = FileGate("boot", _boot_gate_slots())
     try:
         with gate.slot(timeout=90.0 if gate_wait else 0.0, wait=gate_wait) as queued_ms:
-            meta = _boot_sandbox_unlocked(slug, width=width, height=height, show_cursor=show_cursor, pooled=pooled, driver=driver)
+            meta = _boot_sandbox_unlocked(slug, width=width, height=height, show_cursor=show_cursor, pooled=pooled)
             meta["timings_ms"]["boot_queue"] = queued_ms
             return meta
     except GateTimeout as exc:
         raise RuntimeError(f"Sandbox '{slug}' not started: {exc}") from exc
 
 
-def _boot_sandbox_unlocked(slug: str, *, width: int, height: int, show_cursor: bool, pooled: bool, driver: bool = True) -> dict[str, Any]:
+def _boot_sandbox_unlocked(slug: str, *, width: int, height: int, show_cursor: bool, pooled: bool) -> dict[str, Any]:
     tm: dict[str, float] = {}
     t_start = t_lap = time.perf_counter()
 
@@ -613,7 +608,7 @@ def _boot_sandbox_unlocked(slug: str, *, width: int, height: int, show_cursor: b
 
     cfg_path = rt_dir / "hypr.lua"
     plugin_block = ""
-    if driver and Path(PLUGIN_SO).exists():
+    if Path(PLUGIN_SO).exists():
         plugin_block = (
             f'hl.plugin.load("{PLUGIN_SO}")\n'
             'hl.config({ plugin = { cua = { enabled = true } } })\n'
@@ -623,7 +618,7 @@ def _boot_sandbox_unlocked(slug: str, *, width: int, height: int, show_cursor: b
   general = {{ gaps_in = 0, gaps_out = 0, border_size = 1, layout = "dwindle" }},
   animations = {{ enabled = false }},
   decoration = {{ blur = {{ enabled = false }}, shadow = {{ enabled = false }} }},
-  misc = {{ disable_hyprland_logo = true, disable_splash_rendering = true, force_default_wallpaper = 0, enable_anr_dialog = false }},
+  misc = {{ disable_hyprland_logo = true, disable_splash_rendering = true, force_default_wallpaper = 0 }},
   cursor = {{ inactive_timeout = 0.25 }},
   ecosystem = {{ no_update_news = true, no_donation_nag = true }},
   xwayland = {{ enabled = true }},
@@ -634,19 +629,12 @@ hl.monitor({{ output = "WAYLAND-1", disabled = true }})
         encoding="utf-8",
     )
 
-    bus_arg = "" if driver else f"--config-file={private_bus_config(rt_dir)} "
-    # A desk must not outlive the session that opened it, even if that session is SIGKILLed.
-    watchdog = "" if driver else (
-        f"""  G="${{STAT[4]}}" setsid bash -c "while kill -0 {os.getpid()} 2>/dev/null; do sleep 2; done; [ -d {rt_dir} ] || exit 0; """
-        f"""kill -TERM -- -\\$G 2>/dev/null; sleep 2; kill -KILL -- -\\$G 2>/dev/null; rm -rf {rt_dir}; rm -f {sandbox_meta_path(slug)}" >/dev/null 2>&1 &\n"""
-    )
-
     # The pgid is read from /proc with bash builtins only (no `ps | tr` forks on the boot path).
     launcher = rt_dir / "launch.sh"
     launcher.write_text(
         f"""#!/usr/bin/env bash
 set -euo pipefail
-exec setsid dbus-run-session {bus_arg}-- bash -c '
+exec setsid dbus-run-session -- bash -c '
   export XDG_RUNTIME_DIR="{rt_dir}"
   export WAYLAND_DISPLAY="parent-wl"
   unset DISPLAY HYPRLAND_INSTANCE_SIGNATURE SWAYSOCK I3SOCK XAUTHORITY
@@ -661,12 +649,12 @@ exec setsid dbus-run-session {bus_arg}-- bash -c '
   export ACCESSIBILITY_ENABLED=1
   export GTK_A11Y=atspi
   echo "$DBUS_SESSION_BUS_ADDRESS" > "{rt_dir}/dbus.addr"
-  ATSPI_PID=
-  {'/usr/lib/at-spi-bus-launcher --launch-immediately >/dev/null 2>&1 & ATSPI_PID=$!' if driver else 'export NO_AT_BRIDGE=1 GTK_A11Y=none QT_ACCESSIBILITY=0; unset QT_LINUX_ACCESSIBILITY_ALWAYS_ON ACCESSIBILITY_ENABLED'}
+  /usr/lib/at-spi-bus-launcher --launch-immediately >/dev/null 2>&1 &
+  ATSPI_PID=$!
   echo "$$" > "{rt_dir}/hypr.pid"
   read -r -a STAT < /proc/$$/stat
   echo "${{STAT[4]}}" > "{rt_dir}/hypr.pgid"
-{watchdog}  trap "[ -z \"$ATSPI_PID\" ] || kill $ATSPI_PID 2>/dev/null || true" EXIT
+  trap "kill $ATSPI_PID 2>/dev/null || true" EXIT
   exec Hyprland --config "{cfg_path}" > "{rt_dir}/hypr.log" 2>&1
 '
 """,
@@ -780,7 +768,7 @@ printf '%s|%s' "$DISPLAY" "$XAUTHORITY" > "{rt_dir}/probe.tmp" && mv "{rt_dir}/p
         if xauth:
             base_meta["xauthority"] = xauth
     lap("probe_display")
-    base_meta["portal_env_primed"] = driver and prime_activation_environment(base_meta)
+    base_meta["portal_env_primed"] = prime_activation_environment(base_meta)
     lap("prime_activation_env")
 
     out_err: list[str] = []
@@ -810,43 +798,39 @@ printf '%s|%s' "$DISPLAY" "$XAUTHORITY" > "{rt_dir}/probe.tmp" && mv "{rt_dir}/p
     out_thread = threading.Thread(target=make_output, daemon=True)
     out_thread.start()
 
+    cursor_flags = (
+        ["--cursor-reduced-motion", "off", "--glide-ms", "120", "--dwell-ms", "20"]
+        if show_cursor
+        else ["--no-overlay", "--glide-ms", "0", "--dwell-ms", "0", "--cursor-reduced-motion", "on"]
+    )
     wl_sock = rt_dir / "cua-wl.sock"
-    if driver:
-        cursor_flags = (
-            ["--cursor-reduced-motion", "off", "--glide-ms", "120", "--dwell-ms", "20"]
-            if show_cursor
-            else ["--no-overlay", "--glide-ms", "0", "--dwell-ms", "0", "--cursor-reduced-motion", "on"]
+    wl_pidf = rt_dir / "cua-wl.pid"
+    with open(rt_dir / "cua-wl.log", "w", encoding="utf-8") as wl_log:
+        wl_proc = subprocess.Popen(
+            [CUA_BIN, "serve", *cursor_flags, "--socket", str(wl_sock), "--pid-file", str(wl_pidf)],
+            env=sandbox_env(base_meta, "wayland"),
+            stdout=wl_log,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
         )
-        wl_pidf = rt_dir / "cua-wl.pid"
-        with open(rt_dir / "cua-wl.log", "w", encoding="utf-8") as wl_log:
-            wl_proc = subprocess.Popen(
-                [CUA_BIN, "serve", *cursor_flags, "--socket", str(wl_sock), "--pid-file", str(wl_pidf)],
-                env=sandbox_env(base_meta, "wayland"),
-                stdout=wl_log,
-                stderr=subprocess.STDOUT,
-                start_new_session=True,
-            )
-        base_meta["wl_daemon_pid"] = wl_proc.pid
-        _write_meta(base_meta)  # so a teardown from another process also finds the daemon
-        for _ in range(1500):
-            if wl_sock.exists():
-                break
-            time.sleep(0.004)
-        lap("wl_daemon")
+    base_meta["wl_daemon_pid"] = wl_proc.pid
+    _write_meta(base_meta)  # so a teardown from another process also finds the daemon
+    for _ in range(1500):
+        if wl_sock.exists():
+            break
+        time.sleep(0.004)
+    lap("wl_daemon")
     out_thread.join(timeout=10.0)
     lap("output_join")
     if out_err:
         abort(f"Sandbox '{slug}': {out_err[0]}")
-    if driver:
-        if not wl_sock.exists():
-            abort(f"Sandbox '{slug}' Wayland cua-driver daemon failed to start.")
-        base_meta["wl_socket"] = str(wl_sock)
-    else:
-        base_meta["driverless"] = True
+    if not wl_sock.exists():
+        abort(f"Sandbox '{slug}' Wayland cua-driver daemon failed to start.")
+    base_meta["wl_socket"] = str(wl_sock)
 
     tm["total"] = round((time.perf_counter() - t_start) * 1000, 1)
     base_meta.pop("booting", None)
-    if not pooled and driver:
+    if not pooled:
         base_meta.pop("owner_pid", None)
     _write_meta(base_meta)
     if not _sandbox_alive(base_meta):
@@ -857,29 +841,6 @@ printf '%s|%s' "$DISPLAY" "$XAUTHORITY" > "{rt_dir}/probe.tmp" && mv "{rt_dir}/p
     out = dict(base_meta)
     out["timings_ms"] = tm
     return out
-
-
-def private_bus_config(rt_dir: Path) -> Path:
-    """
-    A session bus that can start nothing. The stock one would launch portals, keyrings and file choosers on demand
-    with the user's real home folder, so an app on a desk could show the user's files to an agent.
-    """
-    p = rt_dir / "bus.conf"
-    p.write_text(
-        '<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">\n'
-        f"<busconfig><type>session</type><listen>unix:path={rt_dir}/bus.sock</listen><auth>EXTERNAL</auth>"
-        '<policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>\n'
-    )
-    return p
-
-
-def boot_desk(name: str, *, width: int, height: int) -> dict[str, Any]:
-    """Boot a sandbox without cua-driver, for `engine.desk` (direct Wayland input and capture)."""
-    hydrate_desktop_env()
-    slug = sanitize_slug(name, "desk")
-    if load_sandbox(slug):
-        raise RuntimeError(f"'{slug}' is already in use by another session. Pick another desk name.")
-    return _boot_sandbox(slug, width=width, height=height, show_cursor=False, pooled=False, driver=False)
 
 
 def _quiet(fn: Callable[[], Any]) -> None:
