@@ -1,4 +1,33 @@
-# Security Model & Threat Boundaries
+# Security
+
+This page covers Agent Desk, the current tool. The older driver-based version is described [further down](#older-version-omarchy-agent-cua).
+
+## What Agent Desk protects, and what it does not
+
+It keeps an agent **out of your way**: off your screen, mouse, keyboard, focus, windows and running browser. It is **not a sandbox for hostile software**. Apps on a desk run as your user, can read and write your files, and can use the network.
+
+## How your session is kept apart
+
+| Risk | What prevents it | Checked by |
+|---|---|---|
+| The tool sends input to your screen | It opens only the desk's own compositor socket. The path must lie inside the desk's folder, and the kernel must confirm that the process at the other end was started by that desk's keeper | `tests/test_desk.py` (Isolation), `tests/desk_safety.py imposter` |
+| An app on a desk reaches your session | Apps start inside [bubblewrap](https://github.com/containers/bubblewrap) with your session's Wayland, X11, D-Bus, sound and keyring sockets, and every other desk, removed from view. Of your devices only the GPU is passed through: no input devices, microphone or camera | `tests/desk_safety.py reach` |
+| A page opens in your running browser | Browsers get a private profile. With `profile: "mine"` your real browser profile folders are hidden from the app | `tests/test_desk.py` (Mcp) |
+| Secrets leak into apps | Apps get a short list of named environment variables (locale, PATH, GPU settings) and nothing else. `AGENT_DESK_PASS_ENV=A,B` lets named ones through | `tests/desk_safety.py reach` |
+| Something is left running | One keeper process per desk is the parent of everything on it, including programs that detach themselves. It closes the desk when the session that opened it ends, even by SIGKILL | `tests/desk_safety.py owner_killed keeper_killed server_exit` |
+| The wrong process is killed | Teardown signals only the keeper's own descendants, through process handles that cannot point at a newer process with the same number | `tests/desk_safety.py names` |
+| A key or mouse button stays pressed | Any interrupted gesture releases what it held and disconnects | `tests/desk_safety.py stalled` |
+| The wrong control is clicked | Text must match a whole label. "Save" never clicks "Save As"; two equal labels stop the batch | `tests/test_desk.py` (Finding) |
+
+If bubblewrap is missing, or your system does not allow it (some Ubuntu setups), desks still work and apps are still pointed at their own screen, but an app that goes looking could find your session's sockets. `agent-desk doctor` tells you which case you are in, and `profile: "mine"` is refused.
+
+The live view (`agent-desk watch`) listens on 127.0.0.1 only, needs the random key in its address, and cannot send input.
+
+Text on a desk's screen is untrusted input to your agent, exactly like a web page it reads. Agent Desk does not filter it.
+
+---
+
+# Older version (omarchy-agent-cua)
 
 `omarchy-agent-cua` runs inside your user desktop session (Omarchy shell plugin +
 local `cua-driver` MCP bridge). The architecture enforces strict defense-in-depth

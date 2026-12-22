@@ -19,7 +19,7 @@ git clone https://github.com/CJgarcia1229/omarchy-agent-cua ~/.local/share/agent
 ~/.local/share/agent-desk/bin/agent-desk setup    # adds it to Claude Code and Codex
 ```
 
-It needs Python 3, NumPy, Pillow, Tesseract and one of:
+It needs Python 3, NumPy, Pillow, Tesseract, bubblewrap and one of:
 
 - **sway** (recommended). It runs completely headless, so your own desktop can be GNOME, KDE, Hyprland or X11, or there can be no desktop at all, as on a server over SSH. You do not log in to sway or change anything about your session.
 - **Hyprland**, if you already run it. Desks are then nested on a hidden workspace and there is nothing extra to install.
@@ -61,18 +61,19 @@ Input arrives as real pointer and key events from the desk's own compositor, and
 
 ### When it is unsure, it stops
 
-If the text is not there, or appears twice, the batch stops at that step, says which steps ran, and returns the screenshot. It does not click the nearest match and hope. Mistyped steps are rejected before anything runs.
+Text has to match a whole label, so "Save" never clicks "Save As". If the label is not there, or appears twice, the batch stops at that step, says which steps ran and what came close, and returns the screenshot. Mistyped steps are rejected before anything runs.
 
 ## Isolation
 
-- The client can only open a compositor socket inside the desk's own directory. The path to your session is refused, and a test covers it.
-- Apps get a private home folder, a private session bus that cannot start services, no system bus, and none of your API keys or tokens from the environment.
+- The tool can only talk to a compositor that its own desk started. The kernel is asked who is on the other end before anything is sent.
+- Apps run behind a wall: your session's display, D-Bus, sound and keyring sockets do not exist for them, nor do your input devices, microphone or camera.
+- They get a private home folder and none of your API keys or tokens. Only a short list of environment variables is passed on.
 - Browsers always use a private profile, so a page can never open in your own running browser.
-- A desk closes with the session that opened it, even if that session is killed.
+- A desk closes with the session that opened it, even if that session is killed, and takes everything it started with it.
 
 `profile` controls the home folder: `clean` (default, thrown away), `saved` (private but kept, for staying logged in) or `mine` (your real app settings, for when you ask for that).
 
-**This is not a security sandbox.** Apps run as your user and can read your files and use the network. It keeps an agent out of your way; it does not contain a hostile program.
+**This is not a security sandbox.** Apps run as your user and can read your files and use the network. It keeps an agent out of your way; it does not contain a hostile program. [SECURITY.md](SECURITY.md) lists each guarantee and the test that checks it.
 
 ## Watch it work
 
@@ -90,7 +91,7 @@ agent-desk stop                   # close everything
 - Linux only. Wayland tools are used inside the desk, but your own session can be anything.
 - Text targets are found by OCR with English data. Other scripts need coordinates, which the agent reads from the screenshot. Typing works in any language.
 - Icons have no text, so the agent clicks them by position. It is only as good at that as the model you use.
-- Desks are silent: apps get no sound output.
+- Apps on a desk have no sound, microphone, camera or USB devices.
 - Apps that need a hardware-accelerated window may be slower when your GPU is full. Browsers fall back to the CPU by themselves.
 
 ## Tests
@@ -98,6 +99,7 @@ agent-desk stop                   # close everything
 ```bash
 python3 -m unittest discover -s tests       # no screen needed
 python3 tests/desk_live.py                  # every gesture on a real browser, judged by the page's own event log
+python3 tests/desk_safety.py                # kills, freezes and swaps things on real desks and checks what is left
 python3 tests/agent/run.py freecad blender  # a real agent with a one-sentence goal (uses your Claude account)
 ```
 
