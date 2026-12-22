@@ -19,7 +19,7 @@ git clone https://github.com/CJgarcia1229/omarchy-agent-cua ~/.local/share/agent
 ~/.local/share/agent-desk/bin/agent-desk setup    # adds it to Claude Code and Codex
 ```
 
-It needs Python 3, NumPy, Pillow, Tesseract, bubblewrap and one of:
+It needs Python 3 with NumPy and Pillow, Tesseract with English data, bubblewrap, dbus-daemon, libxkbcommon (nearly every Wayland desktop has the last two) and one of:
 
 - **sway** (recommended). It runs completely headless, so your own desktop can be GNOME, KDE, Hyprland or X11, or there can be no desktop at all, as on a server over SSH. You do not log in to sway or change anything about your session.
 - **Hyprland**, if you already run it. Desks are then nested on a hidden workspace and there is nothing extra to install.
@@ -33,7 +33,7 @@ Four tools, about 1,000 tokens of definitions in total.
 | Tool | What it does |
 |---|---|
 | `desk_open` | Opens an app, command or URL on a desk and returns a screenshot once it has finished loading |
-| `desk_do` | Runs up to 60 mouse and keyboard steps in one call, then returns a screenshot |
+| `desk_do` | Runs up to 60 mouse, keyboard, copy and wait steps in one call, then returns a screenshot |
 | `desk_see` | Looks without acting: the whole screen, an enlarged region, or the visible text with coordinates |
 | `desk_close` | Closes a desk and everything on it |
 
@@ -52,12 +52,19 @@ Asking the model what to do next takes seconds. A click takes milliseconds. So t
 
 - **Batches that can see ahead.** A step can name text that is not on screen yet, such as a button in a dialog the previous step opens. It is looked up live and waited for.
 - **No blind sleeping.** After every step the screen is watched until it reacts and then holds still.
-- **Every reply includes the new screenshot**, so the agent never spends a call on looking.
+- **The reply to every batch includes the new screenshot** (unless the agent turns it off), so no call is spent on looking.
 - **Reading happens while the model thinks,** and lines that did not change are never read twice.
 
 ### Why it works on any app
 
 Input arrives as real pointer and key events from the desk's own compositor, and capture is the desk's own output. No accessibility tree is needed, so OpenGL apps like Blender, icon-only toolbars, native dropdown lists, right-click menus, file dialogs and old X11 apps all behave the same way.
+
+### Why it reads well
+
+Small models misclick and OCR misreads, so both are kept away from guessing:
+
+- **Each line is read against its own background.** Selected rows, highlighted menu items, dark themes and coloured buttons read as well as black on white. On 300 labels in 12 styles that were not used for tuning, 296 can be clicked by their text ([`tests/labels.py`](tests/labels.py), images included).
+- **`copy` returns exact text.** For a serial number or a price the agent selects and copies it through the desk's own clipboard, so `0O1lI` comes back as `0O1lI`. Your clipboard is not involved.
 
 ### When it is unsure, it stops
 
@@ -67,9 +74,9 @@ Text has to match a whole label, so "Save" never clicks "Save As". If the label 
 
 - The tool can only talk to a compositor that its own desk started. The kernel is asked who is on the other end before anything is sent.
 - Apps run behind a wall: your session's display, D-Bus, sound and keyring sockets do not exist for them, nor do your input devices, microphone or camera.
-- They get a private home folder and none of your API keys or tokens. Only a short list of environment variables is passed on.
-- Browsers always use a private profile, so a page can never open in your own running browser.
-- A desk closes with the session that opened it, even if that session is killed, and takes everything it started with it.
+- They get a private home folder and a short list of harmless environment variables, not your API keys or tokens. You can name extra variables to pass on in `AGENT_DESK_PASS_ENV`.
+- Browsers get a private profile, so a page does not open in your own running browser.
+- Each desk is one Linux process namespace. It closes with the session that opened it, even if that session is killed, and the kernel ends everything in it.
 
 `profile` controls the home folder: `clean` (default, thrown away), `saved` (private but kept, for staying logged in) or `mine` (your real app settings, for when you ask for that).
 
@@ -100,6 +107,7 @@ agent-desk stop                   # close everything
 python3 -m unittest discover -s tests       # no screen needed
 python3 tests/desk_live.py                  # every gesture on a real browser, judged by the page's own event log
 python3 tests/desk_safety.py                # kills, freezes and swaps things on real desks and checks what is left
+python3 tests/labels.py                     # how well it reads 750 labels in 24 styles
 python3 tests/agent/run.py freecad blender  # a real agent with a one-sentence goal (uses your Claude account)
 ```
 

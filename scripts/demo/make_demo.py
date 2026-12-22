@@ -59,7 +59,7 @@ def label(call: dict) -> str:
         for s in a.get("steps", []):
             if not isinstance(s, dict):
                 continue
-            v = next((k for k in ("click", "type", "key", "scroll", "drag", "wait_file", "wait_gone", "wait", "move", "focus") if k in s), "")
+            v = next((k for k in ("click", "type", "key", "copy", "scroll", "drag", "wait_file", "wait_gone", "wait", "move", "focus") if k in s), "")
             x = s.get(v)
             if v == "type":
                 bits.append(f"type {str(x)[-26:]}")
@@ -69,7 +69,7 @@ def label(call: dict) -> str:
                 bits.append("click")
             elif v == "wait_file":
                 bits.append("wait for file")
-            elif v in ("drag", "scroll"):
+            elif v in ("drag", "scroll", "copy"):
                 bits.append(v)
         return ", ".join(bits) or "look"
     return call["name"].split("desk_")[-1]
