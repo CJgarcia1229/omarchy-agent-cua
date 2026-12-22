@@ -355,6 +355,15 @@ def _fold(s: str) -> str:
     return _norm(s).translate(_SWAP).replace(" ", "").replace("rn", "m")
 
 
+_SHORT = set("a as to in on of at by or no up go is it my me we us do be an if so ok hi am pm x y z".split())
+
+
+def _is_noise(t: str) -> bool:
+    """An icon next to a label reads as a stray scrap: "Cv", "|", "Wy". Real short words and numbers do not count."""
+    n = _norm(t)
+    return len(n) <= 2 and n not in _SHORT and not n.isdigit()
+
+
 def find(words: list[dict[str, Any]], target: str) -> list[dict[str, Any]]:
     """Matches for `target`, best first. score: 1.0 whole phrase, 0.9 inside a longer phrase, below that a fuzzy read."""
     want, fold = _norm(target), _fold(target)
@@ -384,7 +393,7 @@ def find(words: list[dict[str, Any]], target: str) -> list[dict[str, Any]]:
                         continue
                 else:
                     continue
-                if k == len(ws):
+                if k == len(ws) or all(_is_noise(w["t"]) for w in ws[:i] + ws[i + k:]):
                     s += 0.1
                 if best is None or s > best["score"]:
                     b = _line(seg)

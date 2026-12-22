@@ -358,6 +358,7 @@ class Desk:
         end = start + timeout
         st = {**step, "_t": target}
         amb: StepError | None = None
+        still_since = start
         while True:
             hits: list[dict[str, Any]] = []
             try:
@@ -373,18 +374,23 @@ class Desk:
             except StepError as exc:
                 amb = exc
             self._fit()
-            if time.monotonic() >= end:
-                raise amb or StepError(f"\"{target}\" is not visible on screen (waited {timeout:.1f}s)")
-            self._until_change(min(0.25, max(0.05, end - time.monotonic())))
+            now = time.monotonic()
+            # Nothing has moved for a while and the app is idle: waiting longer cannot help, unless asked to.
+            hopeless = "timeout" not in step and now - still_since > 1.5 and not self.busy()
+            if now >= end or hopeless:
+                raise amb or StepError(f"\"{target}\" is not visible on screen (waited {now - start:.1f}s)")
+            if self._until_change(min(0.25, max(0.05, end - now))):
+                still_since = time.monotonic()
 
-    def _until_change(self, limit: float) -> None:
+    def _until_change(self, limit: float) -> bool:
         a = self.last.array() if self.last else None
         end = time.monotonic() + limit
         while time.monotonic() < end:
             time.sleep(0.03)
             f = self.wl.capture()
             if a is None or int(sight.changed_tiles(a, f.array()).sum()) > 0:
-                return
+                return True
+        return False
 
     # -- doing --------------------------------------------------------------------------------------------------
     def do(self, steps: list[dict[str, Any]]) -> dict[str, Any]:
@@ -475,18 +481,8 @@ class Desk:
             self.wl.drag(pts, button=st.get("button", "left"), mods=tuple(st.get("mods") or ()))
         elif verb == "wait":
             if isinstance(val, (int, float)):
-                sec = max(0.0, min(120.0, val / 1000))
-                if sec > 2:
-                    time.sleep(sec)
-                    self.look()
-                else:  # "give it a moment": over as soon as the picture holds still and the app is idle
-                    end = time.monotonic() + sec
-                    while (left := end - time.monotonic()) > 0:
-                        _, mv = self.settle(self.last, react=min(0.45, left), quiet=0.1, cap=max(0.05, left))
-                        if not mv and not self.busy():
-                            break
-                return "", False
-            x, y, _ = self.locate(val, {**st, "near": [0, 0]}, float(st.get("timeout", 15.0)))
+                return self._pause(max(0.0, min(120.0, val / 1000))), False
+            x, y, _ = self.locate(val, {**st, "near": [0, 0], "timeout": 0}, float(st.get("timeout", 15.0)))
             return f"\"{val}\" visible @[{x:.0f},{y:.0f}]", False
         elif verb == "wait_gone":
             end = time.monotonic() + float(st.get("timeout", 15.0))
@@ -509,6 +505,24 @@ class Desk:
             self._fit()
         _, moving = self.settle(before, react=0.10 if quick else 0.25, quiet=0.05 if quick else 0.08, cap=0.8 if quick else 1.5)
         return note, moving
+
+    def _pause(self, sec: float) -> str:
+        """Wait, but not past the point where the picture is still and the app has nothing left to do."""
+        t0 = time.monotonic()
+        need = 0.0 if sec <= 2 else 2.0
+        calm = t0
+        while (left := t0 + sec - time.monotonic()) > 0:
+            f = self.last
+            _, mv = self.settle(f, react=min(0.45, left), quiet=0.1, cap=max(0.05, min(2.0, left)))
+            moved = f is None or bool((sight.changed_tiles(f.array(), self.last.array())).any())
+            now = time.monotonic()
+            if mv or self.busy():
+                calm = now
+            elif moved and need:
+                calm = now
+            elif now - calm >= need:
+                return f"wait ended after {now - t0:.1f}s: screen still and app idle" if need else ""
+        return ""
 
     def _fit(self) -> None:
         if self.screen.kind == "hyprland":

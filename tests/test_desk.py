@@ -91,6 +91,12 @@ class Finding(unittest.TestCase):
         self.assertFalse(sight.find(words(("OR", 0, 0)), "OK"))
         self.assertFalse(sight.find(words(("Cat", 0, 0)), "Cut"))
 
+    def test_icon_scraps_do_not_spoil_an_exact_match(self):
+        h = sight.find(words(("Wy", 0, 0), ("Cylinder", 20, 0)), "Cylinder")
+        self.assertGreaterEqual(h[0]["score"], 0.95)
+        h = sight.find(words(("Save", 0, 0), ("As", 40, 0)), "Save")
+        self.assertLess(h[0]["score"], 0.95)
+
     def test_opposites_do_not_match(self):
         self.assertFalse(sight.find(words(("Enable", 0, 0)), "Delete"))
         self.assertFalse(sight.find(words(("Discard", 0, 0)), "Save changes"))
@@ -185,6 +191,34 @@ class Settling(unittest.TestCase):
         t = time.monotonic()
         _, _m = d.settle(self.f(0), quiet=0.05, cap=0.6)
         self.assertLess(time.monotonic() - t, 1.2)
+
+
+class Waiting(Settling):
+    def test_long_wait_ends_once_the_app_is_idle(self):
+        a = self.f(0)
+        d = self.desk([a])
+        d.last, d.busy = a, lambda: False
+        t = time.monotonic()
+        self.assertIn("app idle", d._pause(20))
+        self.assertLess(time.monotonic() - t, 4)
+
+    def test_long_wait_is_kept_while_the_app_works(self):
+        a = self.f(0)
+        d = self.desk([a])
+        d.last, d.busy = a, lambda: True
+        t = time.monotonic()
+        self.assertEqual(d._pause(2.5), "")
+        self.assertGreater(time.monotonic() - t, 2.3)
+
+    def test_missing_text_fails_early_only_without_an_explicit_timeout(self):
+        for step, lo, hi in (({}, 1.4, 3.5), ({"timeout": 4}, 3.9, 5.5)):
+            a = self.f(0)
+            d = self.desk([a])
+            d.last, d.busy, d._hits, d._fit = a, lambda: False, lambda t: [], lambda: None
+            t = time.monotonic()
+            with self.assertRaises(D.StepError):
+                d.locate("Nope", step, 5.0 if not step else 4.0)
+            self.assertTrue(lo < time.monotonic() - t < hi, (step, time.monotonic() - t))
 
 
 class Keyboard(unittest.TestCase):

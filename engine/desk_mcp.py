@@ -11,6 +11,7 @@ import sys
 import threading
 import traceback
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any
 
 from . import sight
@@ -105,6 +106,15 @@ class Server:
         return d
 
     @staticmethod
+    def _record(d: Desk) -> None:
+        """AGENT_DESK_RECORD=/some/folder keeps a video of every desk."""
+        from .desk_view import record
+
+        out = Path(os.environ["AGENT_DESK_RECORD"])
+        out.mkdir(parents=True, exist_ok=True)
+        threading.Thread(target=lambda: _quiet(lambda: record(d.name, str(out / f"{d.name}.mp4"))), name="record").start()
+
+    @staticmethod
     def _img(d: Desk, region: list[int] | None = None) -> dict[str, Any]:
         data, mime = d.png(region=region)
         return {"type": "image", "data": base64.b64encode(data).decode(), "mimeType": mime}
@@ -120,6 +130,8 @@ class Server:
                     # Unique on disk, short in chat: two agent sessions may both call their desk "main".
                     d = Desk(f"{desk[:14]}-{os.getpid() % 0xFFFF:x}", width=w, height=h, profile=a.get("profile") or "clean") if (a.get("profile") != "saved") else Desk(desk, width=w, height=h, profile="saved")
                     self.desks[desk] = d
+                    if os.environ.get("AGENT_DESK_RECORD"):
+                        self._record(d)
                 try:
                     r = d.launch(str(a.get("app") or ""))
                 except Exception:

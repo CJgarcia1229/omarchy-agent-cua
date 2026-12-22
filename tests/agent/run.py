@@ -50,6 +50,7 @@ def run(name: str, tools: str, model: str, limit: int, keep: Path | None) -> dic
     timer.start()
     calls, tool_s, final, pending = 0, 0.0, {}, {}
     with open(log, "w") as fh:
+        fh.write(json.dumps({"_t0": t0}) + "\n")
         for line in p.stdout:
             now = time.time()
             try:

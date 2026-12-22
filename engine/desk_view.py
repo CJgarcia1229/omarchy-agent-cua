@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import http.server
 import io
+import json
 import secrets
 import shutil
 import subprocess
@@ -36,6 +37,7 @@ def record(name: str, out: str, seconds: float | None = None, fps: int = 15) -> 
         ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr0", "-s", f"{f.w}x{f.h}", "-r", str(fps), "-i", "-", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "veryfast", "-movflags", "+faststart", out],
         stdin=subprocess.PIPE,
     )
+    Path(out + ".json").write_text(json.dumps({"started": time.time()}))
     t0, n = time.monotonic(), 0
     try:
         while seconds is None or time.monotonic() - t0 < seconds:
@@ -73,8 +75,6 @@ def serve(port: int = 0, fps: float = 8) -> tuple[http.server.ThreadingHTTPServe
             self.wfile.write(body)
 
         def do_GET(self) -> None:
-            import json
-
             if self.path == key:
                 return self._send(_PAGE.format(k=key).encode(), "text/html; charset=utf-8")
             if self.path == key + "/desks":
