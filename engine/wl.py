@@ -1,0 +1,469 @@
+"""
+Direct Wayland eyes and hands for a private sandbox compositor. Standard library only.
+
+One persistent connection per sandbox carries a virtual pointer, a virtual keyboard and screen capture. Input goes to
+the compositor's own seat, exactly like a physical mouse and keyboard plugged into that sandbox, so it reaches anything
+on the sandbox's screen: popup menus, combo lists, icon toolbars, OpenGL canvases, X11 windows. No accessibility tree,
+window id, focus grab or element token is involved.
+
+Safety: `WaylandDesk` only opens a socket below the sandbox runtime root. The user's own compositor lives in
+/run/user/<uid>/ and is refused, so nothing here can move the real cursor or type into a real window.
+"""
+
+from __future__ import annotations
+
+import array
+import ctypes
+import ctypes.util
+import mmap
+import os
+import select
+import socket
+import struct
+import threading
+import time
+from pathlib import Path
+from typing import Any, Callable
+
+BTN = {"left": 0x110, "right": 0x111, "middle": 0x112}
+MODS = {"shift": (42, 1), "ctrl": (29, 4), "control": (29, 4), "alt": (56, 8), "super": (125, 64), "meta": (125, 64), "win": (125, 64), "cmd": (125, 64)}
+
+# evdev codes for a US layout: char -> (code, needs shift)
+_ROWS = [("1234567890-=", "!@#$%^&*()_+", 2), ("qwertyuiop[]", "QWERTYUIOP{}", 16), ("asdfghjkl;'`", 'ASDFGHJKL:"~', 30), ("\\zxcvbnm,./", "|ZXCVBNM<>?", 43)]
+CHARS: dict[str, tuple[int, bool]] = {" ": (57, False), "\n": (28, False), "\t": (15, False)}
+for _lo, _hi, _base in _ROWS:
+    for _i, (_a, _b) in enumerate(zip(_lo, _hi)):
+        CHARS[_a] = (_base + _i, False)
+        CHARS[_b] = (_base + _i, True)
+
+KEYS = {
+    "enter": 28, "return": 28, "esc": 1, "escape": 1, "tab": 15, "space": 57, "backspace": 14, "delete": 111, "del": 111,
+    "insert": 110, "home": 102, "end": 107, "pageup": 104, "page_up": 104, "pagedown": 109, "page_down": 109, "up": 103,
+    "down": 108, "left": 105, "right": 106, "menu": 127, "capslock": 58, "print": 99, "plus": 13, "minus": 12,
+    **{f"f{i}": 58 + i for i in range(1, 11)}, "f11": 87, "f12": 88,
+    **{f"kp{n}": c for n, c in zip("7894561230", (71, 72, 73, 75, 76, 77, 79, 80, 81, 82))}, "kpenter": 96, "kpdot": 83,
+}
+# evdev codes with no meaning on a normal keyboard, borrowed for characters the US layout lacks.
+_SPARE = list(range(183, 195)) + list(range(195, 206)) + list(range(231, 240))
+
+
+class WaylandError(RuntimeError):
+    pass
+
+
+def _pad(n: int) -> int:
+    return (n + 3) & ~3
+
+
+def _wstr(s: str) -> bytes:
+    b = s.encode() + b"\0"
+    return struct.pack("<I", len(b)) + b.ljust(_pad(len(b)), b"\0")
+
+
+def us_keymap() -> str:
+    lib = ctypes.CDLL(ctypes.util.find_library("xkbcommon") or "libxkbcommon.so.0")
+    lib.xkb_context_new.restype = ctypes.c_void_p
+    lib.xkb_keymap_new_from_names.restype = ctypes.c_void_p
+    lib.xkb_keymap_new_from_names.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+    lib.xkb_keymap_get_as_string.restype = ctypes.c_void_p
+    lib.xkb_keymap_get_as_string.argtypes = [ctypes.c_void_p, ctypes.c_int]
+
+    class Names(ctypes.Structure):
+        _fields_ = [(n, ctypes.c_char_p) for n in ("rules", "model", "layout", "variant", "options")]
+
+    names = Names(b"evdev", b"pc105", b"us", b"", b"")
+    km = lib.xkb_keymap_new_from_names(lib.xkb_context_new(0), ctypes.byref(names), 0)
+    if not km:
+        raise WaylandError("libxkbcommon could not build a US keymap")
+    return ctypes.string_at(lib.xkb_keymap_get_as_string(km, 1)).decode()
+
+
+# wl_shm / DRM format -> (bytes per pixel, position of B, G, R in memory)
+_FORMATS = {0: (4, 0, 1, 2), 1: (4, 0, 1, 2), 0x34324258: (4, 2, 1, 0), 0x34324241: (4, 2, 1, 0), 0x34324752: (3, 0, 1, 2), 0x34324742: (3, 2, 1, 0)}
+
+
+def _to_bgrx(data: bytes, fmt: int, w: int, h: int, stride: int, flipped: bool) -> bytes:
+    if fmt not in _FORMATS:
+        raise WaylandError(f"unsupported capture format {fmt:#x}")
+    n, b, g, r = _FORMATS[fmt]
+    if (n, b, stride, flipped) == (4, 0, w * 4, False):
+        return data
+    import numpy as np
+
+    a = np.frombuffer(data, np.uint8).reshape(h, stride)[:, :w * n].reshape(h, w, n)
+    out = np.zeros((h, w, 4), np.uint8)
+    out[..., 0], out[..., 1], out[..., 2] = a[..., b], a[..., g], a[..., r]
+    return (out[::-1] if flipped else out).tobytes()
+
+
+class Frame:
+    """One captured screen, 4 bytes per pixel (B, G, R, X)."""
+
+    __slots__ = ("w", "h", "data", "t")
+
+    def __init__(self, w: int, h: int, data: bytes, t: float):
+        self.w, self.h, self.data, self.t = w, h, data, t
+
+    def image(self) -> Any:
+        from PIL import Image
+
+        return Image.frombuffer("RGB", (self.w, self.h), self.data, "raw", "BGRX", self.w * 4, 1)
+
+    def array(self) -> Any:
+        import numpy as np
+
+        return np.frombuffer(self.data, np.uint8).reshape(self.h, self.w, 4)
+
+
+class WaylandDesk:
+    def __init__(self, socket_path: str | Path, *, allowed_root: str | Path, input: bool = True):
+        real, root = Path(socket_path).resolve(), Path(allowed_root).resolve()
+        if root == Path("/") or root == Path(f"/run/user/{os.getuid()}") or root not in real.parents:
+            raise WaylandError(f"refusing to open {real}: not inside the sandbox runtime directory")
+        self._lock = threading.RLock()
+        self._s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self._s.settimeout(5)
+        self._s.connect(str(real))
+        self._buf = b""
+        self._next = 2
+        self._on: dict[int, Callable[[int, bytes], None]] = {1: self._display_event}
+        self._globals: dict[str, tuple[int, int]] = {}
+        self._shm_cache: tuple[tuple[int, int, int, int], mmap.mmap, int] | None = None
+        self.size = (0, 0)
+        self.pos = (0, 0)
+        self._extra: dict[str, int] = {}
+
+        reg = self._new(self._registry_event)
+        self._send(1, 1, struct.pack("<I", reg))
+        self._roundtrip()
+        need = ("wl_seat", "wl_output", "wl_shm", "zwlr_virtual_pointer_manager_v1", "zwp_virtual_keyboard_manager_v1", "zwlr_screencopy_manager_v1")
+        missing = [n for n in need if n not in self._globals]
+        if missing:
+            raise WaylandError(f"compositor lacks {', '.join(missing)}")
+        self._reg = reg
+        self._seat = self._bind("wl_seat", 1)
+        self._output = self._bind("wl_output", 1, self._output_event)
+        self._shm = self._bind("wl_shm", 1)
+        self._copy = self._bind("zwlr_screencopy_manager_v1", 3)
+        if not input:
+            self._roundtrip()
+            return
+        vpm, vkm = self._bind("zwlr_virtual_pointer_manager_v1", 1), self._bind("zwp_virtual_keyboard_manager_v1", 1)
+        self._ptr, self._kbd = self._new(), self._new()
+        self._send(vpm, 0, struct.pack("<II", self._seat, self._ptr))
+        self._send(vkm, 0, struct.pack("<II", self._seat, self._kbd))
+        self._base_keymap = us_keymap()
+        self._upload_keymap()
+        self._roundtrip()
+
+    # -- wire ---------------------------------------------------------------------------------------------------
+    def _new(self, handler: Callable[[int, bytes], None] | None = None) -> int:
+        i = self._next
+        self._next += 1
+        self._on[i] = handler or (lambda _o, _b: None)
+        return i
+
+    def _send(self, obj: int, op: int, body: bytes = b"", fd: int | None = None) -> None:
+        msg = struct.pack("<II", obj, ((8 + len(body)) << 16) | op) + body
+        if fd is None:
+            self._s.sendall(msg)
+        else:
+            self._s.sendmsg([msg], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [fd]))])
+
+    def _pump(self, timeout: float) -> bool:
+        if not select.select([self._s], [], [], max(0.0, timeout))[0]:
+            return False
+        chunk = self._s.recv(65536)
+        if not chunk:
+            raise WaylandError("sandbox compositor closed the connection")
+        self._buf += chunk
+        while len(self._buf) >= 8:
+            obj, so = struct.unpack_from("<II", self._buf)
+            size = so >> 16
+            if len(self._buf) < size:
+                break
+            body, self._buf = self._buf[8:size], self._buf[size:]
+            h = self._on.get(obj)
+            if h:
+                h(so & 0xFFFF, body)
+        return True
+
+    def _until(self, done: Callable[[], bool], timeout: float, what: str) -> None:
+        end = time.monotonic() + timeout
+        while not done():
+            left = end - time.monotonic()
+            if left <= 0:
+                raise WaylandError(f"timed out waiting for {what}")
+            self._pump(left)
+
+    def _roundtrip(self) -> None:
+        hit: list[int] = []
+        cb = self._new(lambda _o, _b: hit.append(1))
+        self._send(1, 0, struct.pack("<I", cb))
+        self._until(lambda: bool(hit), 5, "the compositor")
+        self._on.pop(cb, None)
+
+    def _bind(self, iface: str, ver: int, handler: Callable[[int, bytes], None] | None = None) -> int:
+        name, have = self._globals[iface]
+        i = self._new(handler)
+        self._send(self._reg, 0, struct.pack("<I", name) + _wstr(iface) + struct.pack("<II", min(ver, have), i))
+        return i
+
+    def _display_event(self, op: int, b: bytes) -> None:
+        if op == 0:
+            obj, code, n = struct.unpack_from("<III", b)
+            raise WaylandError(f"protocol error on object {obj} code {code}: {b[12:12 + n - 1].decode(errors='replace')}")
+
+    def _registry_event(self, op: int, b: bytes) -> None:
+        if op == 0:
+            name, n = struct.unpack_from("<II", b)
+            iface = b[8:8 + n - 1].decode()
+            self._globals.setdefault(iface, (name, struct.unpack_from("<I", b, 8 + _pad(n))[0]))
+
+    def _output_event(self, op: int, b: bytes) -> None:
+        if op == 1:
+            flags, w, h, _hz = struct.unpack("<Iiii", b)
+            if flags & 1:
+                self.size = (w, h)
+
+    # -- eyes ---------------------------------------------------------------------------------------------------
+    def capture(self, *, cursor: bool = False) -> Frame:
+        with self._lock:
+            info: dict[str, Any] = {}
+
+            def ev(op: int, b: bytes) -> None:
+                if op == 0:
+                    info["buf"] = struct.unpack("<IIII", b)
+                elif op == 1:
+                    info["flags"] = struct.unpack("<I", b)[0]
+                elif op == 2:
+                    info["ready"] = True
+                elif op == 3:
+                    info["failed"] = True
+                elif op == 6:
+                    info["done"] = True
+
+            fr = self._new(ev)
+            self._send(self._copy, 0, struct.pack("<IiI", fr, int(cursor), self._output))
+            self._until(lambda: "done" in info or "failed" in info, 3, "a screen capture")
+            if "buf" not in info:
+                raise WaylandError("screen capture was refused")
+            fmt, w, h, stride = info["buf"]
+            if not self._shm_cache or self._shm_cache[0] != info["buf"]:
+                size = stride * h
+                fd = os.memfd_create("agent-frame", os.MFD_CLOEXEC)
+                os.ftruncate(fd, size)
+                pool, buf = self._new(), self._new()
+                self._send(self._shm, 0, struct.pack("<Ii", pool, size), fd)
+                self._send(pool, 0, struct.pack("<IiiiiI", buf, 0, w, h, stride, fmt))
+                self._send(pool, 1)
+                self._shm_cache = (info["buf"], mmap.mmap(fd, size), buf)
+                os.close(fd)
+            _, mm, buf = self._shm_cache
+            self._send(fr, 0, struct.pack("<I", buf))
+            self._until(lambda: "ready" in info or "failed" in info, 3, "a screen capture")
+            self._send(fr, 1)
+            self._on.pop(fr, None)
+            if "failed" in info:
+                raise WaylandError("screen capture failed")
+            self.size = (w, h)
+            return Frame(w, h, _to_bgrx(mm[:], fmt, w, h, stride, bool(info.get("flags", 0) & 1)), time.monotonic())
+
+    # -- hands --------------------------------------------------------------------------------------------------
+    @staticmethod
+    def _ms() -> int:
+        return int(time.monotonic() * 1000) & 0xFFFFFFFF
+
+    def _frame(self) -> None:
+        self._send(self._ptr, 4)
+
+    def move(self, x: float, y: float) -> None:
+        with self._lock:
+            w, h = self.size
+            x, y = max(0, min(w - 1, int(round(x)))), max(0, min(h - 1, int(round(y))))
+            self._send(self._ptr, 1, struct.pack("<IIIII", self._ms(), x, y, w, h))
+            self._frame()
+            self.pos = (x, y)
+
+    def button(self, name: str, down: bool) -> None:
+        with self._lock:
+            self._send(self._ptr, 2, struct.pack("<III", self._ms(), BTN[name], int(down)))
+            self._frame()
+
+    def click(self, x: float, y: float, *, button: str = "left", count: int = 1, mods: tuple[str, ...] = ()) -> None:
+        with self._lock:
+            # Arrive one pixel off, then land: toolkits that need a hover before a press (Blender, some menus) get one.
+            if self.pos != (int(round(x)), int(round(y))):
+                self.move(x - 1 if x >= 1 else x + 1, y)
+                self._roundtrip()
+                time.sleep(0.012)
+            self.move(x, y)
+            self._roundtrip()
+            time.sleep(0.012)
+            self._mods_down(mods)
+            for i in range(count):
+                if i:
+                    time.sleep(0.04)
+                self.button(button, True)
+                time.sleep(0.02)
+                self.button(button, False)
+            self._mods_up(mods)
+            self._roundtrip()
+
+    def drag(self, pts: list[tuple[float, float]], *, button: str = "left", mods: tuple[str, ...] = ()) -> None:
+        with self._lock:
+            self.move(*pts[0])
+            time.sleep(0.03)
+            self._mods_down(mods)
+            self.button(button, True)
+            time.sleep(0.04)
+            for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+                steps = max(6, min(40, int(max(abs(x1 - x0), abs(y1 - y0)) / 12)))
+                for i in range(1, steps + 1):
+                    self.move(x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps)
+                    time.sleep(0.006)
+            time.sleep(0.04)
+            self.button(button, False)
+            self._mods_up(mods)
+            self._roundtrip()
+
+    def scroll(self, x: float, y: float, *, dy: int = 0, dx: int = 0) -> None:
+        """Positive dy scrolls down, positive dx scrolls right. One unit is one wheel notch."""
+        with self._lock:
+            self.move(x, y)
+            self._roundtrip()
+            for axis, n in ((0, dy), (1, dx)):
+                step = 1 if n > 0 else -1
+                for _ in range(abs(int(n))):
+                    self._send(self._ptr, 5, struct.pack("<I", 0))
+                    self._send(self._ptr, 7, struct.pack("<IIii", self._ms(), axis, step * 15 * 256, step))
+                    self._frame()
+                    time.sleep(0.008)
+            self._roundtrip()
+
+    # -- keyboard -----------------------------------------------------------------------------------------------
+    def _upload_keymap(self) -> None:
+        text = self._base_keymap
+        if self._extra:
+            names = {}
+            import re
+
+            for m in re.finditer(r"<(\w+)>\s*=\s*(\d+);", text):
+                names[int(m.group(2))] = m.group(1)
+            lines, codes = [], []
+            for ch, code in self._extra.items():
+                nm = names.get(code + 8)
+                if nm is None:
+                    nm = f"X{code}"
+                    codes.append(f"\t<{nm}> = {code + 8};\n")
+                lines.append(f"\toverride key <{nm}> {{ [ U{ord(ch):04X} ] }};\n")
+            if codes:
+                i = text.index("xkb_keycodes")
+                i = text.index("};", i)
+                text = text[:i] + "".join(codes) + text[i:]
+            i = text.index("{", text.index("xkb_symbols")) + 1
+            end = text.rindex("};", i, text.rindex("};"))
+            for ch, code in self._extra.items():
+                nm = names.get(code + 8)
+                if nm:
+                    text = re.sub(rf"\n\s*key <{nm}>\s*\{{[^;]*\}};", "", text)
+            end = text.rindex("};", 0, text.rindex("};"))
+            text = text[:end] + "".join(ln.replace("override ", "") for ln in lines) + text[end:]
+        blob = text.encode() + b"\0"
+        fd = os.memfd_create("agent-keymap", os.MFD_CLOEXEC)
+        try:
+            os.write(fd, blob)
+            self._send(self._kbd, 0, struct.pack("<II", 1, len(blob)), fd)
+        finally:
+            os.close(fd)
+
+    def _key(self, code: int, down: bool) -> None:
+        self._send(self._kbd, 1, struct.pack("<III", self._ms(), code, int(down)))
+
+    def _set_mods(self, mask: int) -> None:
+        self._send(self._kbd, 2, struct.pack("<IIII", mask, 0, 0, 0))
+
+    def _mods_down(self, mods: tuple[str, ...]) -> None:
+        mask = 0
+        for m in mods:
+            mask |= MODS[m][1]
+            self._key(MODS[m][0], True)
+        if mods:
+            self._set_mods(mask)
+
+    def _mods_up(self, mods: tuple[str, ...]) -> None:
+        for m in reversed(mods):
+            self._key(MODS[m][0], False)
+        if mods:
+            self._set_mods(0)
+
+    def key(self, combo: str, *, hold: float = 0.012) -> None:
+        """Press one key or chord such as `Return`, `ctrl+shift+s`, `alt+F4`, `ctrl++`."""
+        raw = combo.strip()
+        parts = [p for p in raw.replace("++", "+plus").split("+") if p] if raw not in ("+",) else ["plus"]
+        *mods, last = parts
+        mods = [m.lower() for m in mods]
+        bad = [m for m in mods if m not in MODS]
+        if bad:
+            raise ValueError(f"unknown modifier {bad[0]!r} in {combo!r}")
+        low = last.lower()
+        with self._lock:
+            if low in MODS and not mods:
+                self._mods_down((low,)); time.sleep(hold); self._mods_up((low,)); self._roundtrip()
+                return
+            if low in KEYS:
+                code = KEYS[low]
+                if low == "plus" and "shift" not in mods:
+                    mods.append("shift")
+            elif len(last) == 1 and last in CHARS:
+                code, sh = CHARS[last if not mods else last.lower() if last.isalpha() else last]
+                if sh and "shift" not in mods:
+                    mods.append("shift")
+            else:
+                raise ValueError(f"unknown key {last!r} in {combo!r}")
+            self._mods_down(tuple(mods))
+            self._key(code, True)
+            time.sleep(hold)
+            self._key(code, False)
+            self._mods_up(tuple(mods))
+            self._roundtrip()
+
+    def type(self, text: str, *, delay: float = 0.004) -> None:
+        with self._lock:
+            new = [c for c in dict.fromkeys(text) if c not in CHARS and c not in self._extra and c != "\r"]
+            if new:
+                if len(self._extra) + len(new) > len(_SPARE):
+                    self._extra.clear()
+                    new = [c for c in dict.fromkeys(text) if c not in CHARS and c != "\r"]
+                if len(new) > len(_SPARE):
+                    for i in range(0, len(text), len(_SPARE)):
+                        self.type(text[i:i + len(_SPARE)], delay=delay)
+                    return
+                free = [c for c in _SPARE if c not in self._extra.values()]
+                self._extra.update(zip(new, free))
+                self._upload_keymap()
+                self._roundtrip()
+                time.sleep(0.03)
+            shifted = False
+            for ch in text:
+                if ch == "\r":
+                    continue
+                code, sh = CHARS.get(ch) or (self._extra[ch], False)
+                if sh != shifted:
+                    self._key(42, sh)
+                    self._set_mods(1 if sh else 0)
+                    shifted = sh
+                self._key(code, True)
+                self._key(code, False)
+                if delay:
+                    time.sleep(delay)
+            if shifted:
+                self._key(42, False)
+                self._set_mods(0)
+            self._roundtrip()
+
+    def close(self) -> None:
+        try:
+            self._s.close()
+        except OSError:
+            pass

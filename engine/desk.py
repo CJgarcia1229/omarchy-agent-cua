@@ -1,0 +1,540 @@
+"""
+A desk: one private screen an agent can use like a person would, with nothing shared with the user's desktop.
+
+The caller (Claude, Codex, any model) is the brain. This module is only eyes and hands, built around one idea: a model
+round trip costs seconds and an input event costs milliseconds, so do many steps per call and never sleep blindly.
+
+  - `do(steps)` runs a batch. After each step it watches the screen until it stops changing.
+  - A step may target visible text that is not on screen yet ("Export..." in a menu the previous step opens). It is
+    looked up live and waited for, so a whole menu > dialog > save flow fits in one call.
+  - The first step that cannot be done stops the batch and says why. Nothing is guessed.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+from . import screens, sight
+from .config import sanitize_slug
+from .wl import BTN, MODS, Frame, WaylandDesk
+from .workspace_mgr import STATE_DIR, resolve_desktop_command
+
+_BROWSER = re.compile(r"(chrom(e|ium)|brave|vivaldi|msedge|microsoft-edge)", re.I)
+VERBS = ("click", "type", "key", "scroll", "drag", "move", "wait", "wait_gone", "wait_file", "focus")
+_COMMON = {"timeout"}
+_ARGS = {
+    "click": {"button", "count", "mods", "near", "nth"},
+    "type": {"at", "clear", "enter", "near", "nth"},
+    "key": {"times"},
+    "scroll": {"dy", "dx"},
+    "drag": {"button", "mods"},
+    "move": {"near", "nth"},
+    "wait": set(), "wait_gone": set(), "wait_file": set(), "focus": set(),
+}
+
+
+class StepError(RuntimeError):
+    pass
+
+
+class _Died(RuntimeError):
+    pass
+
+
+def check_steps(steps: Any) -> list[dict[str, Any]]:
+    """Validate the whole batch before anything runs, so a typo in step 5 cannot leave steps 1-4 half done."""
+    if not isinstance(steps, list) or not steps:
+        raise ValueError("`steps` must be a non-empty list")
+    if len(steps) > 60:
+        raise ValueError("at most 60 steps per call")
+    for i, st in enumerate(steps, 1):
+        if not isinstance(st, dict):
+            raise ValueError(f"step {i} must be an object such as {{\"click\": \"File\"}}")
+        verbs = [v for v in VERBS if v in st]
+        if len(verbs) != 1:
+            raise ValueError(f"step {i} needs exactly one of: {', '.join(VERBS)}")
+        v = verbs[0]
+        extra = set(st) - {v} - _ARGS[v] - _COMMON
+        if extra:
+            raise ValueError(f"step {i} ({v}): unknown option {', '.join(sorted(extra))}. Allowed: {', '.join(sorted(_ARGS[v] | _COMMON))}")
+        val = st[v]
+        if v in ("click", "move"):
+            _target_ok(i, val)
+        elif v == "scroll":
+            _target_ok(i, val, text=False)
+            if not (st.get("dy") or st.get("dx")):
+                raise ValueError(f"step {i} (scroll) needs dy or dx in wheel notches")
+        elif v == "drag":
+            if not isinstance(val, list) or len(val) < 2:
+                raise ValueError(f"step {i} (drag) needs a list of at least two [x, y] points")
+            for p in val:
+                _target_ok(i, p, text=False)
+        elif v == "wait":
+            if isinstance(val, bool) or not isinstance(val, (int, float, str)):
+                raise ValueError(f"step {i} (wait) takes milliseconds or the text to wait for")
+        elif not isinstance(val, str):
+            raise ValueError(f"step {i} ({v}) takes a string")
+        if "at" in st:
+            _target_ok(i, st["at"])
+        if st.get("button", "left") not in BTN:
+            raise ValueError(f"step {i}: button must be left, right or middle")
+        for m in st.get("mods") or []:
+            if m not in MODS:
+                raise ValueError(f"step {i}: unknown modifier {m!r}")
+    return steps
+
+
+def _target_ok(i: int, t: Any, text: bool = True) -> None:
+    if isinstance(t, str) and text and t.strip():
+        return
+    if isinstance(t, (list, tuple)) and len(t) == 2 and all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in t):
+        return
+    raise ValueError(f"step {i}: target must be [x, y]" + (" or the visible text" if text else ""))
+
+
+class Desk:
+    def __init__(self, name: str, *, width: int = 1280, height: int = 800, profile: str = "clean"):
+        if profile not in ("clean", "saved", "mine"):
+            raise ValueError("profile must be clean, saved or mine")
+        self.name = sanitize_slug(name, "desk")
+        self.lock = threading.RLock()
+        self.screen = screens.boot(self.name, width=max(640, min(2560, int(width))), height=max(480, min(1600, int(height))))
+        self.rt = self.screen.rt
+        try:
+            self.wl = WaylandDesk(self.screen.wayland_socket, allowed_root=self.rt)
+            self.profile = profile
+            if profile == "mine":
+                self.home = Path.home()
+            elif profile == "saved":
+                self.home = STATE_DIR / "desk-homes" / self.name
+            else:
+                self.home = self.rt / "home"
+            self.home.mkdir(mode=0o700, parents=True, exist_ok=True)
+            if profile != "mine":
+                (self.home / "tmp").mkdir(mode=0o700, exist_ok=True)
+        except Exception:
+            self.screen.close()
+            raise
+        self.reader = sight.Reader()
+        self.last: Frame | None = None
+        self._recent: Any = None  # tiles changed by the last action: breaks ties between equal text matches
+        self._n = 0
+        self._bg: Any = None
+
+    # -- apps ---------------------------------------------------------------------------------------------------
+    def _env(self) -> dict[str, str]:
+        env = self.screen.app_env()
+        # No system bus: an app on a desk must not reach login, network or Bluetooth services of the real machine, and
+        # browsers abort when that bus drops them for having too many clients.
+        env["DBUS_SYSTEM_BUS_ADDRESS"] = env.get("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
+        env.update(NO_AT_BRIDGE="1", GTK_USE_PORTAL="0", GIO_USE_VFS="local", GSETTINGS_BACKEND="keyfile", GTK_A11Y="none", QT_ACCESSIBILITY="0", QT_QPA_PLATFORM="wayland;xcb")
+        if self.profile != "mine":
+            h = self.home
+            env.update(HOME=str(h), XDG_CONFIG_HOME=str(h / ".config"), XDG_DATA_HOME=str(h / ".local/share"), XDG_CACHE_HOME=str(h / ".cache"), XDG_STATE_HOME=str(h / ".local/state"), TMPDIR=str(h / "tmp"))
+        return env
+
+    def _browser_cmd(self, argv: list[str]) -> list[str]:
+        """Always a private browser profile: sharing the user's would open the page in their own running browser."""
+        prof = (self.home if self.profile != "mine" else self.rt / "home") / "browser"
+        prefs = prof / "Default" / "Preferences"
+        if not prefs.exists():
+            prefs.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            prefs.write_text(json.dumps({"credentials_enable_service": False, "profile": {"password_manager_enabled": False}, "browser": {"has_seen_welcome_page": True}}))
+        rest = [a for a in argv[1:] if not a.startswith("--user-data-dir")]
+        if self.profile == "clean":
+            rest.insert(0, "--disable-extensions")  # system-wide ones would open their own tabs
+        return [argv[0], f"--user-data-dir={prof}", "--no-first-run", "--no-default-browser-check", "--password-store=basic", "--ozone-platform=wayland", "--disable-features=Translate", *rest]
+
+    def launch(self, app: str, *, env: dict[str, str] | None = None, cwd: str | None = None, timeout: float = 20.0) -> dict[str, Any]:
+        with self.lock:
+            app = app.strip()
+            if re.match(r"^(https?|file)://", app) or app.startswith("about:"):
+                exe = next((b for b in ("google-chrome-stable", "chromium", "brave", "google-chrome") if shutil.which(b)), None)
+                if not exe:
+                    raise RuntimeError("no Chromium-family browser is installed")
+                argv = [exe, app]
+            else:
+                argv = shlex.split(resolve_desktop_command(app))
+            if not (shutil.which(argv[0]) or Path(argv[0]).exists()):
+                raise RuntimeError(f"{argv[0]!r} is not installed")
+            browser = bool(_BROWSER.search(Path(argv[0]).name))
+            if browser:
+                argv = self._browser_cmd(argv)
+            for k in env or {}:
+                if not re.match(r"^[A-Za-z_]\w{0,63}$", k):
+                    raise ValueError(f"invalid environment variable name {k!r}")
+            try:
+                return self._start(argv, env, cwd, timeout)
+            except _Died:
+                if not browser:
+                    raise
+                # A browser that dies at startup has almost always lost the GPU (no free video memory): draw on the CPU.
+                return self._start([argv[0], "--disable-gpu", *argv[1:]], env, cwd, timeout)
+
+    def _start(self, argv: list[str], env: dict[str, str] | None, cwd: str | None, timeout: float) -> dict[str, Any]:
+        with self.lock:
+            self._n += 1
+            exited = self.rt / f"app{self._n}.exit"
+            log = self.rt / f"app{self._n}.log"
+            sh = self.rt / f"app{self._n}.sh"
+            exports = "".join(f"export {k}={shlex.quote(str(v))}\n" for k, v in {**self._env(), **(env or {})}.items())
+            sh.write_text(f"#!/bin/sh\n{exports}cd {shlex.quote(str(cwd or self.home))} || exit 1\n{shlex.join(argv)} > {shlex.quote(str(log))} 2>&1\necho $? > {shlex.quote(str(exited))}\n")
+            sh.chmod(0o700)
+            before = {c["id"] for c in self.screen.windows()}
+            t0 = time.monotonic()
+            self.screen.run(sh)
+            new = gone = None
+            while time.monotonic() - t0 < timeout:
+                new = next((c for c in self.screen.windows() if c["id"] not in before), None)
+                if new:
+                    break
+                if exited.exists() and gone is None:
+                    gone = time.monotonic()
+                # Exit code 0 may be a launcher that handed over to another process; anything else is a failure.
+                if gone and time.monotonic() - gone > (4.0 if exited.read_text().strip() == "0" else 0.3):
+                    break
+                time.sleep(0.02)
+            if not new:
+                tail = log.read_text(errors="replace")[-600:] if log.exists() else ""
+                how = f"exited with code {exited.read_text().strip()} before opening a window" if gone else f"opened no window within {timeout:.0f}s"
+                raise (_Died if gone else RuntimeError)(f"{Path(argv[0]).name} {how}." + (f" Its output:\n{tail}" if tail.strip() else ""))
+            appeared = time.monotonic() - t0
+            self._ready(before, t0 + max(timeout, appeared + 8.0))
+            new = next((c for c in self.screen.windows() if c["id"] not in before), new)
+            return {"window": new["title"] or new["app"], "appeared_s": round(appeared, 2), "ready_s": round(time.monotonic() - t0, 2)}
+
+    def _ready(self, before: set[str], end: float) -> None:
+        """Past the splash screen: a window is up, the picture holds still and the app has stopped loading."""
+        calm = 0
+        while time.monotonic() < end:
+            _, moving = self.settle(None, react=0.18, quiet=0.15, cap=2.0)
+            mine = [c for c in self.screen.windows() if c["id"] not in before]
+            splash = all(re.search(r"splash|starting up|loading", str(c.get("title")), re.I) for c in mine)
+            calm = 0 if (moving or splash or self.busy()) else calm + 1
+            if calm >= 2:
+                return
+
+    def busy(self) -> bool:
+        """True while an app on this desk is using most of a CPU core, i.e. it is still working on something."""
+        def ticks() -> dict[int, int]:
+            out = {}
+            for pid in {c["pid"] for c in self.screen.windows()}:
+                try:
+                    f = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+                    out[pid] = int(f[11]) + int(f[12])
+                except (OSError, IndexError, ValueError):
+                    pass
+            return out
+
+        a, t0 = ticks(), time.monotonic()
+        time.sleep(0.1)
+        b, dt = ticks(), time.monotonic() - t0
+        return any((b[p] - a[p]) / os.sysconf("SC_CLK_TCK") / dt > 0.55 for p in b if p in a)
+
+    def windows(self) -> list[str]:
+        return [c["title"] or c["app"] or "untitled" for c in self.screen.windows()]
+
+    # -- seeing -------------------------------------------------------------------------------------------------
+    def settle(self, before: Frame | None, *, react: float = 0.25, quiet: float = 0.09, cap: float = 1.5) -> tuple[Frame, bool]:
+        """Watch the screen until it reacts and then holds still. Returns (frame, still_moving)."""
+        t0 = time.monotonic()
+        prev = before or self.wl.capture()
+        parr = prev.array()
+        base = parr
+        reacted, last_move = False, t0
+        hot: dict[tuple[int, int], int] = {}
+        while True:
+            time.sleep(0.012)
+            f = self.wl.capture()
+            arr = f.array()
+            now = time.monotonic()
+            t = sight.changed_tiles(parr, arr)
+            n = int(t.sum())
+            if n and not (n <= 3 and reacted):  # three tiles or fewer is a blinking caret, not a reaction in progress
+                ys, xs = t.nonzero()
+                keys = list(zip(ys.tolist(), xs.tolist()))
+                for k in keys:
+                    hot[k] = hot.get(k, 0) + 1
+                # Tiles that never stop (spinner, video, blinking cursor) must not hold the step up forever.
+                if now - t0 < 0.5 or any(hot[k] < 12 for k in keys):
+                    last_move = now
+                reacted = True
+            prev, parr = f, arr
+            if reacted and now - last_move >= quiet:
+                break
+            if not reacted and now - t0 >= react:
+                break
+            if now - t0 >= cap:
+                self._note(base, arr)
+                self.last = f
+                return f, True
+        self._note(base, parr)
+        self.last = prev
+        return prev, False
+
+    def _note(self, a: Any, b: Any) -> None:
+        self._recent = sight.changed_tiles(a, b)
+
+    def read_ahead(self) -> None:
+        """Read the screen while the model is thinking, so the next text target is usually already known."""
+        f = self.last
+        if f is None or (self._bg and self._bg.is_alive()):
+            return
+        self._bg = threading.Thread(target=lambda: self.reader.words(f.array()), daemon=True)
+        self._bg.start()
+
+    def png(self, frame: Frame | None = None, region: list[int] | None = None) -> tuple[bytes, str]:
+        im = (frame or self.last or self.wl.capture()).image()
+        if region:
+            x, y, w, h = (int(v) for v in region)
+            x, y = max(0, min(im.width - 1, x)), max(0, min(im.height - 1, y))
+            im = im.crop((x, y, min(im.width, x + max(8, w)), min(im.height, y + max(8, h))))
+            k = min(4.0, 1200 / im.width, 900 / im.height)
+            if k > 1:
+                from PIL import Image
+
+                im = im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS)
+        buf = io.BytesIO()
+        im.save(buf, "PNG", compress_level=1)
+        if buf.tell() < 700_000:
+            return buf.getvalue(), "image/png"
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=88)
+        return buf.getvalue(), "image/jpeg"
+
+    def look(self) -> Frame:
+        self.last = self.wl.capture()
+        return self.last
+
+    def text(self, region: list[int] | None = None) -> list[dict[str, Any]]:
+        ls = sight.lines(self.reader.words(self.look().array()))
+        if region:
+            x, y, w, h = region
+            ls = [ln for ln in ls if x <= ln["x"] + ln["w"] / 2 < x + w and y <= ln["y"] + ln["h"] / 2 < y + h]
+        return ls
+
+    # -- targets ------------------------------------------------------------------------------------------------
+    def _hits(self, text: str) -> list[dict[str, Any]]:
+        return sight.find(self.reader.words(self.look().array()), text)
+
+    def _pick(self, hits: list[dict[str, Any]], step: dict[str, Any]) -> dict[str, Any] | None:
+        if not hits:
+            return None
+        if step.get("near"):
+            x, y = step["near"]
+            return min(hits, key=lambda h: (h["score"] < 0.8, (h["x"] - x) ** 2 + (h["y"] - y) ** 2))
+        top = [h for h in hits if h["score"] >= hits[0]["score"] - 0.04]
+        if step.get("nth"):
+            top.sort(key=lambda h: (h["y"] // 8, h["x"]))
+            n = int(step["nth"])
+            return top[n - 1] if 0 < n <= len(top) else None
+        if len(top) == 1:
+            return top[0]
+        if self._recent is not None:
+            fresh = [h for h in top if self._recent[min(self._recent.shape[0] - 1, h["y"] // sight.TILE), min(self._recent.shape[1] - 1, h["x"] // sight.TILE)]]
+            if len(fresh) == 1:
+                return fresh[0]
+        where = ", ".join(f"[{h['x']},{h['y']}] in \"{h['line'][:40]}\"" for h in top[:6])
+        raise StepError(f"\"{step.get('_t')}\" appears {len(top)} times: {where}. Use coordinates, or add near/nth.")
+
+    def locate(self, target: Any, step: dict[str, Any], timeout: float) -> tuple[float, float, str]:
+        if not isinstance(target, str):
+            x, y = float(target[0]), float(target[1])
+            w, h = self.wl.size
+            if not (0 <= x < w and 0 <= y < h):
+                raise StepError(f"[{x:.0f},{y:.0f}] is outside the {w}x{h} screen")
+            return x, y, ""
+        start = time.monotonic()
+        end = start + timeout
+        st = {**step, "_t": target}
+        amb: StepError | None = None
+        while True:
+            hits: list[dict[str, Any]] = []
+            try:
+                hits = self._hits(target)
+                amb = None
+                h = self._pick(hits, st)
+                # "Open" inside a dialog titled "Open File" is probably not the button: give an exact match a moment.
+                if h and h["score"] < 0.95 and time.monotonic() - start < min(1.0, timeout / 2):
+                    h = None
+                if h:
+                    note = "" if h["score"] >= 0.95 else f" (matched \"{h['text']}\" in \"{h['line'][:50]}\")"
+                    return h["x"], h["y"], f"@[{h['x']},{h['y']}]{note}"
+            except StepError as exc:
+                amb = exc
+            self._fit()
+            if time.monotonic() >= end:
+                raise amb or StepError(f"\"{target}\" is not visible on screen (waited {timeout:.1f}s)")
+            self._until_change(min(0.25, max(0.05, end - time.monotonic())))
+
+    def _until_change(self, limit: float) -> None:
+        a = self.last.array() if self.last else None
+        end = time.monotonic() + limit
+        while time.monotonic() < end:
+            time.sleep(0.03)
+            f = self.wl.capture()
+            if a is None or int(sight.changed_tiles(a, f.array()).sum()) > 0:
+                return
+
+    # -- doing --------------------------------------------------------------------------------------------------
+    def do(self, steps: list[dict[str, Any]]) -> dict[str, Any]:
+        check_steps(steps)
+        with self.lock:
+            t0 = time.monotonic()
+            wins = self.screen.windows()
+            start = self.look()
+            notes: list[str] = []
+            done, error, moving = 0, None, False
+            for i, st in enumerate(steps, 1):
+                try:
+                    note, moving = self._one(st, last=i == len(steps))
+                    if note:
+                        notes.append(f"{i}. {note}")
+                    done = i
+                except StepError as exc:
+                    error = f"Stopped at step {i} of {len(steps)} ({_brief(st)}): {exc}"
+                    break
+            working = False
+            if not error:
+                self.last, moving = self.settle(self.last, react=0.45, quiet=0.12, cap=2.0)
+                # A still picture is not proof: the app may be computing before it redraws.
+                for _ in range(4):
+                    working = self.busy()
+                    if not working:
+                        break
+                    self.last, moving = self.settle(self.last, react=0.5, quiet=0.12, cap=1.5)
+            after = self.screen.windows()
+            a0, a1 = {c["id"]: c for c in wins}, {c["id"]: c for c in after}
+            box = sight.tiles_bbox(sight.changed_tiles(start.array(), self.last.array()), self.last.w, self.last.h)
+            res = {
+                "ok": error is None,
+                "done": done,
+                "total": len(steps),
+                "error": error,
+                "notes": notes,
+                "seconds": round(time.monotonic() - t0, 2),
+                "changed": list(box) if box else None,
+                "still_moving": moving,
+                "working": working,
+                "opened": [c["title"] or c["app"] for a, c in a1.items() if a not in a0],
+                "closed": [c["title"] or c["app"] for a, c in a0.items() if a not in a1],
+            }
+            self.read_ahead()
+            return res
+
+    def _one(self, st: dict[str, Any], *, last: bool) -> tuple[str, bool]:
+        verb = next(v for v in VERBS if v in st)
+        val = st[verb]
+        timeout = max(0.0, min(300.0, float(st.get("timeout", 5.0))))
+        before = self.last
+        note = ""
+        if verb in ("click", "move"):
+            x, y, note = self.locate(val, st, timeout)
+            before = self.last
+            if verb == "click":
+                self.wl.click(x, y, button=st.get("button", "left"), count=max(1, min(3, int(st.get("count", 1)))), mods=tuple(st.get("mods") or ()))
+            else:
+                self.wl.move(x, y)
+            note = f"{verb} {json.dumps(val, ensure_ascii=False)} {note}" if note else ""
+        elif verb == "type":
+            if "at" in st:
+                x, y, note = self.locate(st["at"], st, timeout)
+                self.wl.click(x, y)
+                self.settle(self.last, react=0.12, quiet=0.05, cap=0.6)
+                note = f"typed at {json.dumps(st['at'], ensure_ascii=False)} {note}" if note else ""
+            if st.get("clear"):
+                self.wl.key("ctrl+a")
+                time.sleep(0.03)
+                self.wl.key("BackSpace")
+            self.wl.type(val)
+            if st.get("enter"):
+                time.sleep(0.03)
+                self.wl.key("Return")
+            before = self.last
+        elif verb == "key":
+            try:
+                for _ in range(max(1, min(100, int(st.get("times", 1))))):
+                    self.wl.key(val)
+            except ValueError as exc:
+                raise StepError(str(exc)) from None
+        elif verb == "scroll":
+            x, y, _ = self.locate(val, st, 0)
+            self.wl.scroll(x, y, dy=int(st.get("dy", 0)), dx=int(st.get("dx", 0)))
+        elif verb == "drag":
+            pts = [self.locate(p, st, 0)[:2] for p in val]
+            self.wl.drag(pts, button=st.get("button", "left"), mods=tuple(st.get("mods") or ()))
+        elif verb == "wait":
+            if isinstance(val, (int, float)):
+                sec = max(0.0, min(120.0, val / 1000))
+                if sec > 2:
+                    time.sleep(sec)
+                    self.look()
+                else:  # "give it a moment": over as soon as the picture holds still and the app is idle
+                    end = time.monotonic() + sec
+                    while (left := end - time.monotonic()) > 0:
+                        _, mv = self.settle(self.last, react=min(0.45, left), quiet=0.1, cap=max(0.05, left))
+                        if not mv and not self.busy():
+                            break
+                return "", False
+            x, y, _ = self.locate(val, {**st, "near": [0, 0]}, float(st.get("timeout", 15.0)))
+            return f"\"{val}\" visible @[{x:.0f},{y:.0f}]", False
+        elif verb == "wait_gone":
+            end = time.monotonic() + float(st.get("timeout", 15.0))
+            while any(h["score"] >= 0.8 for h in self._hits(val)):
+                if time.monotonic() >= end:
+                    raise StepError(f"\"{val}\" is still on screen")
+                self._until_change(0.5)
+            return "", False
+        elif verb == "wait_file":
+            return self._wait_file(val, float(st.get("timeout", 15.0))), False
+        elif verb == "focus":
+            w = [c for c in self.screen.windows() if val.lower() in f"{c['title']} {c['app']}".lower()]
+            if not w:
+                raise StepError(f"no window matches {val!r}. Open: {', '.join(self.windows()) or 'none'}")
+            self.screen.focus(w[0]["id"])
+        if last:
+            return note, False  # the caller does the final, longer settle
+        quick = verb in ("type", "key", "move")
+        if verb in ("click", "key", "type"):
+            self._fit()
+        _, moving = self.settle(before, react=0.10 if quick else 0.25, quiet=0.05 if quick else 0.08, cap=0.8 if quick else 1.5)
+        return note, moving
+
+    def _fit(self) -> None:
+        if self.screen.kind == "hyprland":
+            self.screen.windows()
+
+    def _wait_file(self, path: str, timeout: float) -> str:
+        p = Path(path).expanduser()
+        end, prev = time.monotonic() + timeout, None
+        while time.monotonic() < end:
+            try:
+                s = p.stat()
+                cur = (s.st_size, s.st_mtime_ns)
+                if s.st_size and cur == prev:
+                    return f"{p} ready, {s.st_size} bytes"
+                prev = cur
+            except OSError:
+                prev = None
+            time.sleep(0.25)
+        raise StepError(f"{p} was not written within {timeout:.0f}s")
+
+    def close(self) -> None:
+        with self.lock:
+            self.wl.close()
+            self.screen.close()
+
+
+def _brief(st: dict[str, Any]) -> str:
+    s = json.dumps(st, ensure_ascii=False)
+    return s if len(s) < 90 else s[:87] + "..."

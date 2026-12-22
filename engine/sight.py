@@ -1,0 +1,395 @@
+"""Fast text finding on a captured screen: own line detection, one-line OCR on a few threads, and a per-line pixel cache."""
+
+from __future__ import annotations
+
+import difflib
+import os
+import re
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+
+from .perception import _LibTesseractEngine
+
+TILE = 16
+_WORKERS = max(2, min(4, (os.cpu_count() or 2) // 2))
+_local = threading.local()
+_exec: ThreadPoolExecutor | None = None
+_exec_lock = threading.Lock()
+
+
+def _pool() -> ThreadPoolExecutor:
+    global _exec
+    with _exec_lock:
+        if _exec is None:
+            _exec = ThreadPoolExecutor(_WORKERS, thread_name_prefix="ocr")
+        return _exec
+
+
+def _engine() -> _LibTesseractEngine:
+    eng = getattr(_local, "eng", None)
+    if eng is None:
+        eng = _local.eng = _LibTesseractEngine()
+    return eng
+
+
+def warm() -> None:
+    import numpy as np
+
+    blank = np.full((40, 120), 255, np.uint8)
+    for _ in range(_WORKERS * 2):
+        _pool().submit(_tsv, blank)
+
+
+def _tsv(gray: Any, psm: int = 7) -> str:
+    from PIL import Image
+
+    return _engine().get_tsv(Image.fromarray(gray), psm) or ""
+
+
+def changed_tiles(a: Any, b: Any) -> Any:
+    """Boolean tile grid: True where the two frames differ visibly."""
+    import numpy as np
+
+    if a.shape != b.shape:
+        return np.ones(((b.shape[0] + TILE - 1) // TILE, (b.shape[1] + TILE - 1) // TILE), bool)
+    h, w = b.shape[:2]
+    ne = a.view(np.uint32)[..., 0] != b.view(np.uint32)[..., 0]
+    if not ne.any():
+        return np.zeros(((h + TILE - 1) // TILE, (w + TILE - 1) // TILE), bool)
+    d = np.abs(a[..., :3].astype(np.int16) - b[..., :3]).max(axis=2) > 10
+    return np.logical_or.reduceat(np.logical_or.reduceat(d, np.arange(0, h, TILE), axis=0), np.arange(0, w, TILE), axis=1)
+
+
+def tiles_bbox(t: Any, w: int, h: int) -> tuple[int, int, int, int] | None:
+    import numpy as np
+
+    ys, xs = np.where(t)
+    if not len(ys):
+        return None
+    x0, y0 = int(xs.min()) * TILE, int(ys.min()) * TILE
+    return x0, y0, min(w, (int(xs.max()) + 1) * TILE) - x0, min(h, (int(ys.max()) + 1) * TILE) - y0
+
+
+def normalise(px: Any) -> Any:
+    """Dark text on white, whatever the theme: distance from the local background, stretched per neighbourhood."""
+    import numpy as np
+    from PIL import Image
+
+    g = px[..., :3].astype(np.float32) @ np.array([0.114, 0.587, 0.299], np.float32)
+    h, w = g.shape
+    # Local background = median of a coarse grid of blocks, smoothly upsampled. Text covers well under half of a block.
+    B = 12
+    H, W = max(1, h // B), max(1, w // B)
+    core = g[:H * B, :W * B] if h >= B and w >= B else np.resize(g, (B, B))
+    med = np.median(core.reshape(H, B, W, B).transpose(0, 2, 1, 3).reshape(H, W, B * B)[:, :, ::3], axis=2)
+    bg = np.asarray(Image.fromarray(np.repeat(np.repeat(med, B, 0), B, 1).astype(np.float32)).resize((w, h), Image.NEAREST))
+    d = np.abs(g - bg)
+    pk = np.max(np.pad(d, ((0, (-h) % B), (0, (-w) % B))).reshape(-(-h // B), B, -(-w // B), B), axis=(1, 3))
+    p = np.pad(pk, 1, mode="edge")
+    pk = np.maximum.reduce([p[1:-1, 1:-1], p[:-2, 1:-1], p[2:, 1:-1], p[1:-1, :-2], p[1:-1, 2:]])
+    pk = np.repeat(np.repeat(pk, B, 0), B, 1)[:h, :w]
+    out = 255 - np.clip(d / np.maximum(pk, 28) * 255, 0, 255)
+    return out.astype(np.uint8)
+
+
+def _long_runs(m: Any, n: int, axis: int) -> Any:
+    """Pixels that sit in a straight run of at least n: box borders, rules and underlines, never letters."""
+    import numpy as np
+
+    if axis == 0:
+        return _long_runs(m.T, n, 1).T
+    if m.shape[1] <= n:
+        return np.zeros_like(m)
+    c = np.pad(np.cumsum(m, axis=1, dtype=np.int32), ((0, 0), (1, 0)))
+    full = (c[:, n:] - c[:, :-n]) == n
+    c2 = np.pad(np.cumsum(full, axis=1, dtype=np.int32), ((0, 0), (1, 0)))
+    k = full.shape[1]
+    idx = np.arange(m.shape[1])
+    return (c2[:, np.minimum(idx + 1, k)] - c2[:, np.clip(idx - n + 1, 0, k)]) > 0
+
+
+def _split_at_borders(ink: Any, x0: int, y0: int, x1: int, y1: int) -> list[tuple[int, int, int, int]]:
+    """
+    Neighbouring buttons and fields touch, so they arrive as one box. A column inked over the full height is a border
+    if the rest of the box is clearly shorter without it; if the height stays the same it was a letter such as l.
+    """
+    import numpy as np
+
+    h = y1 - y0
+    whole = [(x0, y0, x1, y1)]
+    if h < 15 or x1 - x0 < 12:
+        return whole
+    sub = ink[y0:y1, x0:x1]
+    full = sub.mean(axis=0) >= 0.8
+    if not full.any():
+        return whole
+    cut = full | np.roll(full, 1) | np.roll(full, -1)
+    out = []
+    edges = np.flatnonzero(np.diff(np.pad(~cut, 1).astype(np.int8)))
+    for a, b in zip(edges[::2].tolist(), edges[1::2].tolist()):
+        part = sub[:, a:b]
+        rows = part.sum(axis=1)
+        if b - a < 5 or not rows.any():
+            continue
+        ys = np.flatnonzero(rows > 0.12 * rows.max())
+        xs = np.flatnonzero(part[ys[0]:ys[-1] + 1].any(axis=0))
+        out.append((x0 + a + int(xs[0]), y0 + int(ys[0]), x0 + a + int(xs[-1]) + 1, y0 + int(ys[-1]) + 1))
+    # Borders overshoot the text above AND below. Without its l and k a word also gets shorter, but only on top.
+    big = [b for b in out if b[2] - b[0] >= 12]
+    inside = big and min(b[1] for b in big) >= y0 + 2 and max(b[3] for b in big) <= y1 - 2
+    return [b for b in out if b[3] - b[1] >= 5] if inside else whole
+
+
+def text_boxes(norm: Any) -> list[tuple[int, int, int, int]]:
+    """Boxes (x0, y0, x1, y1) shaped like a line of text."""
+    boxes = _segment(norm, 34, 30)
+    extra = []
+    for x0, y0, x1, y1 in boxes:
+        # A tall box is a heading or a word stuck to its button's edge. Offer the inside as a second candidate.
+        if y1 - y0 >= 24 and x1 - x0 >= 24:
+            for a, b, c, d in _segment(norm[y0:y1, x0:x1], 17, 18):
+                if c - a >= 14 and 11 <= d - b <= 0.8 * (y1 - y0):
+                    extra.append((x0 + a, y0 + b, x0 + c, y0 + d))
+    return boxes + extra
+
+
+def _segment(norm: Any, tall: int, wide: int) -> list[tuple[int, int, int, int]]:
+    import numpy as np
+
+    h, w = norm.shape
+    ink = norm < 150
+    ink &= ~(_long_runs(ink, tall, 0) | _long_runs(ink, wide, 1))
+    g = 5
+    c = np.pad(np.cumsum(ink, axis=1, dtype=np.int32), ((0, 0), (1, 0)))
+    idx = np.arange(w)
+    m = (c[:, np.minimum(idx + g, w)] - c[:, np.maximum(idx - g, 0)]) > 0
+    # Label connected runs row by row.
+    d = np.diff(np.pad(m, ((0, 0), (1, 1))).astype(np.int8), axis=1)
+    sy, sx = np.nonzero(d == 1)
+    _, ex = np.nonzero(d == -1)
+    parent: list[int] = []
+    box: list[list[int]] = []
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    prev: list[tuple[int, int, int]] = []
+    cur: list[tuple[int, int, int]] = []
+    row = -1
+    for y, x0, x1 in zip(sy.tolist(), sx.tolist(), ex.tolist()):
+        if y != row:
+            prev = cur if y == row + 1 else []
+            cur, row, j = [], y, 0
+        while j < len(prev) and prev[j][1] <= x0:
+            j += 1
+        k, lab = j, -1
+        while k < len(prev) and prev[k][0] < x1:
+            r = root(prev[k][2])
+            if lab < 0:
+                lab = r
+            elif r != lab:
+                parent[r] = lab
+                a, b = box[lab], box[r]
+                box[lab] = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]
+            k += 1
+        if lab < 0:
+            lab = len(parent)
+            parent.append(lab)
+            box.append([x0, y, x1, y + 1])
+        else:
+            a = box[lab]
+            box[lab] = [min(a[0], x0), a[1], max(a[2], x1), y + 1]
+        cur.append((x0, x1, lab))
+    out = []
+    for i, (x0, y0, x1, y1) in enumerate(box):
+        bh = y1 - y0
+        if parent[i] != i or not 5 <= bh <= 90 or x1 - x0 < 2 * g + 1 or (x1 - x0) < 0.5 * bh:
+            continue
+        fill = float(ink[y0:y1, x0:x1].mean())
+        if 0.06 < fill < 0.8:
+            out += _split_at_borders(ink, x0 + g - 1, y0, x1 - g + 1, y1)
+    # Join pieces of one line (dots of an i, words with a normal gap) so they are read in context.
+    out.sort(key=lambda b: (b[1] + b[3], b[0]))
+    merged: list[list[int]] = []
+    solid = _long_runs(norm < 150, 15, 0)
+    for b in sorted(out, key=lambda b: b[0]):
+        for q in merged:
+            ov = min(q[3], b[3]) - max(q[1], b[1])
+            if ov > 0.5 * min(q[3] - q[1], b[3] - b[1]) and -4 <= b[0] - q[2] <= 9 and not solid[(q[1] + q[3]) // 2, max(0, q[2]):b[0]].any() and max(q[3], b[3]) - min(q[1], b[1]) <= 1.5 * max(q[3] - q[1], b[3] - b[1]):
+                q[0], q[1], q[2], q[3] = min(q[0], b[0]), min(q[1], b[1]), max(q[2], b[2]), max(q[3], b[3])
+                break
+        else:
+            merged.append(list(b))
+    return [(max(0, x0 - 3), max(0, y0 - 3), min(w, x1 + 3), min(h, y1 + 3)) for x0, y0, x1, y1 in merged]
+
+
+def _read_box(crop: Any) -> list[tuple[str, float, float, float, float, float]]:
+    """OCR one line crop. Word boxes are relative to the crop."""
+    import numpy as np
+    from PIL import Image
+
+    h, w = crop.shape
+    k = max(1.0, min(3.0, 38 / max(8, h - 6))) if h < 40 else max(0.6, 44 / h)
+    im = np.pad(np.asarray(Image.fromarray(crop).resize((max(1, round(w * k)), max(1, round(h * k))), Image.BICUBIC)), 10, constant_values=255)
+    out = []
+    for raw in _tsv(im, 7 if h <= 34 else 6).splitlines()[1:]:
+        c = raw.split("\t")
+        if len(c) < 12 or not c[11].strip() or float(c[10]) < 25:
+            continue
+        out.append((c[11].strip(), (int(c[6]) - 10) / k, (int(c[7]) - 10) / k, int(c[8]) / k, int(c[9]) / k, float(c[10])))
+    return out
+
+
+def _best_reading(ws: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Where two readings cover the same spot, keep the more confident one."""
+    out: list[dict[str, Any]] = []
+    grid: dict[tuple[int, int], list[dict[str, Any]]] = {}
+    for w in sorted(ws, key=lambda o: -o["c"]):
+        x1, y1 = w["x"] + w["w"], w["y"] + w["h"]
+        cells = [(i, j) for i in range(int(w["x"]) // 64, int(x1) // 64 + 1) for j in range(int(w["y"]) // 64, int(y1) // 64 + 1)]
+        clash = False
+        for o in (o for c in cells for o in grid.get(c, ())):
+            iw = min(x1, o["x"] + o["w"]) - max(w["x"], o["x"])
+            ih = min(y1, o["y"] + o["h"]) - max(w["y"], o["y"])
+            if iw > 0 and ih > 0 and iw * ih > 0.45 * min(w["w"] * w["h"], o["w"] * o["h"]):
+                clash = True
+                break
+        if not clash:
+            out.append(w)
+            for c in cells:
+                grid.setdefault(c, []).append(w)
+    return out
+
+
+class Reader:
+    """
+    Reads a frame line by line. Every line is remembered by its pixels, so text that did not change, moved or came
+    back (closing a menu, scrolling) is never read twice.
+    """
+
+    CACHE = 6000
+
+    def __init__(self) -> None:
+        self._frame: Any = None
+        self._words: list[dict[str, Any]] = []
+        self._seen: dict[tuple[int, bytes], list[tuple[str, float, float, float, float, float]]] = {}
+        self._lock = threading.Lock()
+
+    def words(self, arr: Any) -> list[dict[str, Any]]:
+        with self._lock:
+            if self._frame is not None and self._frame.shape == arr.shape and not changed_tiles(self._frame, arr).any():
+                return list(self._words)
+            norm = normalise(arr)
+            boxes = text_boxes(norm)
+            crops, todo = [], {}
+            for x0, y0, x1, y1 in boxes:
+                crop = norm[y0:y1, x0:x1]
+                key = (x1 - x0, crop.tobytes())
+                crops.append((x0, y0, key))
+                if key not in self._seen and key not in todo:
+                    todo[key] = crop.copy()
+            keys = sorted(todo, key=lambda k: -k[0])
+            # Hand each worker a mixed batch: one future per line would spend more time switching than reading.
+            n = max(1, min(_WORKERS * 3, len(keys)))
+            for ks, fut in [(ks, _pool().submit(lambda ks: [_read_box(todo[k]) for k in ks], ks)) for ks in (keys[i::n] for i in range(n)) if ks]:
+                self._seen.update(zip(ks, fut.result()))
+            self._words = _best_reading([
+                {"t": t, "x": x0 + x, "y": y0 + y, "w": w, "h": h, "c": c}
+                for x0, y0, key in crops
+                for t, x, y, w, h, c in self._seen[key]
+            ])
+            self._frame = arr
+            if len(self._seen) > self.CACHE:
+                live = {k for _, _, k in crops}
+                self._seen = {k: v for k, v in self._seen.items() if k in live}
+            return list(self._words)
+
+
+def lines(words: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Group words into on-screen phrases (a wide gap starts a new one)."""
+    rows: list[list[dict[str, Any]]] = []
+    for w in sorted(words, key=lambda o: (o["y"] + o["h"] / 2)):
+        cy = w["y"] + w["h"] / 2
+        for r in rows[-6:]:
+            m = r[-1]
+            if abs(m["y"] + m["h"] / 2 - cy) < max(4, 0.45 * min(m["h"], w["h"])):
+                r.append(w)
+                break
+        else:
+            rows.append([w])
+    out = []
+    for r in rows:
+        r.sort(key=lambda o: o["x"])
+        cur = [r[0]]
+        for w in r[1:]:
+            p = cur[-1]
+            if w["x"] - (p["x"] + p["w"]) > 1.1 * max(9, min(p["h"], w["h"]) * 1.2):
+                out.append(_line(cur))
+                cur = [w]
+            else:
+                cur.append(w)
+        out.append(_line(cur))
+    out.sort(key=lambda o: (round(o["y"] / 8), o["x"]))
+    return out
+
+
+def _line(ws: list[dict[str, Any]]) -> dict[str, Any]:
+    x0, y0 = min(w["x"] for w in ws), min(w["y"] for w in ws)
+    x1, y1 = max(w["x"] + w["w"] for w in ws), max(w["y"] + w["h"] for w in ws)
+    return {"t": " ".join(w["t"] for w in ws), "x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0, "words": ws}
+
+
+_SWAP = str.maketrans({"0": "o", "1": "l", "|": "l", "i": "l", "5": "s", "8": "b", "’": "'", "‘": "'"})
+
+
+def _norm(s: str) -> str:
+    s = s.lower().replace("…", "").replace("...", "")
+    return re.sub(r"[^\w+#%$/@.-]+", " ", s).strip(" .-_")
+
+
+def _fold(s: str) -> str:
+    return _norm(s).translate(_SWAP).replace(" ", "").replace("rn", "m")
+
+
+def find(words: list[dict[str, Any]], target: str) -> list[dict[str, Any]]:
+    """Matches for `target`, best first. score: 1.0 whole phrase, 0.9 inside a longer phrase, below that a fuzzy read."""
+    want, fold = _norm(target), _fold(target)
+    if not fold:
+        return []
+    n = len(want.split())
+    hits: list[dict[str, Any]] = []
+    for ln in lines(words):
+        ws = ln["words"]
+        best = None
+        for k in {n, n - 1, n + 1}:
+            if k < 1 or k > len(ws):
+                continue
+            for i in range(len(ws) - k + 1):
+                seg = ws[i:i + k]
+                txt = " ".join(w["t"] for w in seg)
+                f = _fold(txt)
+                if not f:
+                    continue
+                if _norm(txt) == want:
+                    s = 0.9
+                elif f == fold:
+                    s = 0.88
+                elif len(fold) >= 4:
+                    s = difflib.SequenceMatcher(None, f, fold).ratio() * 0.85
+                    if s < 0.70:
+                        continue
+                else:
+                    continue
+                if k == len(ws):
+                    s += 0.1
+                if best is None or s > best["score"]:
+                    b = _line(seg)
+                    best = {"text": txt, "score": round(s, 3), "x": round(b["x"] + b["w"] / 2), "y": round(b["y"] + b["h"] / 2), "box": [round(b["x"]), round(b["y"]), round(b["w"]), round(b["h"])], "line": ln["t"]}
+        if best:
+            hits.append(best)
+    hits.sort(key=lambda o: -o["score"])
+    return hits

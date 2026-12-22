@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""agent-desk: private background desks for AI agents."""
+
+from __future__ import annotations
+
+import argparse
+import ctypes
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+SERVER = ROOT / "bin" / "agent-desk-mcp"
+
+PKGS = {
+    "pacman": "sudo pacman -S --needed sway python-numpy python-pillow tesseract tesseract-data-eng libxkbcommon",
+    "apt": "sudo apt install sway python3-numpy python3-pil libtesseract5 tesseract-ocr-eng libxkbcommon0 dbus",
+    "dnf": "sudo dnf install sway python3-numpy python3-pillow tesseract tesseract-langpack-eng libxkbcommon dbus-daemon",
+}
+
+
+def doctor(_a: argparse.Namespace) -> int:
+    bad = 0
+
+    def line(ok: bool, what: str, fix: str = "") -> None:
+        nonlocal bad
+        bad += not ok
+        print(f"  {'ok     ' if ok else 'MISSING'} {what}" + (f"  ({fix})" if fix and not ok else ""))
+
+    for mod, nm in (("numpy", "numpy"), ("PIL", "Pillow")):
+        try:
+            __import__(mod)
+            line(True, nm)
+        except ImportError:
+            line(False, nm)
+    for lib, nm in ((("libtesseract.so.5", "libtesseract.so"), "Tesseract"), (("libxkbcommon.so.0",), "libxkbcommon")):
+        ok = False
+        for so in lib:
+            try:
+                ctypes.CDLL(so)
+                ok = True
+                break
+            except OSError:
+                pass
+        line(ok, nm)
+    screens_ok = False
+    if not bad:
+        from engine import screens
+
+        have = screens.available()
+        screens_ok = bool(have)
+        line(screens_ok, f"private screen: {', '.join(have) or 'none'}", "install sway")
+    if bad:
+        pm = next((p for p in PKGS if shutil.which(p)), None)
+        print("\nInstall what is missing:\n  " + (PKGS[pm] if pm else "sway, numpy, Pillow, Tesseract with English data, libxkbcommon"))
+        return 1
+    from engine.desk import Desk
+
+    t = time.monotonic()
+    d = Desk(f"doctor-{os.getpid() % 0xFFFF:x}", width=640, height=480)
+    try:
+        d.look()
+        print(f"  ok      opened a {d.screen.kind} desk and captured it in {time.monotonic() - t:.2f}s")
+    finally:
+        d.close()
+    print("\nReady. Run `agent-desk setup` to add it to your agents.")
+    return 0
+
+
+def setup(a: argparse.Namespace) -> int:
+    found = 0
+    for exe, add in (("claude", ["claude", "mcp", "add", "--scope", "user", "desk", "--", str(SERVER)]), ("codex", ["codex", "mcp", "add", "desk", "--", str(SERVER)])):
+        if a.agent not in ("all", exe) or not shutil.which(exe):
+            continue
+        found += 1
+        print("$ " + " ".join(add))
+        if not a.dry_run:
+            subprocess.run(add, check=False)
+    print(("\nAny other MCP client: " if found else "Neither claude nor codex is on PATH. For any MCP client: ") + f'{{"mcpServers": {{"desk": {{"command": "{SERVER}"}}}}}}')
+    return 0
+
+
+def list_(_a: argparse.Namespace) -> int:
+    from engine.desk_view import desks
+
+    ds = desks()
+    for m in ds:
+        print(f"{m['name']:24} {m.get('compositor', 'hyprland'):9} {m['width']}x{m['height']}  open {int(time.time() - m['created_at'])}s")
+    if not ds:
+        print("No desk is open.")
+    return 0
+
+
+def watch(a: argparse.Namespace) -> int:
+    from engine.desk_view import serve
+
+    _srv, url = serve(a.port)
+    print(f"Live view (read-only): {url}\nCtrl+C to stop.")
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        return 0
+
+
+def record(a: argparse.Namespace) -> int:
+    from engine.desk_view import record as rec
+
+    rec(a.desk, a.out, a.seconds)
+    print(a.out)
+    return 0
+
+
+def stop(a: argparse.Namespace) -> int:
+    from engine.desk_view import desks
+    from engine.workspace_mgr import destroy_sandbox
+
+    names = [m["name"] for m in desks() if a.desk in (None, m["name"])]
+    for n in names:
+        destroy_sandbox(n)
+    print(f"Closed {', '.join(names)}." if names else "Nothing to close.")
+    return 0
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(prog="agent-desk", description="Private background desks for AI agents.")
+    s = p.add_subparsers(dest="cmd", required=True)
+    s.add_parser("doctor", help="check this machine and open a test desk").set_defaults(f=doctor)
+    q = s.add_parser("setup", help="add the MCP server to Claude Code and Codex")
+    q.add_argument("agent", nargs="?", default="all", choices=["all", "claude", "codex"])
+    q.add_argument("--dry-run", action="store_true")
+    q.set_defaults(f=setup)
+    s.add_parser("list", help="list open desks").set_defaults(f=list_)
+    q = s.add_parser("watch", help="watch every open desk live in your browser")
+    q.add_argument("--port", type=int, default=0)
+    q.set_defaults(f=watch)
+    q = s.add_parser("record", help="record a desk to a video file")
+    q.add_argument("desk")
+    q.add_argument("out")
+    q.add_argument("--seconds", type=float)
+    q.set_defaults(f=record)
+    q = s.add_parser("stop", help="close one desk, or all")
+    q.add_argument("desk", nargs="?")
+    q.set_defaults(f=stop)
+    s.add_parser("mcp", help="run the MCP server on stdio").set_defaults(f=lambda _a: os.execv(str(SERVER), [str(SERVER)]))
+    a = p.parse_args()
+    try:
+        return a.f(a)
+    except RuntimeError as exc:
+        print(f"agent-desk: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

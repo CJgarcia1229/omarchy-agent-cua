@@ -154,12 +154,13 @@ class _LibTesseractEngine:
         t = threading.Thread(target=self._ensure_init, name="ocr-warm", daemon=True)
         t.start()
 
-    def get_tsv(self, gray_im: Any) -> str | None:
+    def get_tsv(self, gray_im: Any, psm: int = 11) -> str | None:
         if not self._ensure_init():
             return None
         raw = gray_im.tobytes()
         w, h = gray_im.width, gray_im.height
         with self._lock:
+            self._lib.TessBaseAPISetPageSegMode(self._api, psm)
             self._lib.TessBaseAPISetImage(self._api, raw, w, h, 1, w)
             self._lib.TessBaseAPISetSourceResolution(self._api, 96)
             ptr = self._lib.TessBaseAPIGetTsvText(self._api, 0)
