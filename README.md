@@ -51,7 +51,7 @@ A batch looks like this:
 Asking the model what to do next takes seconds. A click takes milliseconds. So the design is about needing fewer questions:
 
 - **Batches that can see ahead.** A step can name text that is not on screen yet, such as a button in a dialog the previous step opens. It is looked up live and waited for.
-- **No blind sleeping.** After every step the screen is watched until it reacts and then holds still.
+- **No blind sleeping.** After every step the screen is watched until it reacts and then holds still. Whether an app is still working is read from the kernel, so this also holds on a machine that is busy with something else.
 - **The reply to every batch includes the new screenshot** (unless the agent turns it off), so no call is spent on looking.
 - **Reading happens while the model thinks,** and lines that did not change are never read twice.
 
@@ -68,7 +68,7 @@ Small models misclick and OCR misreads, so both are kept away from guessing:
 
 ### When it is unsure, it stops
 
-Text has to match a whole label, so "Save" never clicks "Save As". If the label is not there, or appears twice, the batch stops at that step, says which steps ran and what came close, and returns the screenshot. Mistyped steps are rejected before anything runs.
+Text has to match a whole label, so "Save" does not click "Save As", and a serial number that is one digit off is not clicked at all. If the label is not there, or appears twice, the batch stops at that step, says which steps ran and what came close, and returns the screenshot. (If a dialog that the step before opened repeats a label, the one in the dialog is meant.) Mistyped steps are rejected before anything runs.
 
 ## Isolation
 

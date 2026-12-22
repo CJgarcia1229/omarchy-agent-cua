@@ -14,16 +14,14 @@ It keeps an agent **out of your way**: off your screen, mouse, keyboard, focus, 
 | An app on a desk reaches your session | Apps start inside [bubblewrap](https://github.com/containers/bubblewrap) with your session's Wayland, X11, D-Bus, sound and keyring sockets, and every other desk, removed from view. Of your devices only the GPU is passed through: no input devices, microphone or camera | `tests/desk_safety.py reach` |
 | A page opens in your running browser | Browsers get a private profile. With `profile: "mine"` your real browser profile folders are hidden from the app | `tests/test_desk.py` (Mcp) |
 | Secrets leak into apps | Apps get a short list of named environment variables (locale, PATH, GPU settings) and nothing else. `AGENT_DESK_PASS_ENV=A,B` lets named ones through | `tests/desk_safety.py reach` |
-| Something is left running | Each desk is its own process namespace, so when it ends the kernel ends every process in it, including programs that detach themselves. It ends with the session that opened it, or if any process holding it together is killed, even by SIGKILL | `tests/desk_safety.py owner_killed keeper_killed server_exit` |
-| The wrong process is killed | Teardown signals only the keeper's own descendants, through process handles that cannot point at a newer process with the same number | `tests/desk_safety.py names` |
-| A key or mouse button stays pressed | Any interrupted gesture releases what it held and disconnects | `tests/desk_safety.py stalled` |
-| The wrong control is clicked | Text must match a whole label. "Save" never clicks "Save As"; two equal labels stop the batch | `tests/test_desk.py` (Finding) |
+| Something is left running | Each desk is its own process namespace, so when it ends the kernel ends every process in it, including programs that detach themselves. It ends with the session that opened it, or if any process holding it together is killed, even by SIGKILL. Its name can be used again only when its last process has ended | `tests/desk_safety.py owner_killed keeper_killed both_killed server_exit` |
+| The wrong process is killed | Signals are sent from inside the desk's own process namespace, where no other process exists. From outside, only the desk's keeper is signalled, through a handle that cannot point at a newer process with the same number | `tests/desk_safety.py names` |
+| A key or mouse button stays pressed | Any interrupted gesture releases what it held and disconnects, and the next connection releases it again in case that was lost | `tests/desk_safety.py stalled` |
+| The wrong control is clicked | Text must match a whole label: "Save" does not click "Save As", and two equal labels stop the batch, unless exactly one of them appeared with the step before | `tests/test_desk.py` (Finding, OneLabel), `tests/labels.py` |
 
 [bubblewrap](https://github.com/containers/bubblewrap) is required. If it is missing, or your system does not allow it (some Ubuntu setups), a desk refuses to open and `agent-desk doctor` says what to do. There is no weaker fallback.
 
 Known gap: desks share your network, and Linux ties *abstract* sockets to the network. A program that listens on one (a name without a file, such as an old-style X server's `@/tmp/.X11-unix/X0`) can be reached from a desk by an app that looks for it. Apps are pointed at their own screen and never look there by themselves.
-
-A key or button that was down when a connection to a desk breaks is released by the next connection (`tests/desk_safety.py stalled`).
 
 The live view (`agent-desk watch`) listens on 127.0.0.1 only, needs the random key in its address, and cannot send input.
 
