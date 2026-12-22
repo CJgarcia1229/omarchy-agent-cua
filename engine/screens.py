@@ -89,7 +89,16 @@ def _hidden(*more: Path) -> list[str]:
     """The user's session (Wayland, D-Bus, sound, keyring, compositor control) and whatever else is named."""
     dirs = {d.resolve() for d in (SESSION_RT, Path(os.environ.get("XDG_RUNTIME_DIR") or SESSION_RT), Path("/run/dbus"), *more) if d.is_dir()}
     keep = Path.home().resolve()
-    return [a for d in sorted(dirs) if d not in (Path("/"), Path("/tmp"), keep) and d not in keep.parents for a in ("--tmpfs", str(d))]
+    big = {d for d in dirs if d in (Path("/"), Path("/tmp"), keep) or d in keep.parents}
+    out = [a for d in sorted(dirs - big) for a in ("--tmpfs", str(d))]
+    # A session that keeps its sockets in a folder too big to hide, such as /tmp: hide each of them.
+    loose = {p for d in big & {Path(os.environ.get("XDG_RUNTIME_DIR") or SESSION_RT).resolve()} for n in ("wayland-*", "bus", "pipewire-*", "hypr", "pulse", "sway-ipc.*") for p in d.glob(n)}
+    for v in ("WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "PULSE_SERVER", "PIPEWIRE_REMOTE", "SWAYSOCK"):
+        loose |= {Path(p) for p in re.findall(r"(?:^|unix:path=|unix:)(/[^,;]+)", os.environ.get(v, ""))}
+    for p in sorted({p.resolve() for p in loose if p.exists()}):
+        if p not in big and not any(d in p.parents for d in dirs - big):
+            out += ["--tmpfs", str(p)] if p.is_dir() else ["--ro-bind", "/dev/null", str(p)]
+    return out
 
 
 def desk_box(rt: Path, host_socket: Path | None = None) -> list[str]:
@@ -212,7 +221,24 @@ def reserve(name: str) -> tuple[str, int]:
     except OSError:
         os.close(fd)
         raise RuntimeError(f"The desk name '{slug}' is in use by another session. Pick another name.") from None
+    _wait_for_last(os.pread(fd, 64, 0))
     return slug, fd
+
+
+def _wait_for_last(note: bytes) -> None:
+    """If a desk's keeper was killed, its processes may need a moment to end. The first one is the last to go."""
+    try:
+        pid, born = note.split()
+        first = os.pidfd_open(int(pid))
+    except (ValueError, OSError):
+        return
+    try:
+        if Path(f"/proc/{int(pid)}/stat").read_bytes().rsplit(b")", 1)[1].split()[19] == born:
+            select.select([first], [], [], 5.0)
+    except (OSError, IndexError):
+        pass
+    finally:
+        os.close(first)
 
 
 def sweep() -> None:
@@ -233,6 +259,8 @@ def sweep() -> None:
         except (OSError, RuntimeError):
             continue
         try:
+            if _read(rt / "keeper.json").get("id") != spec.get("id"):
+                continue  # another desk has moved into the folder since
             meta = DESKS / f"{name}.json"
             if _read(meta).get("id") == spec.get("id"):
                 meta.unlink(missing_ok=True)
@@ -530,7 +558,7 @@ class SwayScreen(Screen):
             n = todo.pop()
             todo += n.get("nodes", []) + n.get("floating_nodes", [])
             if n.get("pid"):
-                out.append({"id": str(n["id"]), "title": n.get("name") or "", "app": n.get("app_id") or (n.get("window_properties") or {}).get("class") or "", "pid": int(n["pid"]), "focused": bool(n.get("focused"))})
+                out.append({"id": str(n["id"]), "title": n.get("name") or "", "app": n.get("app_id") or (n.get("window_properties") or {}).get("class") or "", "pid": int(n["pid"]), "focused": bool(n.get("focused")), "rect": [int((n.get("rect") or {}).get(k, 0)) for k in ("x", "y", "width", "height")]})
         return sorted(out, key=lambda c: int(c["id"]))
 
     def _focus(self, win: str) -> None:
@@ -618,7 +646,7 @@ hl.monitor({{ output = "WAYLAND-1", disabled = true }})
                         self._ask(hypr_ipc.dispatch, f"hl.dsp.window.{call}")
                     except hypr_ipc.HyprIPCError as exc:
                         self.last_error = str(exc)
-        return [{"id": c["address"], "title": c.get("title") or "", "app": c.get("class") or "", "pid": int(c.get("pid") or 0), "focused": c["address"] == active} for c in cs if c.get("mapped", True)]
+        return [{"id": c["address"], "title": c.get("title") or "", "app": c.get("class") or "", "pid": int(c.get("pid") or 0), "focused": c["address"] == active, "rect": [int(v) for v in (*(c.get("at") or (0, 0)), *(c.get("size") or (0, 0)))]} for c in cs if c.get("mapped", True)]
 
     def _focus(self, win: str) -> None:
         self._ask(hypr_ipc.dispatch, f"hl.dsp.focus({{ window = {_lua('address:' + win)} }})")

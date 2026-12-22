@@ -138,6 +138,8 @@ def _target_ok(i: int, t: Any, text: bool = True) -> None:
 
 
 class Desk:
+    restless = False  # something small, such as a spinner, was still moving when the last step settled
+
     def __init__(self, name: str, *, width: int = 1280, height: int = 800, profile: str = "clean"):
         if profile not in ("clean", "saved", "mine"):
             raise ValueError("profile must be clean, saved or mine")
@@ -294,38 +296,58 @@ class Desk:
             appeared = time.monotonic() - t0
             self._ready(before, t0 + max(timeout, appeared + 15.0))
             new = next((c for c in self.screen.windows() if c["id"] not in before), new)
-            return {"window": new["title"] or new["app"], "appeared_s": round(appeared, 2), "ready_s": round(time.monotonic() - t0, 2), "blank": sight.is_blank(self.last.array())}
+            return {"window": new["title"] or new["app"], "appeared_s": round(appeared, 2), "ready_s": round(time.monotonic() - t0, 2), "blank": self._empty_window([c for c in self.screen.windows() if c["id"] == new["id"]])}
 
     def _ready(self, before: set[str], end: float) -> None:
         """Past the splash screen: a window is up, the picture holds still and the app has stopped loading."""
         calm = 0
         # An app that waits for the disk or the GPU is still and idle too, but has drawn nothing yet.
-        blank_until = min(end, time.monotonic() + 15.0)
+        blank_until = min(end, time.monotonic() + 8.0)
         while time.monotonic() < end:
             _, moving = self.settle(None, react=0.18, quiet=0.15, cap=2.0)
             mine = [c for c in self.screen.windows() if c["id"] not in before]
             splash = all(re.search(r"splash|starting up|loading", str(c.get("title")), re.I) for c in mine)
-            blank = time.monotonic() < blank_until and sight.is_blank(self.last.array())
+            blank = time.monotonic() < blank_until and self._empty_window(mine)
             calm = 0 if (moving or splash or blank or self.busy()) else calm + 1
             if calm >= 2:
                 return
 
     def busy(self) -> bool:
-        """True while an app on this desk is using most of a CPU core, i.e. it is still working on something."""
-        def ticks() -> dict[int, int]:
-            out = {}
-            for pid in self.screen.host_pids({c["pid"] for c in self.screen.windows()}).values():
+        """
+        True while an app on this desk has a thread that wants most of a CPU core, i.e. is still working on something.
+        Waiting for a free core counts: on an overloaded machine a loading app gets only a small share.
+        """
+        def demand() -> dict[int, tuple[int, int]]:
+            out: dict[int, tuple[int, int]] = {}
+            todo = list(self.screen.host_pids({c["pid"] for c in self.screen.windows()}).values())
+            while todo:  # and whatever they started: a browser does its work in children
                 try:
-                    f = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
-                    out[pid] = int(f[11]) + int(f[12])
-                except (OSError, IndexError, ValueError):
+                    for t in Path(f"/proc/{todo.pop()}/task").iterdir():
+                        ran, waited, _ = (t / "schedstat").read_text().split()
+                        out[int(t.name)] = int(ran), int(waited)
+                        todo += (t / "children").read_text().split()
+                except (OSError, ValueError):
                     pass
             return out
 
-        a, t0 = ticks(), time.monotonic()
+        a, t0 = demand(), time.monotonic_ns()
         self._sleep(0.1)
-        b, dt = ticks(), time.monotonic() - t0
-        return any((b[p] - a[p]) / os.sysconf("SC_CLK_TCK") / dt > 0.55 for p in b if p in a)
+        b, dt = demand(), time.monotonic_ns() - t0
+        for t in b.keys() & a.keys():
+            ran, waited = (y - x for x, y in zip(a[t], b[t]))
+            if ran + waited > 0.6 * dt and ran > 0.06 * dt:
+                return True
+        return False
+
+    def _empty_window(self, among: list[dict[str, Any]] | None = None) -> bool:
+        """Whether a window is up that has not drawn anything yet."""
+        a = self.last.array()
+        for c in self.screen.windows() if among is None else among:
+            x, y, w, h = c["rect"]
+            part = a[max(0, y + 4):max(0, y + h - 4), max(0, x + 4):max(0, x + w - 4)]
+            if min(part.shape[:2]) >= 3 * sight.TILE and sight.is_blank(part):
+                return True
+        return False
 
     def windows(self) -> list[str]:
         return [c["title"] or c["app"] or "untitled" for c in self.screen.windows()]
@@ -336,7 +358,7 @@ class Desk:
         t0 = time.monotonic()
         prev = before or self.wl.capture()
         parr = prev.array()
-        reacted, last_move = False, t0
+        reacted, last_move, last_any = False, t0, 0.0
         same = 0  # looks in a row without a change that counts: on a stalled machine, time alone says nothing
         hot: dict[tuple[int, int], int] = {}
         while True:
@@ -347,22 +369,25 @@ class Desk:
             t = sight.changed_tiles(parr, arr)
             n = int(t.sum())
             same += 1
-            if n and not (n <= 3 and reacted):  # three tiles or fewer is a blinking caret, not a reaction in progress
+            if n:
+                last_any = now
                 ys, xs = t.nonzero()
                 keys = list(zip(ys.tolist(), xs.tolist()))
                 for k in keys:
                     hot[k] = hot.get(k, 0) + 1
-                # Tiles that never stop (spinner, video, blinking cursor) must not hold the step up forever.
-                if now - t0 < 0.5 or any(hot[k] < 12 for k in keys):
+                # Tiles that never stop (spinner, video, blinking caret) must not hold the step up forever. A few
+                # tiles are only waited for while they are new, which a progress bar's are and a caret's are not.
+                often = 4 if n <= 3 and reacted else 12
+                if (now - t0 < 0.5 and often == 12) or any(hot[k] < often for k in keys):
                     last_move, same = now, 0
                 reacted = True
             prev, parr = f, arr
             if same >= 3 and now - (last_move if reacted else t0) >= (quiet if reacted else react):
                 break
             if now - t0 >= cap:
-                self.last = f
+                self.last, self.restless = f, True
                 return f, True
-        self.last = prev
+        self.last, self.restless = prev, now - last_any < quiet
         return prev, False
 
     def read_ahead(self) -> None:
@@ -410,14 +435,19 @@ class Desk:
 
     def _pick(self, hits: list[dict[str, Any]], step: dict[str, Any]) -> dict[str, Any] | None:
         """The one label to act on, or None. Raises when several fit equally well."""
-        sure = [h for h in hits if h["sure"]]
+        top = [h for h in hits if h["sure"]]
         if step.get("near"):
             x, y = step["near"]
-            best = min(sure, key=lambda h: math.hypot(h["x"] - x, h["y"] - y), default=None)
-            return best if best and math.hypot(best["x"] - x, best["y"] - y) <= NEAR else None
-        if not sure:
+            by = sorted((math.hypot(h["x"] - x, h["y"] - y), i) for i, h in enumerate(top))
+            if not by or by[0][0] > NEAR:
+                return None
+            if len(by) > 1 and by[1][0] - by[0][0] < 6:
+                raise StepError(f"two \"{step.get('_t')}\" are equally near [{x},{y}]. Use coordinates.")
+            return top[by[0][1]]
+        # A toolbar icon that happens to look like "ok" is no second OK button.
+        top = [h for h in top if h["clear"]] or top
+        if not top:
             return None
-        top = [h for h in sure if h["score"] >= sure[0]["score"] - 0.04]
         if step.get("nth"):
             top.sort(key=lambda h: (h["y"] // 8, h["x"]))
             n = int(step["nth"])
@@ -536,7 +566,7 @@ class Desk:
                 "notes": notes,
                 "seconds": round(time.monotonic() - t0, 2),
                 "changed": list(box) if box else None,
-                "still_moving": moving,
+                "still_moving": moving or self.restless,
                 "working": working,
                 "opened": [c["title"] or c["app"] for a, c in a1.items() if a not in a0],
                 "closed": [c["title"] or c["app"] for a, c in a0.items() if a not in a1],
@@ -636,7 +666,10 @@ class Desk:
                 raise StepError(f"{keys} copied nothing. Is something selected? Terminals need \"keys\": \"ctrl+shift+c\"")
             self._sleep(0.02)
             self.wl.sync()
-        text = self.wl.clipboard()
+        try:
+            text = self.wl.clipboard()
+        except (TimeoutError, ValueError) as exc:
+            raise StepError(f"copying failed: {exc}") from exc
         if text is None:
             raise StepError("what was copied is not text")
         more = f" (first 8000 of {len(text)} characters)" if len(text) > 8000 else ""
@@ -655,8 +688,12 @@ class Desk:
             self._until_change(min(0.25, left))
 
     def _pause(self, sec: float) -> str:
-        """Wait, but not past the point where the picture is still and the app has nothing left to do."""
+        """
+        Wait, but not past the point where the picture is still and the app has nothing left to do. A long wait is for
+        something slow, and work on the GPU or a server looks idle from here: it ends early only after a change.
+        """
         t0 = time.monotonic()
+        start = self.last
         need = 0.0 if sec <= 2 else 2.0
         calm = t0
         while (left := t0 + sec - time.monotonic()) > 0:
@@ -668,7 +705,7 @@ class Desk:
                 calm = now
             elif moved and need:
                 calm = now
-            elif now - calm >= need:
+            elif now - calm >= need and not (sec > 4 and start and not sight.changed_tiles(start.array(), self.last.array()).any()) and not self._empty_window():
                 return f"wait ended after {now - t0:.1f}s: screen still and app idle" if need else ""
         return ""
 

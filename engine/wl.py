@@ -29,6 +29,8 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 
 
+from .hypr_ipc import check_peer
+
 BTN = {"left": 0x110, "right": 0x111, "middle": 0x112}
 MODS = {"shift": (42, 1), "ctrl": (29, 4), "control": (29, 4), "alt": (56, 8), "super": (125, 64), "meta": (125, 64), "win": (125, 64), "cmd": (125, 64)}
 
@@ -165,9 +167,10 @@ class WaylandDesk:
         self._shm_cache = None
         try:
             self._s.connect(str(real))
-            pid = struct.unpack("3i", self._s.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
-            if not ns or peer_ns(pid) != ns:
-                raise WaylandError(f"refusing to use {real}: process {pid} behind it does not belong to this desk")
+            try:
+                check_peer(self._s, ns or -1)
+            except OSError as exc:
+                raise WaylandError(f"refusing to use {real}: {exc}") from exc
             self._setup(input)
         except BaseException:
             self.close()
@@ -177,7 +180,8 @@ class WaylandDesk:
         self._buf = b""
         self._next = 2
         self._free: list[int] = []
-        self._down: list[tuple[str, int]] = []  # keys and buttons currently held
+        self._down: list[tuple[str, int]] = []  # keys and buttons held, as far as the compositor has confirmed
+        self._up: list[tuple[str, int]] = []  # let go, but not confirmed yet
         self._on: dict[int, Callable[[int, bytes], None]] = {1: self._display_event}
         self._globals: dict[str, tuple[int, int]] = {}
         self._shm_cache: tuple[tuple[int, int, int, int], mmap.mmap, int] | None = None
@@ -276,11 +280,15 @@ class WaylandDesk:
         hit: list[int] = []
         cb = self._new(lambda _o, _b: hit.append(1))
         self._send(1, 0, struct.pack("<I", cb))
+        sent = len(self._up)
         try:
             self._until(lambda: bool(hit), 5, "the compositor")
         except WaylandError:
             self._break()
             raise
+        for k in self._up[:sent]:
+            self._down.remove(k)
+        del self._up[:sent]
 
     def sync(self) -> None:
         with self._lock:
@@ -409,16 +417,16 @@ class WaylandDesk:
         Hyprland the app would go on seeing Shift held, or repeat a letter for ever.
         """
         with self._gesture():
-            self._down = list(broken._down)  # kept if this connection breaks as well
+            self._down = list(dict.fromkeys(broken._down))  # kept if this connection breaks as well
             self._release(self._down)
+            self._up = list(self._down)
             self._roundtrip()
-            self._down.clear()
 
     def _hold(self, kind: str, code: int, down: bool) -> None:
         if down:
             self._down.append((kind, code))
-        elif (kind, code) in self._down:
-            self._down.remove((kind, code))
+        elif self._down.count((kind, code)) > self._up.count((kind, code)):
+            self._up.append((kind, code))  # forgotten once the compositor has answered: until then it may be lost
 
     def move(self, x: float, y: float) -> None:
         with self._lock:
@@ -625,27 +633,33 @@ class WaylandDesk:
         mgr, dev = self._bind(name, 1), self._new(device)
         self._send(mgr, 1, struct.pack("<II", dev, self._seat))
 
-    def clipboard(self, limit: int = 1 << 20, timeout: float = 3.0) -> str | None:
-        """The text on this desk's own clipboard, exactly as the app put it there. None if it holds no text."""
+    def clipboard(self, limit: int = 1 << 24, timeout: float = 5.0) -> str | None:
+        """
+        The text on this desk's own clipboard, exactly as the app put it there. None if it holds no text. Never a part
+        of it: TimeoutError if the app does not finish, ValueError above `limit` bytes.
+        """
         with self._lock:
             self._roundtrip()
             kinds = self._offers.get(self._clip, [])
             mime = next((m for m in ("text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING") if m in kinds), None)
             if not mime:
                 return None
-            r, w = os.pipe2(os.O_CLOEXEC | os.O_NONBLOCK)
+            r, w = os.pipe2(os.O_CLOEXEC)
+            os.set_blocking(r, False)  # only our end: an app writing to a full pipe must wait, not lose the rest
             try:
                 try:
                     self._send(self._clip, 0, _wstr(mime), w)
                 finally:
                     os.close(w)
-                out, end = b"", time.monotonic() + timeout
-                while len(out) < limit and select.select([r], [], [], max(0.0, end - time.monotonic()))[0]:
-                    chunk = os.read(r, 65536)
+                out, end = bytearray(), time.monotonic() + timeout
+                while select.select([r], [], [], max(0.0, end - time.monotonic()))[0]:
+                    chunk = os.read(r, 1 << 20)
                     if not chunk:
-                        break
+                        return out.decode(errors="replace")
                     out += chunk
-                return out[:limit].decode(errors="replace")
+                    if len(out) > limit:
+                        raise ValueError("more text than can be copied at once")
+                raise TimeoutError("the app did not hand over all of the text")
             finally:
                 os.close(r)
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import queue
 import signal
 import sys
 import threading
@@ -91,7 +92,9 @@ class Server:
         self.desks: dict[str, Desk] = {}
         self.lock = threading.Lock()
         self.locks: dict[str, threading.Lock] = {}
-        self.out_lock = threading.Lock()
+        self.out: queue.SimpleQueue[str | None] = queue.SimpleQueue()
+        self.writer = threading.Thread(target=self._write, name="replies", daemon=True)
+        self.writer.start()
         self.pool = ThreadPoolExecutor(16, thread_name_prefix="call")
         self.running: set[Any] = set()
         self.closed = False
@@ -123,8 +126,6 @@ class Server:
 
     def call(self, name: str, a: dict[str, Any]) -> dict[str, Any]:
         desk = str(a.get("desk") or "main")
-        if name == "desk_close" and (d := self.desks.get(desk)):
-            d.cancel()  # do not queue behind a long batch: stop it
         with self._named_lock(desk):
             if name == "desk_open":
                 d = self.desks.get(desk)
@@ -190,13 +191,16 @@ class Server:
         return {"content": [{"type": "text", "text": text}, *extra], "isError": err}
 
     def send(self, obj: dict[str, Any]) -> None:
-        line = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
-        with self.out_lock:
+        self.out.put(json.dumps(obj, ensure_ascii=False, separators=(",", ":")))
+
+    def _write(self) -> None:
+        """A thread of its own, so that a client that is slow to read never keeps us from hearing it hang up."""
+        while (line := self.out.get()) is not None:
             try:
                 sys.stdout.write(line + "\n")
                 sys.stdout.flush()
-            except (BrokenPipeError, ValueError):
-                pass  # the client is gone; end of input follows and shuts everything down
+            except (OSError, ValueError):
+                return  # the client is gone; end of input follows and shuts everything down
 
     def handle(self, req: dict[str, Any]) -> None:
         rid, method = req.get("id"), req.get("method")
@@ -207,6 +211,9 @@ class Server:
         elif method == "tools/list":
             self.send({"jsonrpc": "2.0", "id": rid, "result": {"tools": TOOLS}})
         elif method == "tools/call":
+            p = req.get("params") or {}
+            if p.get("name") == "desk_close" and (d := self.desks.get(str((p.get("arguments") or {}).get("desk") or "main"))):
+                d.cancel()  # here and not in a worker: they may all be waiting behind the batch this must stop
             if not self.closed:
                 f = self.pool.submit(self._call, rid, req.get("params") or {})
                 self.running.add(f)
@@ -270,6 +277,8 @@ def main() -> None:
     limit.daemon = True
     limit.start()
     wait(list(srv.running), timeout=2)  # let answers in progress finish
+    srv.out.put(None)
+    srv.writer.join(2)
     srv.shutdown()
     os._exit(0)
 

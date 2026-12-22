@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import http.server
 import io
 import json
@@ -29,25 +30,38 @@ def record(name: str, out: str, seconds: float | None = None, fps: int = 15) -> 
         raise RuntimeError("ffmpeg is needed for recording")
     d = attach(name)
     f = d.capture(cursor=True)
+    # Frames are stamped when they arrive, so a busy machine gives fewer pictures but never a wrong clock.
     p = subprocess.Popen(
-        ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr0", "-s", f"{f.w}x{f.h}", "-r", str(fps), "-i", "-", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "veryfast", "-movflags", "+faststart", out],
+        ["ffmpeg", "-v", "error", "-y", "-use_wallclock_as_timestamps", "1", "-f", "rawvideo", "-pix_fmt", "bgr0", "-s", f"{f.w}x{f.h}", "-framerate", str(fps), "-i", "-", "-fps_mode", "vfr", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "veryfast", "-movflags", "+faststart", out],
         stdin=subprocess.PIPE,
     )
     Path(out + ".json").write_text(json.dumps({"started": time.time()}))
-    t0, n = time.monotonic(), 0
     try:
-        while seconds is None or time.monotonic() - t0 < seconds:
-            f = d.capture(cursor=True)
-            # Constant frame rate: repeat the picture when capture fell behind.
-            while n <= (time.monotonic() - t0) * fps:
-                p.stdin.write(f.data)
-                n += 1
-            time.sleep(max(0.0, t0 + n / fps - time.monotonic()))
+        _changes(lambda: d.capture(cursor=True).data, p.stdin.write, seconds, fps)
     except (WaylandError, OSError, KeyboardInterrupt):
         pass  # the desk closed or the user stopped: keep what we have
-    p.stdin.close()
+    with contextlib.suppress(OSError):
+        p.stdin.close()
     p.wait()
     d.close()
+
+
+def _changes(capture: Any, write: Any, seconds: float | None, fps: int) -> None:
+    """Write a picture whenever it changed, and once a second regardless. Always a fresh one, however slow `write` is."""
+    t0 = time.monotonic()
+    last, sent = None, 0.0
+    try:
+        while seconds is None or time.monotonic() - t0 < seconds:
+            t = time.monotonic()
+            now = capture()
+            if now != last or t - sent >= 1:
+                write(now)
+                last, sent = now, t
+            time.sleep(max(0.0, t + 1 / fps - time.monotonic()))
+    finally:
+        if last is not None:
+            with contextlib.suppress(OSError):
+                write(last)  # the end of the video is now, not the last change
 
 
 _PAGE = """<!doctype html><meta charset=utf-8><title>Agent desks</title><style>

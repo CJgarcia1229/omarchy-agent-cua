@@ -95,23 +95,54 @@ def owner_killed():
     try:
         old = {pid: born(pid) for pid, _ in members(ns)}  # not the namespace's number: the kernel reuses it at once
         p.kill()
-        t = time.monotonic()
-        new = None
-        while not new and time.monotonic() - t < 10:
-            try:
-                new = D.Desk(name, width=640, height=480, profile="saved")
-            except RuntimeError as exc:
-                assert "in use" in str(exc), exc
-                time.sleep(0.005)
-        left = [pid for pid, t0 in old.items() if born(pid) == t0]
-        assert new and not left and not rt.exists(), f"still there: {left}, {rt.exists()}"
-        with contextlib.closing(new):
+        left = _when_free(name, old)
+        assert not left and not rt.exists(), f"still there: {left}, {rt.exists()}"
+        with contextlib.closing(D.Desk(name, width=640, height=480, profile="saved")) as new:
             assert new.look().w == 640 and screens.find_desk(name)["id"] == new.screen.meta["id"]
         assert bystander.poll() is None
         return f"{len(old)} processes gone, and the name free again only after that"
     finally:
         p.kill()
         bystander.kill()
+        shutil.rmtree(screens.STATE / "homes" / name, ignore_errors=True)
+
+
+def _when_free(name, old):
+    """Waits for the name, and says at once which of the old desk's processes are still there."""
+    end = time.monotonic() + 10
+    while True:
+        try:
+            _, fd = screens.reserve(name)
+        except RuntimeError:
+            assert time.monotonic() < end, "the name was never free again"
+            continue
+        left = [pid for pid, t0 in old.items() if born(pid) == t0 and _running(pid)]
+        os.close(fd)
+        return left
+
+
+def _running(pid):
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] not in "ZX"
+    except OSError:
+        return False
+
+
+def both_killed():
+    """Owner and keeper are SIGKILLed together, so that nobody is left to close anything in order."""
+    name = f"both-{os.getpid() % 9999}"
+    p, ns, keeper_pid, rt = _owner(name)
+    try:
+        old = {pid: born(pid) for pid, _ in members(ns)}
+        p.kill()
+        os.kill(keeper_pid, signal.SIGKILL)
+        left = _when_free(name, old)
+        assert not left, f"the name was free while {left} still ran"
+        with desk("after2", width=640, height=480):
+            assert not rt.exists(), "the next desk should have removed the folder"
+        return f"{len(old)} processes gone before the name was free"
+    finally:
+        p.kill()
         shutil.rmtree(screens.STATE / "homes" / name, ignore_errors=True)
 
 
@@ -211,8 +242,8 @@ def imposter():
 
 def stalled():
     """The compositor freezes in the middle of a drag: reported, nothing stays pressed, the next batch works."""
-    page = ("data:text/html,<body style='margin:0;height:100vh;font:20px sans-serif'><div id=a>ready</div><script>let k=new Set();"
-            "const s=e=>{a.textContent=e.buttons||e.shiftKey||k.size?'Still held '+e.buttons+(e.shiftKey?' shift ':' ')+[...k].join(' '):'All released'};"
+    page = ("data:text/html,<body style='margin:0;height:100vh;font:20px sans-serif'><div id=a>ready</div><script>let k=new Set(),b=0;"
+            "const s=e=>{b=e.buttons??b;a.textContent=b||e.shiftKey||k.size?'Still held '+b+(e.shiftKey?' shift ':' ')+[...k].join(' '):'All released'};"
             "onkeydown=e=>{k.add(e.key.toLowerCase());s(e)};onkeyup=e=>{k.delete(e.key.toLowerCase());s(e)};onmousedown=onmouseup=onmousemove=s</script>")
     with desk("stall", width=800, height=600) as d:
         d.launch(f"{_browser()} \"{page}\"")
@@ -290,7 +321,7 @@ def server_exit():
     return ", ".join(took)
 
 
-CHECKS = [owner_killed, keeper_killed, names, reach, imposter, stalled, server_exit]
+CHECKS = [owner_killed, keeper_killed, both_killed, names, reach, imposter, stalled, server_exit]
 
 
 def main():

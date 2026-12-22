@@ -12,8 +12,10 @@ is unreachable (`HyprIPCError`).
 
 from __future__ import annotations
 
+import errno
 import json
 import os
+import select
 import socket
 import struct
 import time
@@ -46,10 +48,23 @@ def sandbox_socket_path(meta: dict[str, Any]) -> str:
 
 def check_peer(s: socket.socket, ns: int) -> None:
     """Raises unless the process at the other end lives in PID namespace `ns`, i.e. on that desk. 0 skips the check."""
-    if ns:
-        pid = struct.unpack("3i", s.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
-        if os.stat(f"/proc/{pid}/ns/pid").st_ino != ns:
-            raise OSError(f"process {pid} behind the socket does not belong to this desk")
+    if not ns:
+        return
+    pid = struct.unpack("3i", s.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
+    try:
+        fd = s.getsockopt(socket.SOL_SOCKET, 77)  # SO_PEERPIDFD: this very process, however its number is reused
+    except OSError as exc:
+        if exc.errno != errno.ENOPROTOOPT:
+            raise OSError("the process behind the socket has ended") from exc
+        fd = os.pidfd_open(pid)  # before Linux 6.5
+    try:
+        there = os.stat(f"/proc/{pid}/ns/pid").st_ino
+        if select.select([fd], [], [], 0)[0]:
+            raise OSError("the process behind the socket has ended")  # the number may be someone else's by now
+    finally:
+        os.close(fd)
+    if there != ns:
+        raise OSError(f"process {pid} behind the socket does not belong to this desk")
 
 
 def request(path: str, command: str, timeout: float = 3.0, ns: int = 0) -> str:

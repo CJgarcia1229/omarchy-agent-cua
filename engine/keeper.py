@@ -9,7 +9,8 @@ namespace's first process goes, all of it goes. No process is ever looked up by 
 
 The socket carries two things. It is the owner's lifeline: the kernel closes it when the owner ends for any reason,
 SIGKILL included, and the keeper closes the desk. And it hands the keeper the lock on the desk's name, so that the name
-stays taken until the last file is gone. If the keeper itself is killed, the kernel ends the namespace with it.
+stays taken until the last file is gone. If the keeper itself is killed, the kernel ends the namespace with it, and whoever
+takes the name next waits for PID 1, noted in the lock file, which the kernel lets go only after everyone else.
 """
 
 import json
@@ -26,7 +27,8 @@ import time
 def inside(spec: dict) -> None:
     """PID 1 of the desk. Returning ends every process on it."""
     with open(os.path.join(spec["rt"], "screen.log"), "ab") as log:
-        vital = {subprocess.Popen(cmd, env=spec["env"], cwd=spec["rt"], stdin=subprocess.DEVNULL, stdout=log, stderr=log).pid for cmd in spec["commands"]}
+        # Kept until the end: a dropped Popen may collect its own child, and reap() would never hear of it.
+        vital = {p.pid: p for p in [subprocess.Popen(cmd, env=spec["env"], cwd=spec["rt"], stdin=subprocess.DEVNULL, stdout=log, stderr=log) for cmd in spec["commands"]]}
 
     def reap() -> set[int] | None:
         """Processes that ended, or None once there is nobody left. Orphans become children of PID 1."""
@@ -42,7 +44,7 @@ def inside(spec: dict) -> None:
 
     while not select.select([0], [], [], 0.2)[0]:
         gone = reap()
-        if gone is None or gone & vital:
+        if gone is None or gone & vital.keys():
             return
     try:
         os.kill(-1, signal.SIGTERM)  # in a PID namespace "everyone" means everyone on this desk
@@ -62,7 +64,7 @@ def outside(spec: dict, spec_path: str) -> None:
         owner.connect(os.path.join(rt, "owner.sock"))
         _, lock, _, _ = socket.recv_fds(owner, 16, 1)  # held until this process ends
         if lock:
-            _run(spec, spec_path, owner)
+            _run(spec, spec_path, owner, lock[0])
     except OSError:
         pass  # the owner is already gone
     finally:
@@ -79,7 +81,7 @@ def outside(spec: dict, spec_path: str) -> None:
         owner.close()  # last: this tells the owner that the desk is gone and its name is free
 
 
-def _run(spec: dict, spec_path: str, owner: socket.socket) -> None:
+def _run(spec: dict, spec_path: str, owner: socket.socket, lock: int) -> None:
     wake_r, wake_w = os.pipe()
     os.set_blocking(wake_w, False)
     signal.set_wakeup_fd(wake_w)
@@ -100,22 +102,32 @@ def _run(spec: dict, spec_path: str, owner: socket.socket) -> None:
     box = subprocess.Popen(["bwrap", "--info-fd", str(info_w), *spec["box"], "--", *spec["inside"]], stdin=life_r, stdout=subprocess.DEVNULL, stderr=log, env=env, pass_fds=(info_w,))
     os.close(info_w)
     os.close(life_r)
-    first = -1
+    first, info, end = -1, b"", time.monotonic() + 15
     try:
-        with open(info_r) as f:
-            pid = json.loads(f.read() or "{}").get("child-pid")
-        if not pid:
-            return
-        first = os.pidfd_open(pid)
-        owner.sendall(json.dumps({"ns": os.stat(f"/proc/{pid}/ns/pid").st_ino}).encode() + b"\n")
-        while not asked and box.poll() is None:
-            ready = select.select([owner, wake_r], [], [])[0]
+        # From the first moment on, the owner leaving or a signal ends this, also while bubblewrap is still starting.
+        while not asked and (box.poll() is None or first < 0):
+            starting = first < 0
+            ready = select.select([owner, wake_r, *([info_r] if starting else [])], [], [], max(0.0, end - time.monotonic()) if starting else None)[0]
             if wake_r in ready:
                 os.read(wake_r, 512)
-            if owner in ready:
-                break  # it said stop, or it is gone
+            if owner in ready or not ready:
+                break  # it said stop, or it is gone, or this takes too long
+            if starting and info_r in ready:
+                chunk = os.read(info_r, 4096)
+                info += chunk
+                try:
+                    pid = json.loads(info)["child-pid"]
+                except (ValueError, KeyError):
+                    if chunk:
+                        continue
+                    break  # bubblewrap gave up; its reason is in screen.log
+                first = os.pidfd_open(pid)
+                with open(f"/proc/{pid}/stat") as f:
+                    os.pwrite(lock, f"{pid} {f.read().rsplit(')', 1)[1].split()[19]}\n".encode().ljust(64), 0)
+                owner.sendall(json.dumps({"ns": os.stat(f"/proc/{pid}/ns/pid").st_ino}).encode() + b"\n")
     finally:
         os.close(life_w)  # PID 1 now asks everyone to leave
+        os.close(info_r)
         if first >= 0 and not select.select([first], [], [], 2.0)[0]:
             box.kill()  # our own child, not yet waited for, so the number is still its own
             select.select([first], [], [], 5.0)

@@ -6,6 +6,7 @@ import json
 import os
 import socket
 import struct
+import subprocess
 import sys
 import tempfile
 import threading
@@ -85,6 +86,39 @@ class Isolation(unittest.TestCase):
         self.assertEqual(screens.seen_inside("/tmp/c1/abc/keeper.py", rt), "/tmp/c1/abc/keeper.py")
         self.assertEqual(screens.seen_inside("/usr/bin/sway", rt), "/usr/bin/sway")
 
+    def test_owner_leaving_during_a_stalled_start_ends_the_keeper(self):
+        from engine import keeper
+
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            (t / "bin").mkdir()
+            (t / "bin/bwrap").write_text("#!/bin/sh\nexec sleep 30\n")  # starts, says nothing, keeps every pipe open
+            (t / "bin/bwrap").chmod(0o755)
+            rt = t / "rt"
+            rt.mkdir()
+            (t / "spec.json").write_text(json.dumps({"id": "abc", "name": "x", "rt": str(rt), "meta": str(t / "m.json"), "env": {"PATH": f"{t}/bin:/usr/bin:/bin"}, "box": [], "inside": [], "commands": []}))
+            with socket.socket(socket.AF_UNIX) as srv, open(t / "lock", "w+") as lock:
+                srv.bind(str(rt / "owner.sock"))
+                srv.listen(1)
+                p = subprocess.Popen([sys.executable, keeper.__file__, "abc", str(t / "spec.json")])
+                self.addCleanup(p.kill)
+                line, _ = srv.accept()
+                socket.send_fds(line, [b"lock"], [lock.fileno()])
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    p.wait(0.3)
+                line.close()
+                self.assertEqual(p.wait(3), 0)
+                self.assertFalse(rt.exists())
+
+    def test_session_sockets_in_a_shared_folder_are_hidden_one_by_one(self):
+        with tempfile.TemporaryDirectory(dir="/tmp") as t, socket.socket(socket.AF_UNIX) as a:
+            sock = Path(t) / "wayland-7"
+            a.bind(str(sock))
+            with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": "/tmp", "WAYLAND_DISPLAY": str(sock)}):
+                args = screens._hidden()
+            self.assertNotIn("/tmp", args)
+            self.assertIn(["--ro-bind", "/dev/null", str(sock)], [args[i:i + 3] for i in range(len(args))])
+
 
 class Wire(unittest.TestCase):
     """The Wayland stream itself, against a scripted other end."""
@@ -93,7 +127,7 @@ class Wire(unittest.TestCase):
         a, b = socket.socketpair()
         k = object.__new__(wl.WaylandDesk)
         k._lock, k._s, k._buf, k.broken = threading.RLock(), a, b"", False
-        k._on, k._free, k._next, k._down, k._shm_cache = {1: k._display_event}, [], 2, [], None
+        k._on, k._free, k._next, k._down, k._up, k._shm_cache = {1: k._display_event}, [], 2, [], [], None
         a.settimeout(0.3)
         self.addCleanup(b.close)
         self.addCleanup(a.close)
@@ -170,8 +204,8 @@ class Wire(unittest.TestCase):
         old._down = [("k", 42), ("b", 0x110)]
         k, b = self.client()
         k._ptr, k._kbd = 20, 21
-        with mock.patch.object(k, "_roundtrip"):
-            k.take_over(old)
+        b.sendall(struct.pack("<III", 2, 12 << 16, 0))  # the compositor's answer
+        k.take_over(old)
         data, sent = b.recv(4096), []
         while data:
             obj, so = struct.unpack_from("<II", data)
@@ -179,7 +213,44 @@ class Wire(unittest.TestCase):
             data = data[so >> 16:]
         self.assertEqual([(o, op, *rest[1:]) for o, op, *rest in sent[:2]], [(20, 2, 0x110, 0), (21, 1, 42, 0)])
         self.assertEqual(sent[2], (21, 2, 0, 0, 0, 0))
-        self.assertEqual(k._down, [])
+        self.assertEqual((k._down, k._up), ([], []))
+
+    def test_a_release_counts_only_once_the_compositor_has_answered(self):
+        k, _ = self.client()
+        k._ptr, k._kbd, k.size, k.pos = 20, 21, (100, 100), (5, 5)
+        with mock.patch.object(k, "_until", side_effect=wl.WaylandError("stuck")), self.assertRaises(wl.WaylandError):
+            k.key("ctrl+s", hold=0)
+        self.assertCountEqual(k._down, [("k", 29), ("k", 31)])
+        k, b = self.client()
+        k._ptr, k._kbd = 20, 21
+        b.sendall(struct.pack("<III", 2, 12 << 16, 0))
+        k.key("ctrl+s", hold=0)
+        self.assertEqual((k._down, k._up), ([], []))
+
+    def test_clipboard_is_whole_or_an_error(self):
+        k, _ = self.client()
+        k._clip, k._offers = 9, {9: ["text/plain"]}
+        for text, finish in (("x" * 300_000 + "é", True), ("part", False)):
+            keep = []
+
+            def give(_obj, _op, _body, fd):
+                w = os.dup(fd)
+
+                def run():
+                    raw = text.encode()
+                    assert os.write(w, raw) == len(raw)  # one large write, the way toolkits do it
+                    os.close(w) if finish else keep.append(w)
+
+                threading.Thread(target=run, daemon=True).start()
+
+            with mock.patch.object(k, "_send", side_effect=give), mock.patch.object(k, "_roundtrip"):
+                if finish:
+                    self.assertEqual(k.clipboard(), text)
+                else:
+                    with self.assertRaises(TimeoutError):
+                        k.clipboard(timeout=0.2)
+            for w in keep:
+                os.close(w)
 
 
 class Steps(unittest.TestCase):
@@ -279,7 +350,11 @@ class Finding(unittest.TestCase):
         self.assertEqual(len(sight.find(close, "Save")), 2)
 
     def test_a_separate_tab_on_the_same_line_is_its_own_label(self):
-        self.assertIsNotNone(self.pick(words(("View", 10, 10), ("Data", 58, 10)), "Data"))
+        # FreeCAD's tabs: 1.2 letter heights apart, and the open one is lighter.
+        self.assertIsNotNone(self.pick(words(("View", 10, 10), ("Data", 60, 10)), "Data"))
+        ws = words(("View", 10, 10), ("Data", 52, 10))
+        ws[0]["bg"], ws[1]["bg"] = 221, 255
+        self.assertIsNotNone(self.pick(ws, "Data"))
 
     def test_misread_labels_count_only_when_the_read_was_uncertain(self):
         ws = words(("Generote", 10, 10))
@@ -332,9 +407,7 @@ class Seeing(unittest.TestCase):
     def test_blank_means_nothing_drawn_yet(self):
         a = np.full((800, 1280, 4), 40, np.uint8)
         self.assertTrue(sight.is_blank(a))
-        a[10:26, 10:12] = 255  # a caret
-        self.assertTrue(sight.is_blank(a))
-        a[10:26, 10:200:6] = 255  # a line of text
+        a[10:26, 10:12] = 255  # a terminal with nothing but its caret is ready
         self.assertFalse(sight.is_blank(a))
 
     def test_changed_tiles(self):
@@ -353,7 +426,45 @@ class Seeing(unittest.TestCase):
         for sheet, least in ((1, 145), (4, 145)):
             r = labels.score(sheet)
             self.assertGreaterEqual(sum(r["hit"].values()), least, r["missed"])
-            self.assertLessEqual(len(r["wrong"]), 3, r["wrong"])
+            self.assertEqual(r["wrong"], [])
+
+
+class OneLabel(unittest.TestCase):
+    """What counts as one control: the gap, the background, and pictures that read like letters."""
+
+    def words(self, *ws):
+        return [{"t": t, "x": x, "y": y, "w": w, "h": h, "c": c, "bg": bg} for t, x, y, w, h, c, bg in ws]
+
+    def sure(self, ws, t):
+        return [h["text"] for h in sight.find(ws, t) if h["sure"]]
+
+    def test_part_of_a_label_that_is_selected_is_still_part_of_it(self):
+        ws = self.words(("Save", 10, 10, 28, 10, 96, 90), ("As", 42, 10, 14, 10, 96, 255))
+        self.assertEqual(self.sure(ws, "Save"), [])
+        self.assertEqual(self.sure(ws, "Save As"), ["Save As"])
+
+    def test_two_buttons_do_not_make_one_label(self):
+        for gap, bg in ((8, 200), (14, 90)):
+            ws = self.words(("Save", 10, 10, 28, 10, 96, 90), ("As", 38 + gap, 10, 14, 10, 96, bg))
+            self.assertEqual((self.sure(ws, "Save As"), self.sure(ws, "Save")), ([], ["Save"] if bg == 200 else self.sure(ws, "Save")))
+
+    def test_pictures_beside_a_label(self):
+        # Sizes as measured in FreeCAD: the X on its Close button, and the cylinder read as an a.
+        self.assertEqual(self.sure(self.words(("X", 10, 9, 12, 12, 92, 240), ("Close", 27, 10, 29, 9.3, 96, 240)), "Close"), ["Close"])
+        self.assertEqual(self.sure(self.words(("a", 10, 6, 14, 15, 85, 240), ("Cylinder", 30, 10, 44, 12, 96, 240)), "Cylinder"), ["Cylinder"])
+
+    def test_real_one_letter_words_belong_to_the_label(self):
+        for a, b in ((("Scale", 10, 10, 30, 9, 96, 40), ("X", 44, 10, 8, 9, 96, 40)), (("5", 10, 10, 6, 9, 96, 40), ("Items", 20, 10, 30, 9, 96, 40))):
+            ws = self.words(a, b)
+            self.assertEqual((self.sure(ws, "Scale"), self.sure(ws, "Items")), ([], []))
+
+    def test_equally_near_labels_stay_ambiguous(self):
+        d = object.__new__(D.Desk)
+        d._prev = None
+        ws = self.words(("Save", 10, 10, 28, 10, 96, 90), ("Save", 210, 10, 28, 10, 96, 90))
+        with self.assertRaisesRegex(D.StepError, "equally near"):
+            d._pick(sight.find(ws, "Save"), {"_t": "Save", "near": [124, 15]})
+        self.assertEqual(d._pick(sight.find(ws, "Save"), {"_t": "Save", "near": [60, 15]})["x"], 24)
 
 
 class Copying(unittest.TestCase):
@@ -415,15 +526,46 @@ class Settling(unittest.TestCase):
         _, _m = d.settle(self.f(0), quiet=0.05, cap=0.6)
         self.assertLess(time.monotonic() - t, 1.2)
 
+    def tiles(self, *on):
+        a = np.zeros((160, 160, 4), np.uint8)
+        for i, v in on:
+            a[(i // 10) * 16:(i // 10) * 16 + 16, (i % 10) * 16:(i % 10) * 16 + 16] = v
+        return frame(a)
+
+    def test_a_growing_progress_bar_is_waited_for(self):
+        start = self.tiles()
+        steps = [self.tiles((90, 9), (91, 9), (92, 9), (93, 9), (94, 9), (95, 9), *((i, 200) for i in range(n))) for n in range(20)]
+        got, _ = self.desk([start, *steps]).settle(start, react=0.5, quiet=0.03, cap=3)
+        self.assertEqual(got.data, steps[-1].data)
+
+    def test_a_blinking_caret_is_not_waited_for_but_told(self):
+        start = self.tiles()
+        blink = [self.tiles((90, 9), (91, 9), (92, 9), (93, 9), (94, 9), (5, 200 if n % 2 else 0)) for n in range(400)]
+        d = self.desk([start, *blink])
+        t = time.monotonic()
+        _, moving = d.settle(start, react=0.5, quiet=0.05, cap=3)
+        self.assertLess(time.monotonic() - t, 1.5)
+        self.assertEqual((moving, d.restless), (False, True))
+
 
 class Waiting(Settling):
     def test_long_wait_ends_once_the_app_is_idle(self):
-        a = self.f(0)
-        d = self.desk([a])
-        d.last, d.busy = a, lambda: False
+        a, b = self.f(0), self.f(200)
+        d = self.desk([a] * 5 + [b])
+        d.last, d.busy, d.screen = a, lambda: False, mock.Mock(windows=lambda: [])
         t = time.monotonic()
         self.assertIn("app idle", d._pause(20))
         self.assertLess(time.monotonic() - t, 4)
+
+    def test_long_wait_for_something_that_looks_idle_is_kept(self):
+        a, b = self.f(0), self.f(200)
+        for frames, rect in (([a], None), ([a] * 5 + [b], [0, 80, 160, 80])):  # nothing appeared; an empty pane is up
+            d = self.desk(frames)
+            d.last, d.busy = a, lambda: False
+            d.screen = mock.Mock(windows=lambda rect=rect: [{"rect": rect}] if rect else [])
+            t = time.monotonic()
+            self.assertEqual(d._pause(4.5), "")
+            self.assertGreater(time.monotonic() - t, 4.3)
 
     def test_long_wait_is_kept_while_the_app_works(self):
         a = self.f(0)
@@ -448,7 +590,7 @@ class Keyboard(unittest.TestCase):
     def kb(self):
         k = object.__new__(wl.WaylandDesk)
         k._lock = threading.RLock()
-        k._kbd, k._extra, k.sent, k._down, k.broken = 9, {}, [], [], False
+        k._kbd, k._extra, k.sent, k._down, k._up, k.broken = 9, {}, [], [], [], False
         k._send = lambda o, op, body=b"", fd=None: k.sent.append((op, body))
         k._roundtrip = lambda: None
         k._base_keymap = wl.us_keymap()
@@ -495,6 +637,29 @@ class Keyboard(unittest.TestCase):
 
 
 class Mcp(unittest.TestCase):
+    def test_ends_with_a_client_that_stopped_reading(self):
+        p = subprocess.Popen([sys.executable, str(Path(__file__).resolve().parents[1] / "bin/agent-desk-mcp")], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(p.kill)
+        p.stdin.write(b'{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' * 100)  # far more than the pipe holds
+        p.stdin.close()
+        self.assertEqual(p.wait(11), 0)
+
+    def test_close_stops_a_batch_even_when_every_worker_waits_behind_it(self):
+        srv = desk_mcp.Server()
+        d = mock.Mock()
+        d.do.side_effect = lambda _steps: stopped.wait(5)
+        stopped = threading.Event()
+        d.cancel.side_effect = stopped.set
+        srv.desks["main"] = d
+        srv.writer = None
+        with mock.patch.object(srv, "send"):
+            for i in range(20):
+                srv.handle({"id": i, "method": "tools/call", "params": {"name": "desk_do", "arguments": {"steps": []}}})
+            srv.handle({"id": 99, "method": "tools/call", "params": {"name": "desk_close", "arguments": {}}})
+            self.assertTrue(stopped.wait(1))
+            srv.pool.shutdown(wait=True)
+
     def test_small_surface(self):
         self.assertEqual([t["name"] for t in desk_mcp.TOOLS], ["desk_open", "desk_do", "desk_see", "desk_close"])
         self.assertLess(len(json.dumps(desk_mcp.TOOLS)) + len(desk_mcp.INSTRUCTIONS), 7000)

@@ -71,12 +71,12 @@ def changed_tiles(a: Any, b: Any) -> Any:
 
 
 def is_blank(px: Any) -> bool:
-    """A window that has not drawn anything yet: flat colour, give or take a caret."""
+    """A window that has not drawn anything yet: one flat colour. A lone prompt or caret is something."""
     import numpy as np
 
     h, w = (n // TILE * TILE for n in px.shape[:2])
     t = px[:h:2, :w:2, 1].reshape(h // TILE, TILE // 2, w // TILE, TILE // 2)
-    return int((t.max(axis=(1, 3)).astype(np.int16) - t.min(axis=(1, 3)) > 24).sum()) < 4
+    return not (t.max(axis=(1, 3)).astype(np.int16) - t.min(axis=(1, 3)) > 24).any()
 
 
 def tiles_bbox(t: Any, w: int, h: int) -> tuple[int, int, int, int] | None:
@@ -122,7 +122,7 @@ def _flatten(g: Any) -> tuple[Any, int, int, int] | None:
     n = np.bincount(core.ravel(), minlength=256)
     near = np.convolve(n, np.ones(9, np.int64), "same")
     bg = int(np.argmax(near + n))
-    if near[bg] < 0.35 * core.size:
+    if max(near[bg] / core.size, np.count_nonzero(np.abs(v - bg) <= 4) / v.size) < 0.35:
         return None
     d = np.abs(v - bg)
     is_bg = d <= 6
@@ -507,19 +507,38 @@ def _same(read: str, want: str) -> bool:
     return len(a) == len(b) and all(x == y or (len(y) >= 3 and y.isalpha() and _fold(x) == _fold(y)) for x, y in zip(a, b))
 
 
+_TALL = set("bdfhkltABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+
+
+def _apart(a: dict[str, Any], b: dict[str, Any], h: float, limit: float = 1.15) -> bool:
+    """
+    Whether two neighbouring words belong to different controls. Words of one label sit about a third of their height
+    apart (0.26 to 0.50 measured in real apps, 0.8 to 1.1 in a monospace font); the next button is rarely
+    closer than 1.5. Another background counts only together with a gap too wide for a space: "Save" selected inside "Save As" is
+    still "Save As".
+    """
+    left, right = (a, b) if a["x"] <= b["x"] else (b, a)
+    gap = right["x"] - left["x"] - left["w"]
+    p, q = a.get("bg", -1), b.get("bg", -1)
+    return gap > (0.6 if min(p, q) >= 0 and abs(p - q) > 4 else limit) * h
+
+
+def _is_icon(w: dict[str, Any], by: dict[str, Any]) -> bool:
+    """A picture beside a label, read as a letter or two. Unlike a real one it is taller than the text or sits higher."""
+    if len(w["t"]) > 2 or not _TALL & set(by["t"]):
+        return False
+    return w["h"] > 1.15 * by["h"] or by["y"] - w["y"] > 0.12 * by["h"]
+
+
 def _stands_alone(ws: list[dict[str, Any]], i: int, j: int) -> bool:
-    """
-    Whether words i to j of a line are a label of their own. Words of one label sit about a third of their height apart
-    (0.26 to 0.50 measured in real apps); the next tab, button or column is a full height away or more.
-    """
+    """Whether words i to j of a line are one label, and all of it."""
     h = max(6.0, sorted(w["h"] for w in ws)[len(ws) // 2])
+    if any(_apart(a, b, h, 1.25) for a, b in zip(ws[i:j], ws[i + 1:j + 1])):
+        return False  # "Save" and "As" on two buttons are not "Save As"
     for order in (ws[i::-1], ws[j:]):
         for a, b in zip(order, order[1:]):
-            left, right = (a, b) if a["x"] <= b["x"] else (b, a)
-            gap = right["x"] - left["x"] - left["w"]
-            if gap > 1.0 * h or gap < -0.5 * h:  # well apart, or a second reading of the same spot
-                break
-            if min(p := a.get("bg", -1), q := b.get("bg", -1)) >= 0 and abs(p - q) > 12:  # two buttons, two tabs
+            twice = min(a["x"] + a["w"], b["x"] + b["w"]) - max(a["x"], b["x"]) > 0.5 * h  # a second reading of one spot
+            if twice or _apart(a, b, h) or _is_icon(b, a):
                 break
             if not _is_noise(b):
                 return False
@@ -562,7 +581,7 @@ def find(words: list[dict[str, Any]], target: str) -> list[dict[str, Any]]:
                 # A doubtful read may stand in for the word wanted, but never where the difference is a digit.
                 slip = abs(len(f) - len(fold)) <= 1 and min(w["c"] for w in seg) < MISREAD and _digits(txt) == _digits(target)
                 b = _line(seg)
-                found.append({"text": txt, "score": round(s + 0.1 * whole, 3), "x": round(b["x"] + b["w"] / 2), "y": round(b["y"] + b["h"] / 2), "box": [round(b["x"]), round(b["y"]), round(b["w"]), round(b["h"])], "line": ln["t"], "sure": whole and (exact or slip), "at": (i, i + k)})
+                found.append({"text": txt, "score": round(s + 0.1 * whole, 3), "x": round(b["x"] + b["w"] / 2), "y": round(b["y"] + b["h"] / 2), "box": [round(b["x"]), round(b["y"]), round(b["w"]), round(b["h"])], "line": ln["t"], "sure": whole and (exact or slip), "clear": _norm(txt) == want and txt[:1] == target.strip()[:1] or min(w["c"] for w in seg) >= MISREAD, "at": (i, i + k)})
         # Two equal buttons may sit on one line: keep every spot once, in its best reading.
         found.sort(key=lambda o: (-o["score"], o["at"][1] - o["at"][0]))
         kept: list[dict[str, Any]] = []
