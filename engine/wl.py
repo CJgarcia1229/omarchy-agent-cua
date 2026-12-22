@@ -7,7 +7,7 @@ on the sandbox's screen: popup menus, combo lists, icon toolbars, OpenGL canvase
 window id, focus grab or element token is involved.
 
 Safety: `WaylandDesk` only opens a socket below the desk's runtime folder, and before sending anything it asks the
-kernel who answered: the other end must be a process this desk's keeper started. The user's own compositor fails both
+kernel who answered: the other end must live in this desk's own PID namespace. The user's own compositor fails both
 checks, so nothing here can move the real cursor or type into a real window.
 """
 
@@ -17,6 +17,7 @@ import array
 import contextlib
 import ctypes
 import ctypes.util
+import functools
 import mmap
 import os
 import select
@@ -27,7 +28,6 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from .keeper import stat_of
 
 BTN = {"left": 0x110, "right": 0x111, "middle": 0x112}
 MODS = {"shift": (42, 1), "ctrl": (29, 4), "control": (29, 4), "alt": (56, 8), "super": (125, 64), "meta": (125, 64), "win": (125, 64), "cmd": (125, 64)}
@@ -80,15 +80,12 @@ def parse_key(combo: str) -> tuple[tuple[str, ...], int | None]:
     return tuple(mods), code
 
 
-def _descends(pid: int, ancestor: int) -> bool:
-    for _ in range(64):
-        if pid == ancestor:
-            return True
-        st = stat_of(pid)
-        if not st or st[0] <= 1:
-            return False
-        pid = st[0]
-    return False
+def peer_ns(pid: int) -> int:
+    """The PID namespace a process lives in. Every desk has its own."""
+    try:
+        return os.stat(f"/proc/{pid}/ns/pid").st_ino
+    except OSError:
+        return 0
 
 
 def _pad(n: int) -> int:
@@ -100,6 +97,7 @@ def _wstr(s: str) -> bytes:
     return struct.pack("<I", len(b)) + b.ljust(_pad(len(b)), b"\0")
 
 
+@functools.cache
 def us_keymap() -> str:
     lib = ctypes.CDLL(ctypes.util.find_library("xkbcommon") or "libxkbcommon.so.0")
     lib.xkb_context_new.restype = ctypes.c_void_p
@@ -156,7 +154,7 @@ class Frame:
 
 
 class WaylandDesk:
-    def __init__(self, socket_path: str | Path, *, allowed_root: str | Path, keeper: int, input: bool = True):
+    def __init__(self, socket_path: str | Path, *, allowed_root: str | Path, ns: int, input: bool = True):
         real, root = Path(socket_path).resolve(), Path(allowed_root).resolve()
         if root == Path("/") or root == Path(f"/run/user/{os.getuid()}") or root not in real.parents:
             raise WaylandError(f"refusing to open {real}: not inside the sandbox runtime directory")
@@ -164,10 +162,11 @@ class WaylandDesk:
         self._s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self._s.settimeout(5)
         self.broken = False
+        self._shm_cache = None
         try:
             self._s.connect(str(real))
             pid = struct.unpack("3i", self._s.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
-            if not _descends(pid, keeper):
+            if not ns or peer_ns(pid) != ns:
                 raise WaylandError(f"refusing to use {real}: process {pid} behind it does not belong to this desk")
             self._setup(input)
         except BaseException:
@@ -209,6 +208,7 @@ class WaylandDesk:
         self._send(vkm, 0, struct.pack("<II", self._seat, self._kbd))
         self._base_keymap = us_keymap()
         self._upload_keymap()
+        self._clip_setup()
         self._roundtrip()
 
     # -- wire ---------------------------------------------------------------------------------------------------
@@ -281,6 +281,10 @@ class WaylandDesk:
         except WaylandError:
             self._break()
             raise
+
+    def sync(self) -> None:
+        with self._lock:
+            self._roundtrip()
 
     def _bind(self, iface: str, ver: int, handler: Callable[[int, bytes], None] | None = None) -> int:
         name, have = self._globals[iface]
@@ -387,15 +391,28 @@ class WaylandDesk:
                 try:
                     if not self.broken:
                         self._s.settimeout(0.5)
-                        for kind, code in reversed(self._down):
-                            self._send(self._ptr if kind == "b" else self._kbd, 2 if kind == "b" else 1, struct.pack("<III", self._ms(), code, 0))
-                        self._set_mods(0)
-                        self._frame()
+                        self._release(self._down)
                 except (WaylandError, OSError):
                     pass
-                self._down.clear()
                 self._break()
                 raise
+
+    def _release(self, down: list[tuple[str, int]]) -> None:
+        for kind, code in reversed(down):
+            self._send(self._ptr if kind == "b" else self._kbd, 2 if kind == "b" else 1, struct.pack("<III", self._ms(), code, 0))
+        self._set_mods(0)
+        self._frame()
+
+    def take_over(self, broken: "WaylandDesk") -> None:
+        """
+        Let go of whatever a broken connection was holding. sway does that by itself when the connection ends; on
+        Hyprland the app would go on seeing Shift held, or repeat a letter for ever.
+        """
+        with self._gesture():
+            self._down = list(broken._down)  # kept if this connection breaks as well
+            self._release(self._down)
+            self._roundtrip()
+            self._down.clear()
 
     def _hold(self, kind: str, code: int, down: bool) -> None:
         if down:
@@ -578,8 +595,67 @@ class WaylandDesk:
                 self._set_mods(0)
             self._roundtrip()
 
+    # -- clipboard ----------------------------------------------------------------------------------------------
+    def _clip_setup(self) -> None:
+        self._offers: dict[int, list[str]] = {}
+        self.clip_serial, self._clip = 0, 0  # how often the clipboard changed, and the current offer
+        name = next((n for n in ("ext_data_control_manager_v1", "zwlr_data_control_manager_v1") if n in self._globals), None)
+        if not name:
+            return
+
+        def offer(i: int) -> Callable[[int, bytes], None]:
+            def ev(op: int, b: bytes) -> None:
+                if op == 0:
+                    self._offers[i].append(b[4:4 + struct.unpack_from("<I", b)[0] - 1].decode(errors="replace"))
+            return ev
+
+        def device(op: int, b: bytes) -> None:
+            i = struct.unpack_from("<I", b)[0] if len(b) >= 4 else 0
+            if op == 0:  # a new offer; its types follow
+                self._offers[i] = []
+                self._on[i] = offer(i)
+            elif op == 1:  # it is now what paste would give
+                old, self._clip = self._clip, i
+                self.clip_serial += 1
+                if old and old != i:
+                    self._send(old, 1)
+                    self._offers.pop(old, None)
+                    self._on.pop(old, None)
+
+        mgr, dev = self._bind(name, 1), self._new(device)
+        self._send(mgr, 1, struct.pack("<II", dev, self._seat))
+
+    def clipboard(self, limit: int = 1 << 20, timeout: float = 3.0) -> str | None:
+        """The text on this desk's own clipboard, exactly as the app put it there. None if it holds no text."""
+        with self._lock:
+            self._roundtrip()
+            kinds = self._offers.get(self._clip, [])
+            mime = next((m for m in ("text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING") if m in kinds), None)
+            if not mime:
+                return None
+            r, w = os.pipe2(os.O_CLOEXEC | os.O_NONBLOCK)
+            try:
+                try:
+                    self._send(self._clip, 0, _wstr(mime), w)
+                finally:
+                    os.close(w)
+                out, end = b"", time.monotonic() + timeout
+                while len(out) < limit and select.select([r], [], [], max(0.0, end - time.monotonic()))[0]:
+                    chunk = os.read(r, 65536)
+                    if not chunk:
+                        break
+                    out += chunk
+                return out[:limit].decode(errors="replace")
+            finally:
+                os.close(r)
+
     def close(self) -> None:
+        self.broken = True
         try:
             self._s.close()
         except OSError:
             pass
+        with self._lock:
+            if self._shm_cache:
+                self._shm_cache[1].close()
+                self._shm_cache = None

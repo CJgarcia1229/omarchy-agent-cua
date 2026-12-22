@@ -6,7 +6,6 @@ import json
 import os
 import socket
 import struct
-import subprocess
 import sys
 import tempfile
 import threading
@@ -39,7 +38,7 @@ class Isolation(unittest.TestCase):
         rt = f"/run/user/{os.getuid()}"
         for root in (rt, "/", "/tmp/c1000/x"):
             with self.assertRaises(wl.WaylandError):
-                wl.WaylandDesk(f"{rt}/wayland-1", allowed_root=root, keeper=1)
+                wl.WaylandDesk(f"{rt}/wayland-1", allowed_root=root, ns=1)
 
     def test_refuses_symlink_out_of_the_sandbox(self):
         with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
@@ -47,25 +46,21 @@ class Isolation(unittest.TestCase):
             s.bind(f"{b}/real")
             os.symlink(f"{b}/real", f"{a}/wayland-1")
             with self.assertRaises(wl.WaylandError):
-                wl.WaylandDesk(f"{a}/wayland-1", allowed_root=a, keeper=1)
+                wl.WaylandDesk(f"{a}/wayland-1", allowed_root=a, ns=1)
             s.close()
 
-    def test_refuses_a_server_the_keeper_did_not_start(self):
+    def test_refuses_a_server_outside_the_desk(self):
         with tempfile.TemporaryDirectory() as a:
             s = socket.socket(socket.AF_UNIX)
             s.bind(f"{a}/wayland-1")
             s.listen(1)
-            sleeper = subprocess.Popen(["sleep", "20"])
-            try:
+            for ns in (0, 12345):
                 with self.assertRaisesRegex(wl.WaylandError, "does not belong"):
-                    wl.WaylandDesk(f"{a}/wayland-1", allowed_root=a, keeper=sleeper.pid)
+                    wl.WaylandDesk(f"{a}/wayland-1", allowed_root=a, ns=ns)
                 c, _ = s.accept()
                 self.assertEqual(c.recv(64), b"")  # hung up without having sent anything
                 c.close()
-            finally:
-                sleeper.kill()
-                sleeper.wait()
-                s.close()
+            s.close()
 
     def test_apps_get_named_variables_only(self):
         env = {"PATH": "/bin", "LC_TIME": "C", "DATABASE_URL": "x", "HTTPS_PROXY": "http://u:p@h", "SSH_AUTH_SOCK": "/s", "WAYLAND_DISPLAY": "wayland-1", "MY_KEY": "k", "EXTRA": "1", "AGENT_DESK_PASS_ENV": "EXTRA"}
@@ -73,11 +68,22 @@ class Isolation(unittest.TestCase):
             self.assertEqual(set(screens.base_env()), {"PATH", "LC_TIME", "EXTRA"})
 
     def test_wall_hides_the_session_and_other_desks_but_not_its_own(self):
-        w = screens.wall(Path("/tmp/c1/abc"), hide=(Path("/etc"),))
+        with tempfile.TemporaryDirectory() as t:
+            w = screens.app_wall(Path("/tmp/c1/abc"), hide=(Path("/etc"), Path.home(), Path("/")), cwd=t)
         hidden = [w[i + 1] for i, a in enumerate(w) if a == "--tmpfs"]
         self.assertIn("/etc", hidden)
-        self.assertNotIn("/tmp", hidden)
-        self.assertGreater(w.index("--bind"), max(i for i, a in enumerate(w) if a == "--tmpfs"))
+        for d in ("/", "/tmp", str(Path.home()), str(Path.home().parent)):
+            self.assertNotIn(d, hidden)
+        own, shared = w.index("/tmp/c1/abc"), hidden.index("/tmp/c1/abc/host-tmp")
+        self.assertEqual(shared, len(hidden) - 1 - (1 if screens.X11.is_dir() else 0))
+        self.assertGreater(own, w.index("/tmp/c1/abc/host-tmp"))
+        self.assertEqual(w[-2:], [t, "--"])
+
+    def test_paths_of_ours_stay_reachable_from_inside(self):
+        rt = Path("/tmp/c1/abc")
+        self.assertEqual(screens.seen_inside("/tmp/venv/bin/python", rt), "/tmp/c1/abc/host-tmp/venv/bin/python")
+        self.assertEqual(screens.seen_inside("/tmp/c1/abc/keeper.py", rt), "/tmp/c1/abc/keeper.py")
+        self.assertEqual(screens.seen_inside("/usr/bin/sway", rt), "/usr/bin/sway")
 
 
 class Wire(unittest.TestCase):
@@ -87,7 +93,7 @@ class Wire(unittest.TestCase):
         a, b = socket.socketpair()
         k = object.__new__(wl.WaylandDesk)
         k._lock, k._s, k._buf, k.broken = threading.RLock(), a, b"", False
-        k._on, k._free, k._next, k._down = {1: k._display_event}, [], 2, []
+        k._on, k._free, k._next, k._down, k._shm_cache = {1: k._display_event}, [], 2, [], None
         a.settimeout(0.3)
         self.addCleanup(b.close)
         self.addCleanup(a.close)
@@ -159,6 +165,22 @@ class Wire(unittest.TestCase):
             data = data[so >> 16:]
         self.assertEqual(held, {0x110: 0, 29: 0})
 
+    def test_next_connection_lets_go_of_what_the_broken_one_held(self):
+        old, _ = self.client()
+        old._down = [("k", 42), ("b", 0x110)]
+        k, b = self.client()
+        k._ptr, k._kbd = 20, 21
+        with mock.patch.object(k, "_roundtrip"):
+            k.take_over(old)
+        data, sent = b.recv(4096), []
+        while data:
+            obj, so = struct.unpack_from("<II", data)
+            sent.append((obj, so & 0xFFFF, *struct.unpack_from(f"<{((so >> 16) - 8) // 4}I", data, 8)))
+            data = data[so >> 16:]
+        self.assertEqual([(o, op, *rest[1:]) for o, op, *rest in sent[:2]], [(20, 2, 0x110, 0), (21, 1, 42, 0)])
+        self.assertEqual(sent[2], (21, 2, 0, 0, 0, 0))
+        self.assertEqual(k._down, [])
+
 
 class Steps(unittest.TestCase):
     def bad(self, steps, frag):
@@ -211,7 +233,9 @@ class Finding(unittest.TestCase):
         self.assertFalse(sight.find(words(("Cat", 0, 0)), "Cut"))
 
     def test_icon_scraps_do_not_spoil_an_exact_match(self):
-        h = sight.find(words(("Wy", 0, 0), ("Cylinder", 20, 0)), "Cylinder")
+        scrap = words(("Wy", 0, 0), ("Cylinder", 20, 0))
+        scrap[0]["c"] = 41
+        h = sight.find(scrap, "Cylinder")
         self.assertGreaterEqual(h[0]["score"], 0.95)
         h = sight.find(words(("Save", 0, 0), ("As", 40, 0)), "Save")
         self.assertLess(h[0]["score"], 0.95)
@@ -233,8 +257,26 @@ class Finding(unittest.TestCase):
             self.assertIsNone(self.pick(ws, target), ws)
             if hits:
                 self.assertIn(ws[0]["t"], D.Desk._suggest(hits))
-        ws = words(("Save", 10, 10), ("As...", 46, 10))
-        self.assertIsNotNone(self.pick(ws, "Save", near=[20, 15]))  # told where, so it is no guess
+        ws = words(("Save", 10, 10), ("As...", 46, 10), ("Save", 600, 400))
+        self.assertIsNone(self.pick(ws, "Save", near=[20, 15]))  # not Save As, and not the one far away either
+        self.assertEqual(self.pick(ws, "Save", near=[590, 380])["y"], 407)
+
+    def test_look_alikes_are_not_the_same_label(self):
+        for read, want in (("Save AI", "Save"), ("Item I", "Item 1"), ("Item 1", "Item l"), ("A1", "Al"), ("Layer 12", "Layer 11")):
+            x, ws = 10, []
+            for w in read.split():
+                ws += words((w, x, 10))
+                x += 8 * len(w) + 4
+            self.assertIsNone(self.pick(ws, want), (read, want))
+        self.assertIsNotNone(self.pick(words(("Fi1e", 10, 10)), "File"))
+
+    def test_two_equal_buttons_on_one_line_are_two(self):
+        ws = words(("Save", 10, 10), ("Save", 300, 10))
+        with self.assertRaisesRegex(D.StepError, "appears 2 times"):
+            self.pick(ws, "Save")
+        self.assertEqual(self.pick(ws, "Save", nth=2)["x"], 316)
+        close = words(("Save", 10, 10), ("Save", 50, 10))
+        self.assertEqual(len(sight.find(close, "Save")), 2)
 
     def test_a_separate_tab_on_the_same_line_is_its_own_label(self):
         self.assertIsNotNone(self.pick(words(("View", 10, 10), ("Data", 58, 10)), "Data"))
@@ -257,7 +299,8 @@ class Finding(unittest.TestCase):
     def test_ambiguity_prefers_the_label_that_was_not_there_before(self):
         ws = words(("Export", 10, 10), ("Export", 300, 200))
         self.assertEqual(self.pick(ws, "Export", before=words(("Export", 10, 10)))["y"], 207)
-        for before in (ws, words(("Other", 0, 0))):  # both old, or both new: still a question for the caller
+        # Both old, both new, or an old one that moved: still a question for the caller.
+        for before in (ws, words(("Other", 0, 0)), words(("Export", 10, 10), ("Export", 300, 100))):
             with self.assertRaises(D.StepError):
                 self.pick(ws, "Export", before=before)
 
@@ -301,6 +344,37 @@ class Seeing(unittest.TestCase):
         b[100, 200] = 255
         self.assertEqual(int(sight.changed_tiles(a, b).sum()), 1)
         self.assertEqual(sight.tiles_bbox(sight.changed_tiles(a, b), 480, 200), (192, 96, 16, 16))
+
+    def test_labels_in_every_style(self):
+        """Selected text, highlighted rows, pills and dark buttons, as a browser draws them."""
+        sys.path.insert(0, str(Path(__file__).parent))
+        import labels
+
+        for sheet, least in ((1, 145), (4, 145)):
+            r = labels.score(sheet)
+            self.assertGreaterEqual(sum(r["hit"].values()), least, r["missed"])
+            self.assertLessEqual(len(r["wrong"]), 3, r["wrong"])
+
+
+class Copying(unittest.TestCase):
+    def desk(self, text, arrives=True):
+        d = object.__new__(D.Desk)
+        d._stop = threading.Event()
+        d.wl = mock.Mock(clip_serial=1, clipboard=lambda: text)
+        d.wl.key.side_effect = lambda k: setattr(d.wl, "clip_serial", 2) if arrives and "c" in k.split("+") else None
+        return d
+
+    def test_text_comes_back_exactly(self):
+        d = self.desk("Invoice 0O1lI\n")
+        self.assertEqual(d._copy("all", "ctrl+c", 1), "copied: Invoice 0O1lI\n")
+        self.assertEqual([c.args[0] for c in d.wl.key.call_args_list], ["ctrl+a", "ctrl+c"])
+        self.assertIn("first 8000 of 9001", self.desk("x" * 9001)._copy("selection", "ctrl+c", 1))
+
+    def test_nothing_or_no_text_is_an_error_not_an_old_clipboard(self):
+        with self.assertRaisesRegex(D.StepError, "copied nothing"):
+            self.desk("left over from before", arrives=False)._copy("selection", "ctrl+c", 0.05)
+        with self.assertRaisesRegex(D.StepError, "not text"):
+            self.desk(None)._copy("selection", "ctrl+c", 1)
 
 
 class Settling(unittest.TestCase):

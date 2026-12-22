@@ -33,15 +33,17 @@ _BROWSER = re.compile(r"(chrom(e|ium)|brave|vivaldi|msedge|microsoft-edge)", re.
 # Where browsers keep their profile. Opening the real one would hand the page to the browser on the user's screen.
 _PROFILES = (".config/google-chrome", ".config/google-chrome-beta", ".config/chromium", ".config/BraveSoftware", ".config/vivaldi", ".config/microsoft-edge", ".config/opera", ".mozilla", ".config/mozilla", ".zen", ".librewolf")
 MAX_WAIT = 300.0
+NEAR = 250  # pixels: how far from `near` a label may be
 # Compiled shaders and font indexes: no user data, and rebuilding them made Blender show an empty window for ten seconds
 # on every start. Linked into each clean home; everything else in it is thrown away.
 _WARM = ("nvidia", "mesa_shader_cache", "fontconfig", "blender/vk-spirv-cache", "blender/vk-pipeline-cache", "blender/gl-shader-cache")
-VERBS = ("click", "type", "key", "scroll", "drag", "move", "wait", "wait_gone", "wait_file", "focus")
+VERBS = ("click", "type", "key", "copy", "scroll", "drag", "move", "wait", "wait_gone", "wait_file", "focus")
 _COMMON = {"timeout"}
 _ARGS = {
     "click": {"button", "count", "mods", "near", "nth"},
     "type": {"at", "clear", "enter", "near", "nth"},
     "key": {"times"},
+    "copy": {"keys"},
     "scroll": {"dy", "dx"},
     "drag": {"button", "mods"},
     "move": {"near", "nth"},
@@ -98,11 +100,13 @@ def check_steps(steps: Any) -> list[dict[str, Any]]:
                 _number(i, "wait (milliseconds, or the text to wait for)", val, 0, 120_000)
         elif not isinstance(val, str) or (not val.strip() and v != "type"):
             raise ValueError(f"step {i} ({v}) takes a string")
+        if v == "copy" and val not in ("selection", "all"):
+            raise ValueError(f"step {i} (copy) takes \"selection\" or \"all\"")
         if v == "type" and len(val) > 20_000:
             raise ValueError(f"step {i} (type): at most 20000 characters per step")
-        if v == "key":
+        if v == "key" or "keys" in st:
             try:
-                parse_key(val)
+                parse_key(str(val if v == "key" else st["keys"]))
             except ValueError as exc:
                 raise ValueError(f"step {i}: {exc}") from None
         if "at" in st:
@@ -140,8 +144,6 @@ class Desk:
         self.name = sanitize_slug(name, "desk")
         self.lock = threading.RLock()
         self._stop = threading.Event()
-        if profile == "mine" and not screens.can_wall():
-            raise RuntimeError("profile \"mine\" needs bubblewrap (bwrap) to keep apps away from your running session. Use \"clean\" or \"saved\".")
         self.screen = screens.boot(self.name, width=max(640, min(2560, int(width))), height=max(480, min(1600, int(height))))
         self.rt = self.screen.rt
         try:
@@ -172,7 +174,15 @@ class Desk:
         self._bg: Any = None
 
     def _connect(self) -> WaylandDesk:
-        return WaylandDesk(self.screen.wayland_socket, allowed_root=self.rt, keeper=self.screen.meta["keeper"])
+        return WaylandDesk(self.screen.wayland_socket, allowed_root=self.rt, ns=self.screen.meta["ns"])
+
+    def _online(self) -> None:
+        """
+        Call again after a broken connection, and let go of what it was holding (tests/desk_safety.py, stalled).
+        """
+        if self.wl.broken:
+            old, self.wl = self.wl, self._connect()
+            self.wl.take_over(old)
 
     def cancel(self) -> None:
         """Make whatever is running give up at its next wait. Safe from any thread."""
@@ -194,14 +204,15 @@ class Desk:
             env.update(HOME=str(h), XDG_CONFIG_HOME=str(h / ".config"), XDG_DATA_HOME=str(h / ".local/share"), XDG_CACHE_HOME=str(h / ".cache"), XDG_STATE_HOME=str(h / ".local/state"), TMPDIR=str(h / "tmp"))
         else:
             env.update({"HOME": str(self.home)}, **{k: os.environ[k] for k in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME") if k in os.environ})
-        if screens.can_wall():
-            env["APPIMAGE_EXTRACT_AND_RUN"] = "1"  # mounting an AppImage needs a setuid helper, which the wall rules out
+        env["APPIMAGE_EXTRACT_AND_RUN"] = "1"  # mounting an AppImage needs a setuid helper, which the wall rules out
         return env
 
-    def _wall(self) -> list[str]:
-        if not screens.can_wall():
-            return []
-        return screens.wall(self.rt, self.screen.display, tuple(self.home / p for p in _PROFILES) if self.profile == "mine" else ())
+    def _wall(self, cwd: str) -> list[str]:
+        hide = browser_profiles_in_use()
+        if self.profile == "mine":
+            conf = Path(os.environ.get("XDG_CONFIG_HOME") or self.home / ".config")
+            hide += [self.home / p for p in _PROFILES] + [conf / Path(p).name for p in _PROFILES if p.startswith(".config/")]
+        return screens.app_wall(self.rt, self.screen.display, tuple(hide), cwd)
 
     def _browser_cmd(self, argv: list[str]) -> list[str]:
         """
@@ -253,12 +264,14 @@ class Desk:
 
     def _start(self, argv: list[str], env: dict[str, str] | None, cwd: str | None, timeout: float) -> dict[str, Any]:
         with self.lock:
+            if cwd and not Path(cwd).is_dir():
+                raise ValueError(f"cwd {cwd!r} is not a folder")
             self._n += 1
             exited = self.rt / f"app{self._n}.exit"
             log = self.rt / f"app{self._n}.log"
             sh = self.rt / f"app{self._n}.sh"
             exports = "".join(f"export {k}={shlex.quote(str(v))}\n" for k, v in {**self._env(), **(env or {})}.items())
-            sh.write_text(f"#!/bin/sh\n{exports}cd {shlex.quote(str(cwd or self.home))} || exit 1\n{shlex.join([*self._wall(), *argv])} > {shlex.quote(str(log))} 2>&1\necho $? > {shlex.quote(str(exited))}\n")
+            sh.write_text(f"#!/bin/sh\n{exports}{shlex.join([*self._wall(str(cwd or self.home)), *argv])} > {shlex.quote(str(log))} 2>&1\necho $? > {shlex.quote(str(exited))}\n")
             sh.chmod(0o700)
             before = {c["id"] for c in self.screen.windows()}
             t0 = time.monotonic()
@@ -301,7 +314,7 @@ class Desk:
         """True while an app on this desk is using most of a CPU core, i.e. it is still working on something."""
         def ticks() -> dict[int, int]:
             out = {}
-            for pid in {c["pid"] for c in self.screen.windows()}:
+            for pid in self.screen.host_pids({c["pid"] for c in self.screen.windows()}).values():
                 try:
                     f = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
                     out[pid] = int(f[11]) + int(f[12])
@@ -324,6 +337,7 @@ class Desk:
         prev = before or self.wl.capture()
         parr = prev.array()
         reacted, last_move = False, t0
+        same = 0  # looks in a row without a change that counts: on a stalled machine, time alone says nothing
         hot: dict[tuple[int, int], int] = {}
         while True:
             self._sleep(0.012)
@@ -332,6 +346,7 @@ class Desk:
             now = time.monotonic()
             t = sight.changed_tiles(parr, arr)
             n = int(t.sum())
+            same += 1
             if n and not (n <= 3 and reacted):  # three tiles or fewer is a blinking caret, not a reaction in progress
                 ys, xs = t.nonzero()
                 keys = list(zip(ys.tolist(), xs.tolist()))
@@ -339,12 +354,10 @@ class Desk:
                     hot[k] = hot.get(k, 0) + 1
                 # Tiles that never stop (spinner, video, blinking cursor) must not hold the step up forever.
                 if now - t0 < 0.5 or any(hot[k] < 12 for k in keys):
-                    last_move = now
+                    last_move, same = now, 0
                 reacted = True
             prev, parr = f, arr
-            if reacted and now - last_move >= quiet:
-                break
-            if not reacted and now - t0 >= react:
+            if same >= 3 and now - (last_move if reacted else t0) >= (quiet if reacted else react):
                 break
             if now - t0 >= cap:
                 self.last = f
@@ -380,6 +393,7 @@ class Desk:
         return buf.getvalue(), "image/jpeg"
 
     def look(self) -> Frame:
+        self._online()
         self.last = self.wl.capture()
         return self.last
 
@@ -399,9 +413,8 @@ class Desk:
         sure = [h for h in hits if h["sure"]]
         if step.get("near"):
             x, y = step["near"]
-            # Told where to look, a part of a longer line right there will do.
-            pool = sure or [h for h in hits if h["score"] >= 0.85 and abs(h["x"] - x) <= 80 and abs(h["y"] - y) <= 40]
-            return min(pool, key=lambda h: (h["x"] - x) ** 2 + (h["y"] - y) ** 2, default=None)
+            best = min(sure, key=lambda h: math.hypot(h["x"] - x, h["y"] - y), default=None)
+            return best if best and math.hypot(best["x"] - x, best["y"] - y) <= NEAR else None
         if not sure:
             return None
         top = [h for h in sure if h["score"] >= sure[0]["score"] - 0.04]
@@ -413,10 +426,10 @@ class Desk:
             return top[0]
         if self._prev is not None:
             # A menu or dialog the previous step opened may repeat a label that was on screen all along. The new one is
-            # meant, provided exactly one was not there before.
-            old = sight.find(self.reader.words(self._prev.array()), step["_t"])
-            new = [h for h in top if not any(abs(h["x"] - o["x"]) < 12 and abs(h["y"] - o["y"]) < 12 for o in old)]
-            if len(new) == 1:
+            # meant, provided there is exactly one more than before and all the old ones are still where they were.
+            old = [o for o in sight.find(self.reader.words(self._prev.array()), step["_t"]) if o["sure"]]
+            new = [h for h in top if not any(abs(h["x"] - o["x"]) < 6 and abs(h["y"] - o["y"]) < 6 for o in old)]
+            if len(new) == 1 and len(old) == len(top) - 1:
                 return {**new[0], "new": True}
         where = ", ".join(f"[{h['x']},{h['y']}] in \"{h['line'][:40]}\"" for h in top[:6])
         raise StepError(f"\"{step.get('_t')}\" appears {len(top)} times: {where}. Use coordinates, or add near/nth.")
@@ -480,8 +493,7 @@ class Desk:
         check_steps(steps)
         with self.lock:
             t0 = time.monotonic()
-            if self.wl.broken:
-                self.wl = self._connect()
+            self._online()
             wins = self.screen.windows()
             start = self.look()
             self._prev = None
@@ -494,11 +506,12 @@ class Desk:
                         notes.append(f"{i}. {note}")
                     done = i
                 except WaylandError as exc:
-                    # Nothing is held down: hanging up removed the virtual mouse and keyboard. Whether the step got
-                    # through is unknown, so it is reported and not repeated.
+                    # Whether the step got through is unknown, so it is reported and not repeated.
                     error = f"Step {i} of {len(steps)} ({_brief(st)}) was cut off: {exc}. Check the screen before repeating it."
-                    self.wl = self._connect()
-                    self.look()
+                    try:
+                        self.look()
+                    except (WaylandError, OSError):
+                        error += " The desk is not answering right now; try desk_see in a few seconds."
                     break
                 except StepError as exc:
                     error = f"Stopped at step {i} of {len(steps)} ({_brief(st)}): {exc}"
@@ -569,6 +582,8 @@ class Desk:
         elif verb == "key":
             for _ in range(int(st.get("times", 1))):
                 self.wl.key(val)
+        elif verb == "copy":
+            return self._copy(val, str(st.get("keys", "ctrl+c")), float(st.get("timeout", 1.5))), False
         elif verb == "scroll":
             x, y, _ = self.locate(val, st, 0)
             self.wl.scroll(x, y, dy=int(st.get("dy", 0)), dx=int(st.get("dx", 0)))
@@ -590,6 +605,10 @@ class Desk:
             return self._wait_file(val, float(st.get("timeout", 15.0))), False
         elif verb == "focus":
             w = [c for c in self.screen.windows() if val.lower() in f"{c['title']} {c['app']}".lower()]
+            exact = [c for c in w if val.lower() in (c["title"].lower(), c["app"].lower())]
+            w = exact if len(exact) == 1 else w
+            if len(w) > 1:
+                raise StepError(f"{len(w)} windows match {val!r}: {'; '.join(c['title'] or c['app'] for c in w)}. Use more of the title.")
             if not w:
                 raise StepError(f"no window matches {val!r}. Open: {', '.join(self.windows()) or 'none'}")
             try:
@@ -603,6 +622,25 @@ class Desk:
             self._fit()
         _, moving = self.settle(before, react=0.10 if quick else 0.25, quiet=0.05 if quick else 0.08, cap=0.8 if quick else 1.5)
         return note, moving
+
+    def _copy(self, what: str, keys: str, timeout: float) -> str:
+        """Exact text out of the app through the desk's clipboard, where reading pixels could get a digit wrong."""
+        if what == "all":
+            self.wl.key("ctrl+a")
+            self._sleep(0.05)
+        n = self.wl.clip_serial
+        self.wl.key(keys)
+        end = time.monotonic() + timeout
+        while self.wl.clip_serial == n:
+            if time.monotonic() >= end:
+                raise StepError(f"{keys} copied nothing. Is something selected? Terminals need \"keys\": \"ctrl+shift+c\"")
+            self._sleep(0.02)
+            self.wl.sync()
+        text = self.wl.clipboard()
+        if text is None:
+            raise StepError("what was copied is not text")
+        more = f" (first 8000 of {len(text)} characters)" if len(text) > 8000 else ""
+        return f"copied{more}: {text[:8000]}"
 
     def _wait_text(self, text: str, timeout: float) -> str:
         """Only looks, so any line that contains the text counts."""
@@ -663,6 +701,22 @@ class Desk:
 def _brief(st: dict[str, Any]) -> str:
     s = json.dumps(st, ensure_ascii=False)
     return s if len(s) < 90 else s[:87] + "..."
+
+
+def browser_profiles_in_use() -> list[Path]:
+    """
+    Profile folders of browsers the user has open. A Chromium pointed at one of them, by whatever wrapper, would hand its
+    page to that browser, so no app on a desk gets to see them.
+    """
+    out = []
+    for p in Path("/proc").iterdir():
+        try:
+            if p.name.isdigit() and (args := (p / "cmdline").read_bytes()) and b"--user-data-dir=" in args:
+                out += [Path(os.fsdecode(a[16:])) for a in args.split(b"\0") if a.startswith(b"--user-data-dir=/")]
+        except OSError:
+            pass
+    ours = (screens.RT_ROOT, screens.STATE)
+    return [d for d in dict.fromkeys(out) if not any(o in d.parents for o in ours)]
 
 
 def resolve_command(app: str) -> str:

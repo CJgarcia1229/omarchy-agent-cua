@@ -54,10 +54,7 @@ def doctor(_a: argparse.Namespace) -> int:
         have = screens.available()
         screens_ok = bool(have)
         line(screens_ok, f"private screen: {', '.join(have) or 'none'}", "install sway")
-        if screens.can_wall():
-            print("  ok      bubblewrap: apps cannot reach your session's sockets")
-        else:
-            print("  weaker  bubblewrap is missing or not allowed here: apps are pointed at their own desk, but one that goes looking could still find your session's sockets")
+        line(not screens.wall_error(), "bubblewrap: apps are kept away from your own session", screens.wall_error())
     if bad:
         pm = next((p for p in PKGS if shutil.which(p)), None)
         print("\nInstall what is missing:\n  " + (PKGS[pm] if pm else "sway, numpy, Pillow, Tesseract with English data, libxkbcommon"))

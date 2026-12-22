@@ -21,7 +21,7 @@ def attach(name: str) -> WaylandDesk:
     m = find_desk(name)
     if not m:
         raise RuntimeError(f"No open desk named {name!r}. Open: {', '.join(d['name'] for d in desks()) or 'none'}")
-    return WaylandDesk(Path(m["runtime_dir"]) / m["wayland_display"], allowed_root=m["runtime_dir"], keeper=m["keeper"], input=False)
+    return WaylandDesk(Path(m["runtime_dir"]) / m["wayland_display"], allowed_root=m["runtime_dir"], ns=m["ns"], input=False)
 
 
 def record(name: str, out: str, seconds: float | None = None, fps: int = 15) -> None:

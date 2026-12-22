@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import socket
+import struct
 import time
 from pathlib import Path
 from typing import Any
@@ -43,13 +44,22 @@ def sandbox_socket_path(meta: dict[str, Any]) -> str:
     return socket_path(meta["runtime_dir"], meta["hypr_sig"])
 
 
-def request(path: str, command: str, timeout: float = 3.0) -> str:
+def check_peer(s: socket.socket, ns: int) -> None:
+    """Raises unless the process at the other end lives in PID namespace `ns`, i.e. on that desk. 0 skips the check."""
+    if ns:
+        pid = struct.unpack("3i", s.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
+        if os.stat(f"/proc/{pid}/ns/pid").st_ino != ns:
+            raise OSError(f"process {pid} behind the socket does not belong to this desk")
+
+
+def request(path: str, command: str, timeout: float = 3.0, ns: int = 0) -> str:
     """Send one raw IPC command and return the full reply text."""
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     sent = False
     try:
         s.settimeout(timeout)
         s.connect(path)
+        check_peer(s, ns)
         s.sendall(command.encode("utf-8"))
         sent = True
         chunks: list[bytes] = []
@@ -67,18 +77,18 @@ def request(path: str, command: str, timeout: float = 3.0) -> str:
         s.close()
 
 
-def request_json(path: str, what: str, timeout: float = 3.0) -> Any:
+def request_json(path: str, what: str, timeout: float = 3.0, ns: int = 0) -> Any:
     """`j/<what>` query, e.g. `clients` or `monitors`."""
-    text = request(path, f"j/{what}", timeout)
+    text = request(path, f"j/{what}", timeout, ns)
     try:
         return json.loads(text)
     except json.JSONDecodeError as exc:
         raise HyprIPCError(f"hypr ipc {what}: bad JSON ({text[:80]!r})") from exc
 
 
-def dispatch(path: str, lua_dispatcher: str, timeout: float = 3.0) -> str:
+def dispatch(path: str, lua_dispatcher: str, timeout: float = 3.0, ns: int = 0) -> str:
     """Run a Lua dispatcher expression such as `hl.dsp.exec_cmd("exec foo")`."""
-    out = request(path, f"dispatch {lua_dispatcher}", timeout).strip()
+    out = request(path, f"dispatch {lua_dispatcher}", timeout, ns).strip()
     if out != "ok":
         raise HyprIPCError(f"hypr ipc dispatch rejected: {out[:160]}")
     return out
@@ -91,13 +101,13 @@ def eval_lua(path: str, code: str, timeout: float = 3.0) -> str:
     return out
 
 
-def wait_ready(path: str, deadline_s: float, interval_s: float = 0.004) -> bool:
+def wait_ready(path: str, deadline_s: float, interval_s: float = 0.004, ns: int = 0) -> bool:
     """Wait until the request socket accepts connections and answers a query."""
     end = time.monotonic() + deadline_s
     while time.monotonic() < end:
         if os.path.exists(path):
             try:
-                if request(path, "version", timeout=1.0):
+                if request(path, "version", timeout=1.0, ns=ns):
                     return True
             except HyprIPCError:
                 pass

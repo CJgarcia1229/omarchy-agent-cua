@@ -13,6 +13,7 @@ from typing import Any
 from .perception import _LibTesseractEngine
 
 TILE = 16
+EDGE = 24  # smallest step in brightness (of 255) that counts as part of a letter
 _WORKERS = max(2, min(4, (os.cpu_count() or 2) // 2))
 _local = threading.local()
 _exec: ThreadPoolExecutor | None = None
@@ -88,26 +89,79 @@ def tiles_bbox(t: Any, w: int, h: int) -> tuple[int, int, int, int] | None:
     return x0, y0, min(w, (int(xs.max()) + 1) * TILE) - x0, min(h, (int(ys.max()) + 1) * TILE) - y0
 
 
-def normalise(px: Any) -> Any:
-    """Dark text on white, whatever the theme: distance from the local background, stretched per neighbourhood."""
+def grey(px: Any) -> Any:
     import numpy as np
-    from PIL import Image
 
-    g = px[..., :3].astype(np.float32) @ np.array([0.114, 0.587, 0.299], np.float32)
-    h, w = g.shape
-    # Local background = median of a coarse grid of blocks, smoothly upsampled. Text covers well under half of a block.
-    B = 12
-    H, W = max(1, h // B), max(1, w // B)
-    core = g[:H * B, :W * B] if h >= B and w >= B else np.resize(g, (B, B))
-    med = np.median(core.reshape(H, B, W, B).transpose(0, 2, 1, 3).reshape(H, W, B * B)[:, :, ::3], axis=2)
-    bg = np.asarray(Image.fromarray(np.repeat(np.repeat(med, B, 0), B, 1).astype(np.float32)).resize((w, h), Image.NEAREST))
-    d = np.abs(g - bg)
-    pk = np.max(np.pad(d, ((0, (-h) % B), (0, (-w) % B))).reshape(-(-h // B), B, -(-w // B), B), axis=(1, 3))
-    p = np.pad(pk, 1, mode="edge")
-    pk = np.maximum.reduce([p[1:-1, 1:-1], p[:-2, 1:-1], p[2:, 1:-1], p[1:-1, :-2], p[1:-1, 2:]])
-    pk = np.repeat(np.repeat(pk, B, 0), B, 1)[:h, :w]
-    out = 255 - np.clip(d / np.maximum(pk, 28) * 255, 0, 255)
-    return out.astype(np.uint8)
+    return (px[..., :3] @ np.array([0.114, 0.587, 0.299], np.float32) + 0.5).astype(np.uint8)
+
+
+def _ink(g: Any) -> tuple[Any, Any, Any]:
+    """
+    Pixels next to a visible step in brightness. Says nothing about the background, so any theme or highlight works.
+    Also the ones that can belong to an upright or a level line: a step across it, none along it. Letters have both.
+    """
+    import numpy as np
+
+    v = g.astype(np.int16)
+    dx, dy = np.zeros(v.shape, bool), np.zeros(v.shape, bool)
+    dx[:, :-1] = np.abs(np.diff(v, axis=1)) > EDGE
+    dy[:-1] = np.abs(np.diff(v, axis=0)) > EDGE
+    return dx | dy, dx & ~dy, dy & ~dx
+
+
+def _flatten(g: Any) -> tuple[Any, int, int, int] | None:
+    """
+    One line as dark text on white, how far its corner moved in, and its background. The background is the line's own most common
+    brightness, so a highlight that fits tightly around the words reads as well as plain text.
+    """
+    import numpy as np
+
+    v = g.astype(np.int32)
+    # Counted without the rim: around a short highlighted word there is more page than highlight.
+    core = g[4:-4, 4:-4] if min(g.shape) >= 14 else g
+    n = np.bincount(core.ravel(), minlength=256)
+    near = np.convolve(n, np.ones(9, np.int64), "same")
+    bg = int(np.argmax(near + n))
+    if near[bg] < 0.35 * core.size:
+        return None
+    d = np.abs(v - bg)
+    is_bg = d <= 6
+    # What lies beyond the edge of a button or a highlight has no background in it at all. Cut that off.
+    ys, xs = np.flatnonzero(is_bg.mean(axis=1) > 0.12), np.flatnonzero(is_bg.mean(axis=0) > 0.12)
+    if len(ys) < 5 or len(xs) < 5:
+        return None
+    y0, y1, x0, x1 = int(ys[0]), int(ys[-1]) + 1, int(xs[0]), int(xs[-1]) + 1
+    d, is_bg = d[y0:y1, x0:x1].copy(), is_bg[y0:y1, x0:x1]
+    # Rounded buttons leave a piece of the outside in each corner, which would read as a bracket.
+    for vf in (1, -1):
+        for hf in (1, -1):
+            c, last = is_bg[::vf, ::hf], len(d)
+            for y in range(len(d) // 2):
+                run = int(np.argmax(c[y])) if c[y].any() else c.shape[1]
+                if not 0 < run <= last:
+                    break
+                d[::vf, ::hf][y, :run] = 0
+                last = run
+    # Stretch to full contrast per stretch of the line, so a pale word next to a black one stays readable.
+    pk = np.pad(d.max(axis=0), 14, mode="edge")
+    pk = np.lib.stride_tricks.sliding_window_view(pk, 29).max(axis=1)
+    out = (255 - np.clip(d * 255 // np.maximum(pk, 24), 0, 255)).astype(np.uint8)
+    dark = out < 150
+    ys, xs = np.flatnonzero(dark.any(axis=1)), np.flatnonzero(dark.any(axis=0))
+    if not len(ys):
+        return None
+    a, b, c, e = max(0, int(ys[0]) - 3), int(ys[-1]) + 4, max(0, int(xs[0]) - 3), int(xs[-1]) + 4
+    return out[a:b, c:e], x0 + c, y0 + a, bg
+
+
+def _stretch(g: Any) -> Any:
+    """For lines without one clear background (a gradient, a picture): distance from the smoothed surroundings."""
+    import numpy as np
+    from PIL import Image, ImageFilter
+
+    bg = np.asarray(Image.fromarray(g).filter(ImageFilter.MedianFilter(15)), np.int32)
+    d = np.abs(g.astype(np.int32) - bg)
+    return (255 - np.clip(d * 255 // max(28, int(d.max())), 0, 255)).astype(np.uint8)
 
 
 def _long_runs(m: Any, n: int, axis: int) -> Any:
@@ -142,41 +196,80 @@ def _split_at_borders(ink: Any, x0: int, y0: int, x1: int, y1: int) -> list[tupl
     if not full.any():
         return whole
     cut = full | np.roll(full, 1) | np.roll(full, -1)
+    # Between two cuts there is a word. A cut is a border if it overshoots the words beside it above AND below;
+    # the stem of an l, or the f in "modified", ends where its neighbours end.
+    edges = np.flatnonzero(np.diff(np.pad(~cut, 1).astype(np.int8))).tolist()
+    words = []
+    for a, b in zip(edges[::2], edges[1::2]):
+        rows = sub[:, a:b].sum(axis=1)
+        if b - a >= 5 and rows.any():
+            ys = np.flatnonzero(rows > 0.12 * rows.max())
+            words.append([a, int(ys[0]), b, int(ys[-1]) + 1])
+
+    def border(a: int, b: int, *beside: list[int]) -> bool:
+        line = np.flatnonzero(sub[:, a:b].mean(axis=1) > 0.3)
+        return len(line) > 0 and line[0] <= min(q[1] for q in beside) - 2 and line[-1] + 1 >= max(q[3] for q in beside) + 2
+
+    parts: list[list[int]] = []
+    for q in words:
+        if parts and not border(parts[-1][2], q[0], parts[-1], q):
+            p = parts[-1]
+            parts[-1] = [p[0], min(p[1], q[1]), q[2], max(p[3], q[3])]
+        else:
+            parts.append(q)
+    if not parts:
+        return whole
+    if parts[0][0] > 0 and not border(0, parts[0][0], parts[0]):
+        parts[0][0] = 0
+    if parts[-1][2] < x1 - x0 and not border(parts[-1][2], x1 - x0, parts[-1]):
+        parts[-1][2] = x1 - x0
     out = []
-    edges = np.flatnonzero(np.diff(np.pad(~cut, 1).astype(np.int8)))
-    for a, b in zip(edges[::2].tolist(), edges[1::2].tolist()):
-        part = sub[:, a:b]
-        rows = part.sum(axis=1)
-        if b - a < 5 or not rows.any():
-            continue
-        ys = np.flatnonzero(rows > 0.12 * rows.max())
-        xs = np.flatnonzero(part[ys[0]:ys[-1] + 1].any(axis=0))
-        out.append((x0 + a + int(xs[0]), y0 + int(ys[0]), x0 + a + int(xs[-1]) + 1, y0 + int(ys[-1]) + 1))
-    # Borders overshoot the text above AND below. Without its l and k a word also gets shorter, but only on top.
-    big = [b for b in out if b[2] - b[0] >= 12]
-    inside = big and min(b[1] for b in big) >= y0 + 2 and max(b[3] for b in big) <= y1 - 2
-    return [b for b in out if b[3] - b[1] >= 5] if inside else whole
+    for a, y, b, z in parts:
+        xs = np.flatnonzero(sub[y:z, a:b].any(axis=0))
+        if len(xs) and z - y >= 5:
+            out.append((x0 + a + int(xs[0]), y0 + y, x0 + a + int(xs[-1]) + 1, y0 + z))
+    return out or whole
 
 
-def text_boxes(norm: Any) -> list[tuple[int, int, int, int]]:
+def text_boxes(g: Any) -> list[tuple[int, int, int, int]]:
     """Boxes (x0, y0, x1, y1) shaped like a line of text."""
-    boxes = _segment(norm, 34, 30)
-    extra = []
+    ink = _ink(g)
+    big: list[tuple[int, int, int, int]] = []
+    boxes = _segment(*ink, 34, 30, big)
+
+    def again(x0: int, y0: int, x1: int, y1: int, high: float) -> list[tuple[int, int, int, int]]:
+        """The same area with shorter lines taken for borders."""
+        x0, y0, x1, y1 = max(0, x0 - 2), max(0, y0 - 2), x1 + 2, y1 + 2
+        inner = _segment(*(m[y0:y1, x0:x1] for m in ink), 15, 18)
+        return [(x0 + a, y0 + b, x0 + c, y0 + d) for a, b, c, d in inner if c - a >= 14 and 11 <= d - b <= high]
+
+    extra, stacks = [], set()
     for x0, y0, x1, y1 in boxes:
         # A tall box is a heading or a word stuck to its button's edge. Offer the inside as a second candidate.
         if y1 - y0 >= 24 and x1 - x0 >= 24:
-            for a, b, c, d in _segment(norm[y0:y1, x0:x1], 17, 18):
-                if c - a >= 14 and 11 <= d - b <= 0.8 * (y1 - y0):
-                    extra.append((x0 + a, y0 + b, x0 + c, y0 + d))
+            found = again(x0, y0, x1, y1, 0.8 * (y1 - y0))
+            if found and max(q[1] for q in found) + 4 >= min(q[3] for q in found):
+                stacks.add((x0, y0, x1, y1))  # several lines, one below the other: only they count
+            extra += found
+    boxes = [b for b in boxes if b not in stacks]
+    if big:
+        # Touching cells of a table or a stack of buttons hang together by their borders. Their text is still in there.
+        cells: dict[int, list[tuple[int, int, int, int]]] = {}
+        for q in boxes:
+            for r in range(q[1] // 32, q[3] // 32 + 1):
+                cells.setdefault(r, []).append(q)
+        for q in again(min(b[0] for b in big), min(b[1] for b in big), max(b[2] for b in big), max(b[3] for b in big), 40):
+            cx, cy = (q[0] + q[2]) / 2, (q[1] + q[3]) / 2
+            if not any(o[0] <= cx <= o[2] and o[1] <= cy <= o[3] for o in cells.get(int(cy) // 32, ())):
+                extra.append(q)
     return boxes + extra
 
 
-def _segment(norm: Any, tall: int, wide: int) -> list[tuple[int, int, int, int]]:
+def _segment(raw: Any, upright: Any, level: Any, tall: int, wide: int, big: list[tuple[int, int, int, int]] | None = None) -> list[tuple[int, int, int, int]]:
     import numpy as np
 
-    h, w = norm.shape
-    ink = norm < 150
-    ink &= ~(_long_runs(ink, tall, 0) | _long_runs(ink, wide, 1))
+    h, w = raw.shape
+    ink = raw & ~(_long_runs(upright, tall, 0) | _long_runs(level, wide, 1))
     g = 5
     c = np.pad(np.cumsum(ink, axis=1, dtype=np.int32), ((0, 0), (1, 0)))
     idx = np.arange(w)
@@ -221,18 +314,29 @@ def _segment(norm: Any, tall: int, wide: int) -> list[tuple[int, int, int, int]]
             a = box[lab]
             box[lab] = [min(a[0], x0), a[1], max(a[2], x1), y + 1]
         cur.append((x0, x1, lab))
-    out = []
+    out, bars = [], []
     for i, (x0, y0, x1, y1) in enumerate(box):
         bh = y1 - y0
+        if parent[i] == i and bh < 5 and 2 * g + 4 <= x1 - x0 <= 2 * g + 16:
+            bars.append((x0 + g - 1, y0, x1 - g + 1, y1))
+        if big is not None and parent[i] == i and bh > 34 and x1 - x0 > 24:
+            big.append((x0, y0, x1, y1))
         if parent[i] != i or not 5 <= bh <= 90 or x1 - x0 < 2 * g + 1 or (x1 - x0) < 0.5 * bh:
             continue
         fill = float(ink[y0:y1, x0:x1].mean())
         if 0.06 < fill < 0.8:
             out += _split_at_borders(ink, x0 + g - 1, y0, x1 - g + 1, y1)
+    # An underscore or dash with a word close on both sides belongs to them: file_01.txt
+    for a, b, c, d in bars:
+        lt = next((q for q in out if -3 <= a - q[2] <= 6 and q[1] < b and d <= q[3] + 6), None)
+        rt = next((q for q in out if -3 <= q[0] - c <= 6 and q[1] < b and d <= q[3] + 6), None)
+        if lt and rt:
+            out.remove(lt)
+            out.append((lt[0], lt[1], c, max(lt[3], d)))
     # Join pieces of one line (dots of an i, words with a normal gap) so they are read in context.
     out.sort(key=lambda b: (b[1] + b[3], b[0]))
     merged: list[list[int]] = []
-    solid = _long_runs(norm < 150, 15, 0)
+    solid = _long_runs(upright, 15, 0)
     for b in sorted(out, key=lambda b: b[0]):
         for q in merged:
             ov = min(q[3], b[3]) - max(q[1], b[1])
@@ -244,11 +348,12 @@ def _segment(norm: Any, tall: int, wide: int) -> list[tuple[int, int, int, int]]
     return [(max(0, x0 - 3), max(0, y0 - 3), min(w, x1 + 3), min(h, y1 + 3)) for x0, y0, x1, y1 in merged]
 
 
-def _read_box(crop: Any) -> list[tuple[str, float, float, float, float, float]]:
-    """OCR one line crop. Word boxes are relative to the crop."""
+def _read_box(g: Any) -> list[tuple[str, float, float, float, float, float, int]]:
+    """OCR one line. Word boxes are relative to the crop that was passed in."""
     import numpy as np
     from PIL import Image
 
+    crop, ox, oy, bg = _flatten(g) or (_stretch(g), 0, 0, -1)
     h, w = crop.shape
     k = max(1.0, min(3.0, 38 / max(8, h - 6))) if h < 40 else max(0.6, 44 / h)
     im = np.pad(np.asarray(Image.fromarray(crop).resize((max(1, round(w * k)), max(1, round(h * k))), Image.BICUBIC)), 10, constant_values=255)
@@ -260,7 +365,7 @@ def _read_box(crop: Any) -> list[tuple[str, float, float, float, float, float]]:
         # Icons read as short junk with no confidence. Long codes and paths also get none, but are real text.
         if float(c[10]) < 25 and (len(t) < 6 or sum(ch.isalnum() for ch in t) < 0.6 * len(t)):
             continue
-        out.append((c[11].strip(), (int(c[6]) - 10) / k, (int(c[7]) - 10) / k, int(c[8]) / k, int(c[9]) / k, float(c[10])))
+        out.append((c[11].strip(), ox + (int(c[6]) - 10) / k, oy + (int(c[7]) - 10) / k, int(c[8]) / k, int(c[9]) / k, float(c[10]), bg))
     return out
 
 
@@ -296,18 +401,18 @@ class Reader:
     def __init__(self) -> None:
         self._frame: Any = None
         self._words: list[dict[str, Any]] = []
-        self._seen: dict[tuple[int, bytes], list[tuple[str, float, float, float, float, float]]] = {}
+        self._seen: dict[tuple[int, bytes], list[tuple[str, float, float, float, float, float, int]]] = {}
         self._lock = threading.Lock()
 
     def words(self, arr: Any) -> list[dict[str, Any]]:
         with self._lock:
             if self._frame is not None and self._frame.shape == arr.shape and not changed_tiles(self._frame, arr).any():
                 return list(self._words)
-            norm = normalise(arr)
-            boxes = text_boxes(norm)
+            g = grey(arr)
+            boxes = text_boxes(g)
             crops, todo = [], {}
             for x0, y0, x1, y1 in boxes:
-                crop = norm[y0:y1, x0:x1]
+                crop = g[y0:y1, x0:x1]
                 key = (x1 - x0, crop.tobytes())
                 crops.append((x0, y0, key))
                 if key not in self._seen and key not in todo:
@@ -318,9 +423,9 @@ class Reader:
             for ks, fut in [(ks, _pool().submit(lambda ks: [_read_box(todo[k]) for k in ks], ks)) for ks in (keys[i::n] for i in range(n)) if ks]:
                 self._seen.update(zip(ks, fut.result()))
             self._words = _best_reading([
-                {"t": t, "x": x0 + x, "y": y0 + y, "w": w, "h": h, "c": c}
+                {"t": t, "x": x0 + x, "y": y0 + y, "w": w, "h": h, "c": c, "bg": bg}
                 for x0, y0, key in crops
-                for t, x, y, w, h, c in self._seen[key]
+                for t, x, y, w, h, c, bg in self._seen[key]
             ])
             self._frame = arr
             if len(self._seen) > self.CACHE:
@@ -382,10 +487,24 @@ _SHORT = set("a as to in on of at by or no up go is it my me we us do be an if s
 MISREAD = 80
 
 
-def _is_noise(t: str) -> bool:
-    """An icon next to a label reads as a stray scrap: "Cv", "|", "Wy". Real short words and numbers do not count."""
-    n = _norm(t)
-    return len(n) <= 2 and n not in _SHORT and not n.isdigit()
+def _is_noise(w: dict[str, Any]) -> bool:
+    """
+    An icon next to a label reads as a stray scrap: "Cv", "|", ">". Symbols always count as one. Letters only when the
+    read was doubtful, because the AI in "Save AI" is part of the name. A lone v is how the arrow of a list box reads.
+    """
+    n = _norm(w["t"])
+    if not any(c.isalnum() for c in n) or w["t"] == "v":
+        return True
+    return len(n) <= 2 and n not in _SHORT and not n.isdigit() and w["c"] < MISREAD
+
+
+def _same(read: str, want: str) -> bool:
+    """
+    Equal but for look-alikes such as 1, l and I. Only inside a real word: "Fi1e" is File, but "Item I" is not "Item 1"
+    and "A1" is not "Al".
+    """
+    a, b = read.split(), want.split()
+    return len(a) == len(b) and all(x == y or (len(y) >= 3 and y.isalpha() and _fold(x) == _fold(y)) for x, y in zip(a, b))
 
 
 def _stands_alone(ws: list[dict[str, Any]], i: int, j: int) -> bool:
@@ -398,9 +517,11 @@ def _stands_alone(ws: list[dict[str, Any]], i: int, j: int) -> bool:
         for a, b in zip(order, order[1:]):
             left, right = (a, b) if a["x"] <= b["x"] else (b, a)
             gap = right["x"] - left["x"] - left["w"]
-            if gap > 0.7 * h or gap < -0.5 * h:  # well apart, or a second reading of the same spot
+            if gap > 1.0 * h or gap < -0.5 * h:  # well apart, or a second reading of the same spot
                 break
-            if not _is_noise(b["t"]):
+            if min(p := a.get("bg", -1), q := b.get("bg", -1)) >= 0 and abs(p - q) > 12:  # two buttons, two tabs
+                break
+            if not _is_noise(b):
                 return False
     return True
 
@@ -418,7 +539,7 @@ def find(words: list[dict[str, Any]], target: str) -> list[dict[str, Any]]:
     hits: list[dict[str, Any]] = []
     for ln in lines(words):
         ws = ln["words"]
-        best = None
+        found = []
         for k in {n, n - 1, n + 1}:
             if k < 1 or k > len(ws):
                 continue
@@ -428,24 +549,30 @@ def find(words: list[dict[str, Any]], target: str) -> list[dict[str, Any]]:
                 f = _fold(txt)
                 if not f:
                     continue
-                if _norm(txt) == want:
+                exact = _norm(txt) == want or _same(_norm(txt), want)
+                if exact:
                     s = 0.9
-                elif f == fold:
-                    s = 0.88
                 elif len(fold) >= 4:
                     s = difflib.SequenceMatcher(None, f, fold).ratio() * 0.85
                     if s < 0.70:
                         continue
                 else:
                     continue
-                exact = s >= 0.88
                 whole = _stands_alone(ws, i, i + k - 1)
-                if whole:
-                    s += 0.1
-                if best is None or s > best["score"]:
-                    b = _line(seg)
-                    best = {"text": txt, "score": round(s, 3), "x": round(b["x"] + b["w"] / 2), "y": round(b["y"] + b["h"] / 2), "box": [round(b["x"]), round(b["y"]), round(b["w"]), round(b["h"])], "line": ln["t"], "sure": whole and (exact or (abs(len(f) - len(fold)) <= 1 and min(w["c"] for w in seg) < MISREAD))}
-        if best:
-            hits.append(best)
+                # A doubtful read may stand in for the word wanted, but never where the difference is a digit.
+                slip = abs(len(f) - len(fold)) <= 1 and min(w["c"] for w in seg) < MISREAD and _digits(txt) == _digits(target)
+                b = _line(seg)
+                found.append({"text": txt, "score": round(s + 0.1 * whole, 3), "x": round(b["x"] + b["w"] / 2), "y": round(b["y"] + b["h"] / 2), "box": [round(b["x"]), round(b["y"]), round(b["w"]), round(b["h"])], "line": ln["t"], "sure": whole and (exact or slip), "at": (i, i + k)})
+        # Two equal buttons may sit on one line: keep every spot once, in its best reading.
+        found.sort(key=lambda o: (-o["score"], o["at"][1] - o["at"][0]))
+        kept: list[dict[str, Any]] = []
+        for h in found:
+            if all(h["at"][1] <= o["at"][0] or h["at"][0] >= o["at"][1] for o in kept):
+                kept.append(h)
+        hits += kept
     hits.sort(key=lambda o: -o["score"])
     return hits
+
+
+def _digits(s: str) -> str:
+    return "".join(c for c in s if c.isdigit())

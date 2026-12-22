@@ -8,6 +8,7 @@ import os
 import signal
 import sys
 import threading
+import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
@@ -27,6 +28,7 @@ _STEP_DOC = """Steps run in order; the screen is watched until it settles after 
 {"click": T, "button"?: "right", "count"?: 2, "mods"?: ["ctrl"]}
 {"type": "text", "at"?: T (click there first), "clear"?: true (replace content), "enter"?: true}
 {"key": "ctrl+shift+s", "times"?: 3}
+{"copy": "selection"|"all", "keys"?: "ctrl+shift+c" in terminals}  returns the exact text; use it instead of reading numbers off the image
 {"scroll": [x,y], "dy": 5}  (+ is down, wheel notches; "dx" for sideways)
 {"drag": [[x,y],[x,y]]}
 {"move": T}  (hover)
@@ -121,6 +123,8 @@ class Server:
 
     def call(self, name: str, a: dict[str, Any]) -> dict[str, Any]:
         desk = str(a.get("desk") or "main")
+        if name == "desk_close" and (d := self.desks.get(desk)):
+            d.cancel()  # do not queue behind a long batch: stop it
         with self._named_lock(desk):
             if name == "desk_open":
                 d = self.desks.get(desk)
@@ -232,8 +236,9 @@ class Server:
         ts = [threading.Thread(target=lambda d=d: _quiet(d.close)) for d in desks]
         for t in ts:
             t.start()
+        end = time.monotonic() + 8
         for t in ts:
-            t.join(10)
+            t.join(max(0.0, end - time.monotonic()))
 
 
 def _quiet(fn: Any) -> None:
@@ -259,9 +264,13 @@ def main() -> None:
             srv.send({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}})
             continue
         srv.handle(req)
-    wait(list(srv.running), timeout=float(os.environ.get("AGENT_DESK_DRAIN", "2")))  # let answers in progress finish
+    # End of input: the client is gone, or has asked its last question. Whatever hangs, including a client that no
+    # longer reads, this process ends within 12 seconds, and the keepers close whatever is left.
+    limit = threading.Timer(12, lambda: os._exit(0))
+    limit.daemon = True
+    limit.start()
+    wait(list(srv.running), timeout=2)  # let answers in progress finish
     srv.shutdown()
-    sys.stdout.flush()
     os._exit(0)
 
 

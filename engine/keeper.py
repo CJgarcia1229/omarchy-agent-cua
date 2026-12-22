@@ -1,152 +1,146 @@
 """
-Keeper: the one process that owns a desk's processes. Run as `python3 -I -S keeper.py <desk id> <spec.json>`.
+Keeper: owns a desk's processes. Run as `python3 -I -S keeper.py <desk id> <spec.json>`.
 
-It starts the desk's private bus and compositor and stays their parent for life. Being a "child subreaper", every
-process an app leaves behind is handed to the keeper, however it was started, so teardown walks a real family tree
-instead of trusting process ids written to a file earlier.
+Everything on a desk, compositor included, lives in one PID namespace. The kernel does the bookkeeping: whatever an app
+starts, detaches or abandons stays in there, nothing in there can see or signal a process of the user's, and when the
+namespace's first process goes, all of it goes. No process is ever looked up by number or name in order to kill it.
 
-The session that opened the desk holds a file lock. The kernel drops that lock when the session ends for any reason,
-SIGKILL included, and the keeper then closes the desk. No process id of the owner is ever polled.
+  owner (MCP server) == socket ==> keeper outside == pipe ==> keeper inside (PID 1) --> bus, compositor, apps
+
+The socket carries two things. It is the owner's lifeline: the kernel closes it when the owner ends for any reason,
+SIGKILL included, and the keeper closes the desk. And it hands the keeper the lock on the desk's name, so that the name
+stays taken until the last file is gone. If the keeper itself is killed, the kernel ends the namespace with it.
 """
 
-import ctypes
-import fcntl
 import json
 import os
+import select
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
 
-PR_SET_PDEATHSIG, PR_SET_CHILD_SUBREAPER = 1, 36
-WAKE = {signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGCHLD}
 
+def inside(spec: dict) -> None:
+    """PID 1 of the desk. Returning ends every process on it."""
+    with open(os.path.join(spec["rt"], "screen.log"), "ab") as log:
+        vital = {subprocess.Popen(cmd, env=spec["env"], cwd=spec["rt"], stdin=subprocess.DEVNULL, stdout=log, stderr=log).pid for cmd in spec["commands"]}
 
-def stat_of(pid: int) -> tuple[int, str, str] | None:
-    """(parent pid, start time, state). The start time tells a process from a later one with the same number."""
+    def reap() -> set[int] | None:
+        """Processes that ended, or None once there is nobody left. Orphans become children of PID 1."""
+        gone = set()
+        while True:
+            try:
+                pid, _ = os.waitpid(-1, os.WNOHANG)
+            except ChildProcessError:
+                return None
+            if not pid:
+                return gone
+            gone.add(pid)
+
+    while not select.select([0], [], [], 0.2)[0]:
+        gone = reap()
+        if gone is None or gone & vital:
+            return
     try:
-        with open(f"/proc/{pid}/stat") as f:
-            s = f.read().rsplit(")", 1)[1].split()
-        return int(s[1]), s[19], s[0]
-    except (OSError, IndexError, ValueError):
-        return None
-
-
-def descendants(root: int) -> dict[int, str]:
-    """Every live process below `root`, as {pid: start time}."""
-    table = {int(d): st for d in os.listdir("/proc") if d.isdigit() and (st := stat_of(int(d)))}
-    kids: dict[int, list[int]] = {}
-    for pid, (parent, _, _) in table.items():
-        kids.setdefault(parent, []).append(pid)
-    out, todo = {}, list(kids.get(root, []))
-    while todo:
-        p = todo.pop()
-        if p not in out:
-            out[p] = table[p][1]
-            todo += kids.get(p, [])
-    return out
-
-
-def send(pid: int, started: str, sig: int) -> None:
-    """Signal exactly this process, never one that took over its number."""
-    try:
-        fd = os.pidfd_open(pid)
-    except OSError:
+        os.kill(-1, signal.SIGTERM)  # in a PID namespace "everyone" means everyone on this desk
+    except ProcessLookupError:
         return
+    end = time.monotonic() + 0.8
+    while reap() is not None and time.monotonic() < end:
+        time.sleep(0.01)
+
+
+def outside(spec: dict, spec_path: str) -> None:
+    rt = spec["rt"]
+    owner = socket.socket(socket.AF_UNIX)
+    owner.settimeout(10)
+    lock = ()
     try:
-        now = stat_of(pid)
-        if now and now[1] == started:
-            signal.pidfd_send_signal(fd, sig)
+        owner.connect(os.path.join(rt, "owner.sock"))
+        _, lock, _, _ = socket.recv_fds(owner, 16, 1)  # held until this process ends
+        if lock:
+            _run(spec, spec_path, owner)
     except OSError:
-        pass
+        pass  # the owner is already gone
     finally:
-        os.close(fd)
-
-
-def reap() -> set[int]:
-    gone = set()
-    while True:
         try:
-            pid, _ = os.waitpid(-1, os.WNOHANG)
-        except ChildProcessError:
-            return gone
+            with open(spec["meta"]) as f:
+                mine = json.load(f).get("id") == spec["id"]
+            if mine:
+                os.unlink(spec["meta"])
+        except (OSError, ValueError):
+            pass
+        shutil.rmtree(rt, ignore_errors=True)
+        for fd in lock:
+            os.close(fd)
+        owner.close()  # last: this tells the owner that the desk is gone and its name is free
+
+
+def _run(spec: dict, spec_path: str, owner: socket.socket) -> None:
+    wake_r, wake_w = os.pipe()
+    os.set_blocking(wake_w, False)
+    signal.set_wakeup_fd(wake_w)
+    asked: list[int] = []
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(s, lambda n, _f: asked.append(n))
+    signal.signal(signal.SIGCHLD, lambda *_: None)
+
+    info_r, info_w = os.pipe()
+    life_r, life_w = os.pipe()
+    env = dict(spec["env"])
+    if "HL_EXEC_RULE_TOKEN" in os.environ:  # how the host compositor recognises the window it must keep hidden
+        env["HL_EXEC_RULE_TOKEN"] = os.environ["HL_EXEC_RULE_TOKEN"]
+        spec["env"] = env
+        with open(spec_path, "w") as f:
+            json.dump(spec, f)
+    log = open(os.path.join(spec["rt"], "screen.log"), "ab")
+    box = subprocess.Popen(["bwrap", "--info-fd", str(info_w), *spec["box"], "--", *spec["inside"]], stdin=life_r, stdout=subprocess.DEVNULL, stderr=log, env=env, pass_fds=(info_w,))
+    os.close(info_w)
+    os.close(life_r)
+    first = -1
+    try:
+        with open(info_r) as f:
+            pid = json.loads(f.read() or "{}").get("child-pid")
         if not pid:
-            return gone
-        gone.add(pid)
-
-
-def end_all() -> None:
-    for sig, grace in ((signal.SIGTERM, 0.8), (signal.SIGKILL, 3.0)):
-        told: set[tuple[int, str]] = set()
-        end = time.monotonic() + grace
-        while time.monotonic() < end:
-            reap()
-            left = descendants(os.getpid())
-            if not left:
-                return
-            for p in left.items():
-                if p not in told:
-                    told.add(p)
-                    send(*p, sig)
-            time.sleep(0.01)
+            return
+        first = os.pidfd_open(pid)
+        owner.sendall(json.dumps({"ns": os.stat(f"/proc/{pid}/ns/pid").st_ino}).encode() + b"\n")
+        while not asked and box.poll() is None:
+            ready = select.select([owner, wake_r], [], [])[0]
+            if wake_r in ready:
+                os.read(wake_r, 512)
+            if owner in ready:
+                break  # it said stop, or it is gone
+    finally:
+        os.close(life_w)  # PID 1 now asks everyone to leave
+        if first >= 0 and not select.select([first], [], [], 2.0)[0]:
+            box.kill()  # our own child, not yet waited for, so the number is still its own
+            select.select([first], [], [], 5.0)
+        if box.poll() is None:
+            box.kill()
+        box.wait()
 
 
 def main() -> int:
     desk_id, spec_path = sys.argv[1:3]
-    with open(spec_path) as f:
-        spec = json.load(f)
+    try:
+        with open(spec_path) as f:
+            spec = json.load(f)
+    except (OSError, ValueError):
+        return 1
     if spec["id"] != desk_id:
         return 2
-    libc = ctypes.CDLL(None, use_errno=True)
-    if libc.prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0):
-        return 3
-    signal.pthread_sigmask(signal.SIG_BLOCK, WAKE)
-    try:
-        os.setsid()
-    except OSError:
-        pass
-    rt = spec["rt"]
-    env = dict(spec["env"])
-    if "HL_EXEC_RULE_TOKEN" in os.environ:  # how the host compositor recognises the window it must keep hidden
-        env["HL_EXEC_RULE_TOKEN"] = os.environ["HL_EXEC_RULE_TOKEN"]
-    lock = os.open(spec["lock"], os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
-
-    def in_child() -> None:
-        libc.prctl(PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)  # never outlive the keeper itself
-        signal.pthread_sigmask(signal.SIG_SETMASK, [])
-
-    with open(os.path.join(rt, "screen.log"), "ab") as log:
-        def start(cmd: list[str]) -> int:
-            return subprocess.Popen(cmd, env=env, cwd=rt, stdin=subprocess.DEVNULL, stdout=log, stderr=log, preexec_fn=in_child).pid
-
+    if sys.argv[3:] == ["inside"]:
+        inside(spec)
+    else:
         try:
-            vital = {start(cmd) for cmd in spec["commands"]}
-            tmp = os.path.join(rt, "keeper.tmp")
-            with open(tmp, "w") as f:
-                f.write(str(os.getpid()))
-            os.rename(tmp, os.path.join(rt, "keeper.pid"))
-            while True:
-                got = signal.sigtimedwait(WAKE, 0.5)
-                if got and got.si_signo != signal.SIGCHLD:
-                    break
-                if reap() & vital:
-                    break
-                try:
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break  # the session that opened this desk is gone
-                except OSError:
-                    pass
-        finally:
-            end_all()
-            try:
-                with open(spec["meta"]) as f:
-                    mine = json.load(f).get("id") == desk_id
-                if mine:
-                    os.unlink(spec["meta"])
-            except (OSError, ValueError):
-                pass
-            shutil.rmtree(rt, ignore_errors=True)
+            os.setsid()
+        except OSError:
+            pass
+        outside(spec, spec_path)
     return 0
 
 
