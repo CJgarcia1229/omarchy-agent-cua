@@ -285,6 +285,14 @@ class Seeing(unittest.TestCase):
             moved = np.roll(a, 48, axis=0)  # scrolled: same line, new place
             self.assertTrue(sight.find(r.words(moved), "Continue"))
 
+    def test_blank_means_nothing_drawn_yet(self):
+        a = np.full((800, 1280, 4), 40, np.uint8)
+        self.assertTrue(sight.is_blank(a))
+        a[10:26, 10:12] = 255  # a caret
+        self.assertTrue(sight.is_blank(a))
+        a[10:26, 10:200:6] = 255  # a line of text
+        self.assertFalse(sight.is_blank(a))
+
     def test_changed_tiles(self):
         a = self.screen()
         b = a.copy()

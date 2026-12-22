@@ -33,6 +33,9 @@ _BROWSER = re.compile(r"(chrom(e|ium)|brave|vivaldi|msedge|microsoft-edge)", re.
 # Where browsers keep their profile. Opening the real one would hand the page to the browser on the user's screen.
 _PROFILES = (".config/google-chrome", ".config/google-chrome-beta", ".config/chromium", ".config/BraveSoftware", ".config/vivaldi", ".config/microsoft-edge", ".config/opera", ".mozilla", ".config/mozilla", ".zen", ".librewolf")
 MAX_WAIT = 300.0
+# Compiled shaders and font indexes: no user data, and rebuilding them made Blender show an empty window for ten seconds
+# on every start. Linked into each clean home; everything else in it is thrown away.
+_WARM = ("nvidia", "mesa_shader_cache", "fontconfig", "blender/vk-spirv-cache", "blender/vk-pipeline-cache", "blender/gl-shader-cache")
 VERBS = ("click", "type", "key", "scroll", "drag", "move", "wait", "wait_gone", "wait_file", "focus")
 _COMMON = {"timeout"}
 _ARGS = {
@@ -153,6 +156,12 @@ class Desk:
             self.home.mkdir(mode=0o700, parents=True, exist_ok=True)
             if profile != "mine":
                 (self.home / "tmp").mkdir(mode=0o700, exist_ok=True)
+                for c in _WARM:
+                    link, real = self.home / ".cache" / c, screens.STATE / "cache" / c
+                    for p in (link.parent, real):
+                        p.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    if not link.is_symlink() and not link.exists():
+                        link.symlink_to(real)
         except BaseException:
             self.screen.close()
             raise
@@ -270,18 +279,21 @@ class Desk:
                 how = f"exited with code {exited.read_text().strip()} before opening a window" if gone else f"opened no window within {timeout:.0f}s"
                 raise (_Died if gone else RuntimeError)(f"{Path(argv[0]).name} {how}." + (f" Its output:\n{tail}" if tail.strip() else ""))
             appeared = time.monotonic() - t0
-            self._ready(before, t0 + max(timeout, appeared + 8.0))
+            self._ready(before, t0 + max(timeout, appeared + 15.0))
             new = next((c for c in self.screen.windows() if c["id"] not in before), new)
-            return {"window": new["title"] or new["app"], "appeared_s": round(appeared, 2), "ready_s": round(time.monotonic() - t0, 2)}
+            return {"window": new["title"] or new["app"], "appeared_s": round(appeared, 2), "ready_s": round(time.monotonic() - t0, 2), "blank": sight.is_blank(self.last.array())}
 
     def _ready(self, before: set[str], end: float) -> None:
         """Past the splash screen: a window is up, the picture holds still and the app has stopped loading."""
         calm = 0
+        # An app that waits for the disk or the GPU is still and idle too, but has drawn nothing yet.
+        blank_until = min(end, time.monotonic() + 15.0)
         while time.monotonic() < end:
             _, moving = self.settle(None, react=0.18, quiet=0.15, cap=2.0)
             mine = [c for c in self.screen.windows() if c["id"] not in before]
             splash = all(re.search(r"splash|starting up|loading", str(c.get("title")), re.I) for c in mine)
-            calm = 0 if (moving or splash or self.busy()) else calm + 1
+            blank = time.monotonic() < blank_until and sight.is_blank(self.last.array())
+            calm = 0 if (moving or splash or blank or self.busy()) else calm + 1
             if calm >= 2:
                 return
 

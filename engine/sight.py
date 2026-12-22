@@ -61,6 +61,15 @@ def changed_tiles(a: Any, b: Any) -> Any:
     return np.logical_or.reduceat(np.logical_or.reduceat(d, np.arange(0, h, TILE), axis=0), np.arange(0, w, TILE), axis=1)
 
 
+def is_blank(px: Any) -> bool:
+    """A window that has not drawn anything yet: flat colour, give or take a caret."""
+    import numpy as np
+
+    h, w = (n // TILE * TILE for n in px.shape[:2])
+    t = px[:h:2, :w:2, 1].reshape(h // TILE, TILE // 2, w // TILE, TILE // 2)
+    return int((t.max(axis=(1, 3)).astype(np.int16) - t.min(axis=(1, 3)) > 24).sum()) < 4
+
+
 def tiles_bbox(t: Any, w: int, h: int) -> tuple[int, int, int, int] | None:
     import numpy as np
 

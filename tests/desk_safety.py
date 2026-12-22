@@ -138,7 +138,7 @@ def reach():
         out = d.rt / "home" / "out"
         (d.rt / "probe.sh").write_text(
             f"""{{ for p in /run/user/{os.getuid()} /run/dbus /tmp/.X11-unix {screens.RT_ROOT}; do echo "$p: $(ls -A $p 2>/dev/null | tr '\\n' ' ')"; done
-            env | grep -c hunter2; env | grep -E '^(SSH_AUTH|SWAYSOCK|HYPRLAND|CLAUDE|.*TOKEN)' | grep -v {d.rt}/; echo end; }} > {out}.tmp; mv {out}.tmp {out}; sleep 600"""
+            env | grep -c hunter2; env | grep -E '^(SSH_AUTH|SWAYSOCK|HYPRLAND|CLAUDE|.*TOKEN)' | grep -vE '{d.rt}/|^HYPRLAND_NO_|^HL_|^HYPRLAND_INSTANCE_SIGNATURE='; [ "$HYPRLAND_INSTANCE_SIGNATURE" != '{os.environ.get('HYPRLAND_INSTANCE_SIGNATURE') or 'none'}' ] || echo host; echo end; }} > {out}.tmp; mv {out}.tmp {out}; sleep 600"""
         )
         with desk("other", width=640, height=480):
             d.launch(f"{TERM} sh {d.rt}/probe.sh")

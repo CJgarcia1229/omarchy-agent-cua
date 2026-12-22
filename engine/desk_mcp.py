@@ -146,7 +146,7 @@ class Server:
                     raise
                 d.read_ahead()
                 w, h = d.wl.size
-                return self._ok(f"\"{r['window']}\" is open on desk \"{desk}\" ({w}x{h}), ready in {r['ready_s']}s. Windows: {'; '.join(d.windows())}", self._img(d))
+                return self._ok(f"\"{r['window']}\" is open on desk \"{desk}\" ({w}x{h}), ready in {r['ready_s']}s. Windows: {'; '.join(d.windows())}" + (" The window is still empty; look again in a moment." if r["blank"] else ""), self._img(d))
             if name == "desk_do":
                 d = self._desk(desk)
                 r = d.do(a.get("steps"))
