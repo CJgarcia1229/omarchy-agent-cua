@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import contextlib
+import functools
 import http.server
 import io
 import json
+import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -22,14 +25,59 @@ def attach(name: str) -> WaylandDesk:
     m = find_desk(name)
     if not m:
         raise RuntimeError(f"No open desk named {name!r}. Open: {', '.join(d['name'] for d in desks()) or 'none'}")
-    return WaylandDesk(Path(m["runtime_dir"]) / m["wayland_display"], allowed_root=m["runtime_dir"], ns=m["ns"], input=False)
+    d = WaylandDesk(Path(m["runtime_dir"]) / m["wayland_display"], allowed_root=m["runtime_dir"], ns=m["ns"], input=False)
+    d.pointer_file = Path(m["runtime_dir"]) / "pointer"
+    return d
+
+
+@functools.lru_cache(1)
+def _arrow() -> tuple[Any, Any]:
+    from PIL import Image, ImageDraw
+
+    masks = []
+    pts = [(0, 0), (0, 17), (4, 13.4), (6.8, 20), (9.6, 18.8), (6.9, 12.4), (12.2, 12.4)]
+    for width in (3.2, 0):  # a dark edge, then the white shape on it
+        m = Image.new("L", (18 * 4, 25 * 4))
+        g = ImageDraw.Draw(m)
+        p = [((x + 2) * 4, (y + 2) * 4) for x, y in pts]
+        g.polygon(p, fill=255)
+        if width:
+            g.line([*p, p[0], p[1]], fill=255, width=int(width * 4 / 1.6), joint="curve")
+        masks.append(m.resize((18, 25), Image.BOX))
+    return masks[0], masks[1]
+
+
+def picture(d: WaylandDesk) -> Any:
+    """What is on the desk, with the pointer drawn in here. Asking the compositor for it would spoil the agent's view."""
+    from PIL import Image, ImageDraw
+
+    f = d.capture()
+    im = Image.frombuffer("RGBA", (f.w, f.h), f.data, "raw", "RGBA", 0, 1).copy()  # the bytes are B, G, R, unused
+    try:
+        fd = os.open(d.pointer_file, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            m = re.fullmatch(rb"\s*(\d{1,5})\s+(\d{1,5})\s+(\d{1,5})\s+(\d{1,5})\s+(\d{1,12}\.\d{3})\n", os.read(fd, 64))
+        finally:
+            os.close(fd)
+    except (OSError, TypeError):
+        m = None
+    if m:
+        x, y, px, py = (int(v) for v in m.groups()[:4])
+        age = (time.monotonic() - float(m[5])) / 0.5
+        if 0 <= age < 1:
+            r = 8 + 14 * age
+            ImageDraw.Draw(im).ellipse((px - r, py - r, px + r, py + r), outline=(40, 140, 255, 255), width=3)
+        edge, body = _arrow()
+        im.paste((20, 20, 20, 255), (x - 2, y - 2), edge)
+        im.paste((255, 255, 255, 255), (x - 2, y - 2), body)
+    return im
 
 
 def record(name: str, out: str, seconds: float | None = None, fps: int = 15) -> None:
     if not shutil.which("ffmpeg"):
         raise RuntimeError("ffmpeg is needed for recording")
     d = attach(name)
-    f = d.capture(cursor=True)
+    f = d.capture()
     # Frames are stamped when they arrive, so a busy machine gives fewer pictures but never a wrong clock.
     p = subprocess.Popen(
         ["ffmpeg", "-v", "error", "-y", "-use_wallclock_as_timestamps", "1", "-f", "rawvideo", "-pix_fmt", "bgr0", "-s", f"{f.w}x{f.h}", "-framerate", str(fps), "-i", "-", "-fps_mode", "vfr", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "veryfast", "-movflags", "+faststart", out],
@@ -37,7 +85,7 @@ def record(name: str, out: str, seconds: float | None = None, fps: int = 15) -> 
     )
     Path(out + ".json").write_text(json.dumps({"started": time.time()}))
     try:
-        _changes(lambda: d.capture(cursor=True).data, p.stdin.write, seconds, fps)
+        _changes(lambda: picture(d).tobytes(), p.stdin.write, seconds, fps)
     except (WaylandError, OSError, KeyboardInterrupt):
         pass  # the desk closed or the user stopped: keep what we have
     with contextlib.suppress(OSError):
@@ -94,6 +142,8 @@ def serve(port: int = 0, fps: float = 8) -> tuple[http.server.ThreadingHTTPServe
             self.send_error(404)
 
         def _live(self, name: str) -> None:
+            from PIL import Image
+
             try:
                 d = attach(name)
             except (RuntimeError, OSError):
@@ -105,12 +155,13 @@ def serve(port: int = 0, fps: float = 8) -> tuple[http.server.ThreadingHTTPServe
             try:
                 self.wfile.write(b"--f\r\n")
                 while True:
-                    f = d.capture(cursor=True)
+                    im = picture(d)
+                    now = im.tobytes()
                     # A still picture is sent again now and then, which is also how a closed tab is noticed.
-                    if f.data != last or time.monotonic() - sent > 5:
-                        last, sent = f.data, time.monotonic()
+                    if now != last or time.monotonic() - sent > 5:
+                        last, sent = now, time.monotonic()
                         b = io.BytesIO()
-                        f.image().save(b, "JPEG", quality=82)
+                        Image.frombuffer("RGB", im.size, now, "raw", "BGRX", 0, 1).save(b, "JPEG", quality=82)
                         # Browsers draw a picture once the boundary after it arrives, so it goes out right away.
                         self.wfile.write(b"Content-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n" % b.tell() + b.getvalue() + b"\r\n--f\r\n")
                     time.sleep(1 / fps)

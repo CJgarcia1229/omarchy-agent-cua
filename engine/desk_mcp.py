@@ -33,7 +33,7 @@ _STEP_DOC = """Steps run in order; the screen is watched until it settles after 
 {"scroll": [x,y], "dy": 5}  (+ is down, wheel notches; "dx" for sideways)
 {"drag": [[x,y],[x,y]]}
 {"move": T}  (hover)
-{"wait": "text"} until it appears (or ms, for something slow like a render)   {"wait_gone": "text"}   {"wait_file": "/path"}  (file fully written)
+{"wait": "text or window title"} until it appears (or ms, for something slow like a render)   {"wait_gone": "text"}   {"wait_file": "/path"}  (file fully written)
 {"focus": "window title"}
 T is [x,y] or visible text such as "Export...". Text is waited for up to "timeout" s (default 5). If text appears more than once add "near": [x,y] or "nth": 2.
 In file dialogs type the full path, then click Open or Save (Enter is not always accepted).

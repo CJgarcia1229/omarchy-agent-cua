@@ -75,6 +75,14 @@ def main() -> int:
         r.append(d.do([{"drag": [[x, y + 40], [x + 200, y + 90]]}, {"click": "Choose File"}, {"wait": "Cancel", "timeout": 20}]))
         r.append(d.do([{"type": str(up)}, {"click": "Open"}, {"wait_gone": "Cancel"}, {"wait": "hello.txt"}, {"scroll": [600, 600], "dy": 5}, {"wait": 600}]))
         secs = time.monotonic() - t0
+        from engine import desk_view
+
+        v = desk_view.attach(d.name)
+        clean = d.look().array()[..., :3].copy()
+        seen = [desk_view.picture(v).tobytes() != d.look().data for _ in range(3)]
+        time.sleep(0.4)
+        spoiled = int((abs(d.look().array()[..., :3].astype(int) - clean) > 24).sum())
+        v.close()
         r.append(d.do([{"click": "Text that does not exist", "timeout": 0.5}, {"key": "F2"}]))
         time.sleep(0.4)
         after = host()
@@ -97,6 +105,7 @@ def main() -> int:
         "drag": abs(drag[0] - 200) <= 2 and abs(drag[1] - 50) <= 2,
         "native file dialog": got.get("file") == ["hello.txt"],
         "scroll": (got.get("scroll") or [0])[-1] > 100,
+        "watching shows the pointer, the agent's view stays clean": all(seen) and spoiled < 60,
         "missing target stops the batch": r[-1]["ok"] is False and r[-1]["done"] == 0,
     }
     if before and after:

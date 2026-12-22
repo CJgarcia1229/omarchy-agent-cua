@@ -133,6 +133,33 @@ class Wire(unittest.TestCase):
         self.addCleanup(a.close)
         return k, b
 
+    def test_pointer_position_is_noted_for_viewers(self):
+        k, _b = self.client()
+        with tempfile.TemporaryDirectory() as t:
+            f = Path(t) / "pointer"
+            k.pos = (12, 34)
+            k._note()  # nobody watches
+            k.pointer_file = f
+            k._note()
+            self.assertRegex(f.read_text(), r"^\s*12\s+34\s+0\s+0\s+0\.000\n$")
+            other = Path(t) / "mine"
+            other.write_text("untouched")
+            f.unlink()
+            f.symlink_to(other)  # an app can write here too
+            k._note()
+            self.assertEqual(other.read_text(), "untouched")
+
+    def test_viewer_draws_the_pointer_itself_and_survives_a_bad_file(self):
+        from engine import desk_view as V
+
+        with tempfile.TemporaryDirectory() as t:
+            f, blank = Path(t) / "pointer", wl.Frame(100, 80, bytes([90]) * 32000, 0.0)
+            d = mock.Mock(capture=lambda: blank, pointer_file=f)
+            for text, drawn in ((None, False), ("junk", False), ("1 2 3\n", False), ("   20    30     0     0            0.000\n", True), ("99999 99999     0     0            0.000\n", False)):
+                if text is not None:
+                    f.write_text(text)
+                self.assertEqual(V.picture(d).tobytes() != blank.data, drawn, text)
+
     def test_malformed_sizes_end_the_connection(self):
         for size in (0, 4, 10):
             k, b = self.client()
@@ -452,6 +479,9 @@ class OneLabel(unittest.TestCase):
         # Sizes as measured in FreeCAD: the X on its Close button, and the cylinder read as an a.
         self.assertEqual(self.sure(self.words(("X", 10, 9, 12, 12, 92, 240), ("Close", 27, 10, 29, 9.3, 96, 240)), "Close"), ["Close"])
         self.assertEqual(self.sure(self.words(("a", 10, 6, 14, 15, 85, 240), ("Cylinder", 30, 10, 44, 12, 96, 240)), "Cylinder"), ["Cylinder"])
+        # The grey folder on a disabled Open button; the same letters read clearly, or as wide as a word is, stay a word.
+        for w, c, ok in ((13.7, 37, True), (13.7, 90, False), (24, 37, False)):
+            self.assertEqual(self.sure(self.words(("was", 10, 7.3, w, 15.7, c, 218), ("Open", 13 + w, 10, 29, 12.3, 93, 218)), "Open"), ["Open"] if ok else [], (w, c))
 
     def test_real_one_letter_words_belong_to_the_label(self):
         for a, b in ((("Scale", 10, 10, 30, 9, 96, 40), ("X", 44, 10, 8, 9, 96, 40)), (("5", 10, 10, 6, 9, 96, 40), ("Items", 20, 10, 30, 9, 96, 40))):
@@ -574,6 +604,21 @@ class Waiting(Settling):
         t = time.monotonic()
         self.assertEqual(d._pause(2.5), "")
         self.assertGreater(time.monotonic() - t, 2.3)
+
+    def test_a_window_title_counts_as_there(self):
+        full, empty = self.f(200), self.f(0)
+        for frame_, ok in ((full, True), (empty, False)):
+            d = self.desk([frame_])
+            d.last, d._hits, d._suggest, d.look = frame_, lambda t: [], lambda h: "", lambda d=d: None
+            d.screen = mock.Mock(windows=lambda: [{"title": "Export Audio", "app": "audacity", "rect": [0, 0, 160, 160]}])
+            if ok:
+                self.assertIn("Export Audio", d._wait_text("export audio", 1))
+            else:  # open, but nothing drawn in it yet
+                with self.assertRaises(D.StepError):
+                    d._wait_text("Export Audio", 0.3)
+        self.assertIsNone(d._titled("Port Audio"))  # whole words
+        self.assertIsNotNone(d._titled("Export"))
+        self.assertIsNone(d._titled("Export", whole=True))  # wait_gone: another window's longer title does not hold it up
 
     def test_missing_text_fails_early_only_without_an_explicit_timeout(self):
         for step, lo, hi in (({}, 1.4, 3.5), ({"timeout": 4}, 3.9, 5.5)):

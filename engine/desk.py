@@ -176,7 +176,9 @@ class Desk:
         self._bg: Any = None
 
     def _connect(self) -> WaylandDesk:
-        return WaylandDesk(self.screen.wayland_socket, allowed_root=self.rt, ns=self.screen.meta["ns"])
+        wl = WaylandDesk(self.screen.wayland_socket, allowed_root=self.rt, ns=self.screen.meta["ns"])
+        wl.pointer_file = self.rt / "pointer"
+        return wl
 
     def _online(self) -> None:
         """
@@ -626,7 +628,7 @@ class Desk:
             return self._wait_text(val, float(st.get("timeout", 15.0))), False
         elif verb == "wait_gone":
             end = time.monotonic() + float(st.get("timeout", 15.0))
-            while any(h["score"] >= 0.88 or h["sure"] for h in self._hits(val)):
+            while self._titled(val, whole=True) or any(h["score"] >= 0.88 or h["sure"] for h in self._hits(val)):
                 if time.monotonic() >= end:
                     raise StepError(f"\"{val}\" is still on screen")
                 self._until_change(0.5)
@@ -675,10 +677,22 @@ class Desk:
         more = f" (first 8000 of {len(text)} characters)" if len(text) > 8000 else ""
         return f"copied{more}: {text[:8000]}"
 
+    def _titled(self, text: str, *, whole: bool = False) -> dict[str, Any] | None:
+        """The window with this in its title. A desk draws no title bars, so a title is never in the picture."""
+        want = re.escape(text.strip().lower())
+        pat = re.compile(rf"\s*{want}\s*" if whole else rf"(?<!\w){want}(?!\w)")
+        return next((c for c in self.screen.windows() if (pat.fullmatch if whole else pat.search)(str(c["title"]).lower())), None)
+
     def _wait_text(self, text: str, timeout: float) -> str:
-        """Only looks, so any line that contains the text counts."""
+        """Only looks, so any line or window title that contains the text counts."""
         end = time.monotonic() + timeout
         while True:
+            w = self._titled(text)
+            if w:
+                self.look()
+            if w and not self._empty_window([w]):
+                self.settle(self.last, react=0.2, quiet=0.1, cap=1.5)
+                return f"window \"{w['title']}\" is open"
             hits = [h for h in self._hits(text) if h["score"] >= 0.88 or h["sure"]]
             if hits:
                 return f"\"{text}\" visible @[{hits[0]['x']},{hits[0]['y']}]"

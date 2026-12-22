@@ -525,7 +525,8 @@ def _apart(a: dict[str, Any], b: dict[str, Any], h: float, limit: float = 1.15) 
 
 def _is_icon(w: dict[str, Any], by: dict[str, Any]) -> bool:
     """A picture beside a label, read as a letter or two. Unlike a real one it is taller than the text or sits higher."""
-    if len(w["t"]) > 2 or not _TALL & set(by["t"]):
+    guess = len(w["t"]) <= 4 and w.get("c", 100) < 60 and w["w"] < 1.3 * w["h"]  # a grey folder comes out as "was"
+    if len(w["t"]) > 2 and not guess or not _TALL & set(by["t"]):
         return False
     return w["h"] > 1.15 * by["h"] or by["y"] - w["y"] > 0.12 * by["h"]
 

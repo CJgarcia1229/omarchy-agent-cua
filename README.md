@@ -107,7 +107,7 @@ agent-desk stop                   # close everything
 python3 -m unittest discover -s tests       # no screen needed
 python3 tests/desk_live.py                  # every gesture on a real browser, judged by the page's own event log
 python3 tests/desk_safety.py                # kills, freezes and swaps things on real desks and checks what is left
-python3 tests/labels.py                     # how well it reads 750 labels in 24 styles
+python3 tests/labels.py                     # how well it reads 1050 labels in 36 styles
 python3 tests/agent/run.py freecad blender  # a real agent with a one-sentence goal (uses your Claude account)
 ```
 

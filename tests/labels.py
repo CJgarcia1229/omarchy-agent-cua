@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-How well the desk reads: 750 labels drawn by Chrome in 24 styles (selected, highlighted, buttons, dark, pale, links) and
+How well the desk reads: 1050 labels drawn by Chrome in 36 styles (selected, highlighted, buttons, dark, pale, links) and
 6 sizes. For each: can an agent click it by its text, and would any other label be clicked instead?
 
-Sheets 1 to 3 were used to improve the reader. Sheets 4 and 5 were made afterwards, with other colours, and must not be
-used for tuning: theirs is the number to quote.
+Sheets 1 to 3 were used to improve the reader, and sheets 4 and 5 to choose one limit. Sheets 6 and 7 have other words
+and other styles, were made after the reader was finished and must not be used for tuning: theirs is the number to
+quote. A few labels on them overlap a neighbour, as they do in real windows, and count as misses.
 
   python3 tests/labels.py
 """
@@ -48,7 +49,7 @@ def score(sheet: int) -> dict:
 
 
 if __name__ == "__main__":
-    for title, sheets in (("tuned on", (1, 2, 3)), ("not tuned on", (4, 5))):
+    for title, sheets in (("tuned on", (1, 2, 3, 4, 5)), ("never tuned on", (6, 7))):
         total = [score(i) for i in sheets]
         hit = sum((t["hit"] for t in total), collections.Counter())
         n = sum((t["all"] for t in total), collections.Counter())

@@ -156,6 +156,9 @@ class Frame:
 
 
 class WaylandDesk:
+    pointer_file: Path | None = None
+    _press = (0, 0, 0.0)  # where and when a button last went down
+
     def __init__(self, socket_path: str | Path, *, allowed_root: str | Path, ns: int, input: bool = True):
         real, root = Path(socket_path).resolve(), Path(allowed_root).resolve()
         if root == Path("/") or root == Path(f"/run/user/{os.getuid()}") or root not in real.parents:
@@ -323,7 +326,7 @@ class WaylandDesk:
                 self.size = (w, h)
 
     # -- eyes ---------------------------------------------------------------------------------------------------
-    def capture(self, *, cursor: bool = False) -> Frame:
+    def capture(self) -> Frame:
         with self._lock:
             info: dict[str, Any] = {}
 
@@ -340,7 +343,7 @@ class WaylandDesk:
                     info["done"] = True
 
             fr = self._new(ev)
-            self._send(self._copy, 0, struct.pack("<IiI", fr, int(cursor), self._output))
+            self._send(self._copy, 0, struct.pack("<IiI", fr, 0, self._output))
             try:
                 self._until(lambda: "done" in info or "failed" in info, 3, "a screen capture")
                 if "buf" not in info:
@@ -428,6 +431,19 @@ class WaylandDesk:
         elif self._down.count((kind, code)) > self._up.count((kind, code)):
             self._up.append((kind, code))  # forgotten once the compositor has answered: until then it may be lost
 
+    def _note(self) -> None:
+        """
+        Where the pointer is, for viewers to draw. They cannot ask the compositor for a picture with it: from then on
+        it would be in every picture, over the very text being read.
+        """
+        if self.pointer_file:
+            with contextlib.suppress(OSError):
+                fd = os.open(self.pointer_file, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+                try:
+                    os.pwrite(fd, b"%5d %5d %5d %5d %16.3f\n" % (*self.pos, *self._press), 0)
+                finally:
+                    os.close(fd)
+
     def move(self, x: float, y: float) -> None:
         with self._lock:
             w, h = self.size
@@ -435,6 +451,7 @@ class WaylandDesk:
             self._send(self._ptr, 1, struct.pack("<IIIII", self._ms(), x, y, w, h))
             self._frame()
             self.pos = (x, y)
+            self._note()
 
     def button(self, name: str, down: bool) -> None:
         with self._gesture():
@@ -444,6 +461,9 @@ class WaylandDesk:
             self._frame()
             if not down:
                 self._hold("b", BTN[name], False)
+            else:
+                self._press = (*self.pos, time.monotonic())
+                self._note()
 
     def click(self, x: float, y: float, *, button: str = "left", count: int = 1, mods: tuple[str, ...] = ()) -> None:
         with self._gesture():
