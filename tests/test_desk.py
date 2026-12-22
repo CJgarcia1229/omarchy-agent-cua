@@ -17,6 +17,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+os.environ.setdefault("OMP_THREAD_LIMIT", "1")  # before NumPy loads OpenMP, as the server does
 import numpy as np
 
 from engine import desk as D

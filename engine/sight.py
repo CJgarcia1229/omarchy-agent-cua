@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import difflib
 import os
 import re
@@ -29,6 +30,13 @@ def _pool() -> ThreadPoolExecutor:
 def _engine() -> _LibTesseractEngine:
     eng = getattr(_local, "eng", None)
     if eng is None:
+        try:
+            # One line of text is too little work to share. Left alone, Tesseract starts a team of threads in each of our
+            # threads, and on a busy machine they mostly wait for each other: 25 s instead of 0.25 s was measured. The
+            # environment variable for this is only read if it is set before the first library that uses OpenMP loads.
+            ctypes.CDLL("libgomp.so.1").omp_set_max_active_levels(0)  # it asks for 4 threads by name, so a plain limit is ignored
+        except (OSError, AttributeError):
+            pass
         eng = _local.eng = _LibTesseractEngine()
     return eng
 
