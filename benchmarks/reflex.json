@@ -1,0 +1,95 @@
+{
+ "about": "tests/reflex.py --hits 100: a button jumps to a random place each time it is hit, and Chrome keeps the time. No model takes part. Same busy 8-core PC as in agent_gui.json. \"text\" is found by its label, \"icon\" by its picture. All rounds of 100 hits made on 2026-12-23 with the finished design; earlier builds without the look after the pointer has arrived were about 40 ms faster.",
+ "rounds": [
+  {
+   "engine_tree": "5f316e1",
+   "target": "text",
+   "pass": true,
+   "hits": 100,
+   "misses": 0,
+   "screen": [
+    1280,
+    800
+   ],
+   "clicks_per_minute": 257,
+   "ms_median": 216,
+   "ms_p95": 346,
+   "load": 12.9
+  },
+  {
+   "engine_tree": "5f316e1",
+   "target": "icon",
+   "pass": true,
+   "hits": 100,
+   "misses": 0,
+   "screen": [
+    1280,
+    800
+   ],
+   "clicks_per_minute": 346,
+   "ms_median": 134,
+   "ms_p95": 284,
+   "load": 12.3
+  },
+  {
+   "engine_tree": "a0a57d7",
+   "target": "text",
+   "pass": true,
+   "hits": 100,
+   "misses": 0,
+   "screen": [
+    1280,
+    800
+   ],
+   "clicks_per_minute": 361,
+   "ms_median": 137,
+   "ms_p95": 271,
+   "load": 9.9
+  },
+  {
+   "engine_tree": "a0a57d7",
+   "target": "icon",
+   "pass": true,
+   "hits": 100,
+   "misses": 0,
+   "screen": [
+    1280,
+    800
+   ],
+   "clicks_per_minute": 343,
+   "ms_median": 136,
+   "ms_p95": 308,
+   "load": 10.1
+  },
+  {
+   "engine_tree": "e5a1649",
+   "target": "text",
+   "pass": true,
+   "hits": 100,
+   "misses": 0,
+   "screen": [
+    1280,
+    800
+   ],
+   "clicks_per_minute": 315,
+   "ms_median": 157,
+   "ms_p95": 261,
+   "load": 16.7
+  },
+  {
+   "engine_tree": "e5a1649",
+   "target": "icon",
+   "pass": true,
+   "hits": 100,
+   "misses": 0,
+   "screen": [
+    1280,
+    800
+   ],
+   "clicks_per_minute": 312,
+   "ms_median": 150,
+   "ms_p95": 256,
+   "load": 14.9
+  }
+ ]
+}
