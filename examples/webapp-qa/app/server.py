@@ -14,6 +14,7 @@ from __future__ import annotations
 import html
 import http.server
 import json
+import os
 import re
 import socketserver
 import sys
@@ -22,6 +23,7 @@ import time
 from pathlib import Path
 
 LANGUAGES = {"en": "English", "de": "Deutsch", "fr": "Francais"}
+BUG = os.environ.get("TASKNEST_BUG", "digest")  # or "language": the choice of language is never stored
 TOGGLES = [
     ("email_notifications", "Email notifications"),
     ("weekly_digest", "Weekly digest"),
@@ -171,9 +173,9 @@ def validate_signup(st: State, v: dict) -> dict:
 def save_settings(st: State, v: dict) -> None:
     st.settings["email_notifications"] = bool(v.get("email_notifications"))
     # BUG (planted): wrong key, 'weekly_digest' is never read, so the toggle is never stored.
-    st.settings["weekly_digest"] = bool(v.get("weekly_digest_enabled"))
+    st.settings["weekly_digest"] = bool(v.get("weekly_digest_enabled" if BUG == "digest" else "weekly_digest"))
     st.settings["public_profile"] = bool(v.get("public_profile"))
-    if v.get("language") in LANGUAGES:
+    if v.get("language") in LANGUAGES and BUG != "language":
         st.settings["language"] = v["language"]
 
 

@@ -24,27 +24,45 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
-from tasks import TASKS
+from tasks import AGAIN, TASKS
 
 SERVERS = {"desk": "bin/agent-desk-mcp", "legacy": "bin/omarchy-cua-mcp"}
 
 
-def run(name: str, tools: str, model: str, limit: int, keep: Path | None) -> dict:
-    task = TASKS[name]
+def twice(name: str, *a, **k) -> list[dict]:
+    """A job, and the same job with other values by an agent that never saw the first one. Only the desk remembers."""
+    state = _state()
+    return [run(name, *a, **k, state=state, hint=" I will need this again with other values, so have it remembered."), run(name, *a, **k, state=state, again=True)]
+
+
+def _state() -> Path:
+    """A memory of its own, so that neither the user's jobs nor those of an earlier run help. Shader caches are shared."""
+    state = Path(tempfile.mkdtemp(prefix="agent-state-"))
+    real = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "agent-desk" / "cache"
+    (state / "agent-desk").mkdir(mode=0o700)
+    if real.is_dir():
+        (state / "agent-desk" / "cache").symlink_to(real)
+    return state
+
+
+def run(name: str, tools: str, model: str, limit: int, keep: Path | None, effort: str | None = None, *, state: Path | None = None, again: bool = False, hint: str = "") -> dict:
+    task = {**TASKS[name], **(AGAIN[name] if again else {})}
     out = Path(tempfile.mkdtemp(prefix=f"agent-{name}-"))
     url, web = "", None
     if task.get("server"):
-        web = subprocess.Popen([sys.executable, "-u", str(ROOT / task["server"] / "server.py"), "0"], stdout=subprocess.PIPE, text=True, cwd=out)
+        web = subprocess.Popen([sys.executable, "-u", str(ROOT / task["server"] / "server.py"), "0"], stdout=subprocess.PIPE, text=True, cwd=out, env={**os.environ, **task.get("env", {})})
         import re
 
         url = re.search(r"http://\S+", web.stdout.readline() or "").group(0)
-    goal = task["goal"].format(out=out, url=url)
+    goal = task["goal"].format(out=out, url=url) + hint
     cfg = {"mcpServers": {"desk": {"command": str(ROOT / SERVERS[tools]), "args": []}}}
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "ANTHROPIC_"))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "ANTHROPIC_"))} | {"XDG_STATE_HOME": str(state or _state()), "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
     cmd = ["claude", "-p", goal, "--model", model, "--output-format", "stream-json", "--verbose", "--strict-mcp-config", "--mcp-config", json.dumps(cfg),
-           "--tools", "", "--allowedTools", "mcp__desk", "--setting-sources", "", "--no-session-persistence"]
+           "--tools", "", "--allowedTools", "mcp__desk", "--setting-sources", "", "--no-session-persistence", *(["--effort", effort] if effort else [])]
     t0 = time.time()
-    log = (keep or out) / f"{name}-{tools}-{int(t0)}.jsonl"
+    log = (keep or out) / f"{name}-{tools}{'-again' if again else ''}-{int(t0)}.jsonl"
+    if rec := env.get("AGENT_DESK_RECORD"):
+        env["AGENT_DESK_RECORD"] = str(Path(rec) / log.stem)
     p = subprocess.Popen(cmd, cwd=out, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True)
     timer = threading.Timer(limit, p.terminate)
     timer.start()
@@ -84,7 +102,7 @@ def run(name: str, tools: str, model: str, limit: int, keep: Path | None) -> dic
         ok, why = False, f"{type(exc).__name__}: {exc}"
     u = final.get("usage") or {}
     return {
-        "task": name, "tools": tools, "model": model, "pass": bool(ok), "check": why, "seconds": round(wall, 1), "calls": calls, "tool_seconds": round(tool_s, 1),
+        "task": name, "again": again, "tools": tools, "model": model, "effort": effort, "pass": bool(ok), "check": why, "seconds": round(wall, 1), "calls": calls, "tool_seconds": round(tool_s, 1),
         "turns": final.get("num_turns"), "input_tokens": sum(u.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")),
         "output_tokens": u.get("output_tokens"), "cost_usd": round(final.get("total_cost_usd") or 0, 3), "timed_out": wall >= limit, "log": str(log),
     }
@@ -95,6 +113,8 @@ def main() -> None:
     ap.add_argument("tasks", nargs="+", choices=sorted(TASKS))
     ap.add_argument("--tools", default="desk", choices=sorted(SERVERS))
     ap.add_argument("--model", default="sonnet")
+    ap.add_argument("--effort", choices=["low", "medium", "high"])
+    ap.add_argument("--twice", action="store_true", help="each job, then the same job with other values by a new agent")
     ap.add_argument("--limit", type=int, default=600)
     ap.add_argument("--jobs", type=int, default=2)
     ap.add_argument("--logs", type=Path)
@@ -106,9 +126,10 @@ def main() -> None:
 
     rows = []
     with ThreadPoolExecutor(a.jobs) as ex:
-        for r in ex.map(lambda t: run(t, a.tools, a.model, a.limit, a.logs), a.tasks):
-            print(json.dumps(r), flush=True)
-            rows.append(r)
+        for rs in ex.map(lambda t: (twice if a.twice else lambda *q: [run(*q)])(t, a.tools, a.model, a.limit, a.logs, a.effort), a.tasks):
+            for r in rs:
+                print(json.dumps(r), flush=True)
+            rows += rs
     if a.out:
         old = json.loads(a.out.read_text()) if a.out.exists() else []
         a.out.write_text(json.dumps(old + rows, indent=1) + "\n")
