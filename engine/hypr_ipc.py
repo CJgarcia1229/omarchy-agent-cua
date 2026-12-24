@@ -15,12 +15,13 @@ from __future__ import annotations
 import errno
 import json
 import os
-import select
 import socket
 import struct
 import time
 from pathlib import Path
 from typing import Any
+
+from .poll import ready
 
 
 class HyprIPCError(RuntimeError):
@@ -59,7 +60,7 @@ def check_peer(s: socket.socket, ns: int) -> None:
         fd = os.pidfd_open(pid)  # before Linux 6.5
     try:
         there = os.stat(f"/proc/{pid}/ns/pid").st_ino
-        if select.select([fd], [], [], 0)[0]:
+        if ready(fd, 0):
             raise OSError("the process behind the socket has ended")  # the number may be someone else's by now
     finally:
         os.close(fd)

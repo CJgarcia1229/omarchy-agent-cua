@@ -1,5 +1,7 @@
 # Muscle Memory (Learned Semantic Replay Cache)
 
+> This page is about the 1.x bridge ([LEGACY.md](LEGACY.md)). How Agent Desk remembers jobs is described in the [README](../README.md#jobs-it-has-done-before).
+
 `omarchy-agent-cua` includes a learned replay cache (`engine/trace_memory.py`, integrated in `engine/mcp_bridge.py`) that records verified `cua_act` runs as reusable, privacy-safe semantic recipes and replays them on repeated goals with **zero decision-model calls**.
 
 > **Status: opt-in, experimental. Default is `off`.** `DEFAULT_MEMORY_MODE` in `engine/mcp_bridge.py` stays `"off"`. Live runs (see "Measured results") showed replay is correct and fails safe, but it is not faster in a way that matters on the apps where it works, and it cannot record OCR/pixel-located apps at all. Pass `memory: "auto"` (or `"record-only"` / `"replay-only"`) per `cua_act` call to opt in.

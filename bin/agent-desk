@@ -66,6 +66,7 @@ def doctor(_a: argparse.Namespace) -> int:
     try:
         d.look()
         print(f"  ok      opened a {d.screen.kind} desk and captured it in {time.monotonic() - t:.2f}s")
+        print(f"  {'ok     ' if d.screen.meta['walled'] else 'NOTE   '} X11 apps on a desk " + ("cannot reach your own X server" if d.screen.meta["walled"] else "could reach your own X server: that takes Linux 6.12 with Landlock to prevent"))
     finally:
         d.close()
     print("\nReady. Run `agent-desk setup` to add it to your agents.")
@@ -127,6 +128,24 @@ def stop(a: argparse.Namespace) -> int:
     return 0 if all(done.values()) else 1
 
 
+def jobs(_a: argparse.Namespace) -> int:
+    from engine import routes
+
+    rs = routes.everything()
+    for r in rs:
+        print(f"{routes.describe(r)}\n    {len(r['steps'])} steps, replayed {r.get('used', 0)} times")
+    print(f"Kept in {routes.folder()}" if rs else "No job is remembered.")
+    return 0
+
+
+def forget(a: argparse.Namespace) -> int:
+    from engine import routes
+
+    ok = routes.forget(a.job)
+    print("Forgotten." if ok else f"Nothing is remembered as \"{a.job}\".")
+    return 0 if ok else 1
+
+
 def main() -> int:
     p = argparse.ArgumentParser(prog="agent-desk", description="Private background desks for AI agents.")
     s = p.add_subparsers(dest="cmd", required=True)
@@ -147,6 +166,10 @@ def main() -> int:
     q = s.add_parser("stop", help="close one desk, or all")
     q.add_argument("desk", nargs="?")
     q.set_defaults(f=stop)
+    s.add_parser("jobs", help="list what agents have remembered").set_defaults(f=jobs)
+    q = s.add_parser("forget", help="delete a remembered job")
+    q.add_argument("job")
+    q.set_defaults(f=forget)
     s.add_parser("mcp", help="run the MCP server on stdio").set_defaults(f=lambda _a: os.execv(str(SERVER), [str(SERVER)]))
     a = p.parse_args()
     try:

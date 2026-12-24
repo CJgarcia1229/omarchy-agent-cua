@@ -24,8 +24,36 @@ import sys
 import time
 
 
+def _own_names() -> bool:
+    """
+    From here on, this process and all it starts reach no abstract socket made outside of this desk. Those are names on
+    the machine's network, not files, so hiding folders does not hide them, and X programs try one before any file: with
+    two desks open, an app could put its window on the other one, or on the user's own X server. Needs Linux 6.12 with
+    Landlock switched on. Says whether it worked, and the owner passes that on.
+    """
+    import ctypes
+
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.syscall(444, None, ctypes.c_size_t(0), 1) < 6:  # landlock_create_ruleset, asked for its version
+        return False
+    rules = (ctypes.c_uint64 * 3)(0, 0, 1)  # no rule about files or ports, scoped to our own abstract sockets
+    fd = libc.syscall(444, rules, ctypes.c_size_t(24), 0)
+    if fd < 0:
+        return False
+    libc.prctl(38, 1, 0, 0, 0)  # no new privileges, which bubblewrap has already set
+    done = libc.syscall(446, fd, 0) == 0
+    os.close(fd)
+    return done
+
+
 def inside(spec: dict) -> None:
     """PID 1 of the desk. Returning ends every process on it."""
+    try:
+        walled = _own_names()
+    except (OSError, AttributeError, ImportError):
+        walled = False
+    with open(os.path.join(spec["rt"], "walled"), "w") as f:
+        f.write("yes" if walled else "no")
     with open(os.path.join(spec["rt"], "screen.log"), "ab") as log:
         # Kept until the end: a dropped Popen may collect its own child, and reap() would never hear of it.
         vital = {p.pid: p for p in [subprocess.Popen(cmd, env=spec["env"], cwd=spec["rt"], stdin=subprocess.DEVNULL, stdout=log, stderr=log) for cmd in spec["commands"]]}
@@ -62,7 +90,7 @@ def outside(spec: dict, spec_path: str) -> None:
     lock = ()
     try:
         owner.connect(os.path.join(rt, "owner.sock"))
-        _, lock, _, _ = socket.recv_fds(owner, 16, 1)  # held until this process ends
+        _, lock, _, _ = socket.recv_fds(owner, 16, 2)  # the name's and the folder's, held until this process ends
         if lock:
             _run(spec, spec_path, owner, lock[0])
     except OSError:

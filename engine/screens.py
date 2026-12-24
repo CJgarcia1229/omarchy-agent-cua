@@ -23,7 +23,6 @@ import json
 import os
 import re
 import secrets
-import select
 import shlex
 import shutil
 import signal
@@ -32,6 +31,7 @@ import stat
 import struct
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -39,6 +39,7 @@ from typing import Any
 from . import hypr_ipc, keeper
 from .wl import peer_ns
 from .config import sanitize_slug
+from .poll import ready
 
 UID = os.getuid()
 RT_ROOT = Path(f"/tmp/c{UID}")  # short: a Unix socket path may be 107 bytes at most
@@ -103,12 +104,13 @@ def _hidden(*more: Path) -> list[str]:
 
 def desk_box(rt: Path, host_socket: Path | None = None) -> list[str]:
     """Around the whole desk. A private /tmp keeps its X server from touching the locks of the user's."""
-    out = ["--die-with-parent", "--unshare-pid", "--as-pid-1", "--bind", "/", "/", *_gpu(), "--proc", "/proc", *_hidden()]
+    out = ["--die-with-parent", "--unshare-pid", "--unshare-ipc", "--as-pid-1", "--bind", "/", "/", *_gpu(), "--proc", "/proc", *_hidden()]
     if host_socket:  # nested Hyprland draws into a hidden window of the user's compositor; the app wall covers this again
         out += ["--bind", str(host_socket), str(host_socket)]
     out += ["--perms", "1777", "--tmpfs", "/tmp", "--perms", "1777", "--dir", str(X11), "--bind", str(rt), str(rt), "--bind", "/tmp", str(rt / "host-tmp")]
-    # X clients try a machine-wide abstract socket for their display number first, so a desk must never use a number
-    # the user's X server may have. The desk's X server skips numbers with a lock held by a live process.
+    # X clients try a machine-wide abstract socket for their display number first. The keeper keeps those of others out of
+    # reach, but only on Linux 6.12 or later, so never use a number that the user's X server may have. The desk's X server
+    # skips numbers with a lock held by a live process.
     for n in range(10):
         out += ["--ro-bind", str(rt / "taken"), f"/tmp/.X{n}-lock"]
     return out
@@ -204,18 +206,19 @@ def stop(meta: dict[str, Any], wait: float = 6.0) -> bool:
         if not _is_keeper(meta):
             return True
         signal.pidfd_send_signal(fd, signal.SIGTERM)
-        return bool(select.select([fd], [], [], wait)[0])
+        return ready(fd, wait)
     except OSError:
         return True
     finally:
         os.close(fd)
 
 
-def reserve(name: str) -> tuple[str, int]:
+def reserve(name: str, where: Path | None = None) -> tuple[str, int]:
     """Claim a desk name for as long as the returned file stays open. Two sessions can never share or kill a desk."""
     slug = sanitize_slug(name, "desk")
-    _private_dir(DESKS)
-    fd = os.open(DESKS / f"{slug}.lock", os.O_RDWR | os.O_CREAT | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
+    if where is None:
+        _private_dir(DESKS)
+    fd = os.open((where or DESKS) / f"{slug}.lock", os.O_RDWR | os.O_CREAT | os.O_CLOEXEC | os.O_NOFOLLOW, 0o600)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
@@ -234,39 +237,81 @@ def _wait_for_last(note: bytes) -> None:
         return
     try:
         if Path(f"/proc/{int(pid)}/stat").read_bytes().rsplit(b")", 1)[1].split()[19] == born:
-            select.select([first], [], [], 5.0)
+            ready(first, 5.0)
     except (OSError, IndexError):
         pass
     finally:
         os.close(first)
 
 
+def _lives(rt: Path) -> bool:
+    """Whether any process on this machine is the keeper of the desk in this folder."""
+    want = str(rt / "keeper.json").encode()
+    for p in os.listdir("/proc"):
+        if p.isdigit():
+            try:
+                if want in Path("/proc", p, "cmdline").read_bytes().split(b"\0"):
+                    return True
+            except OSError:
+                pass
+    return False
+
+
+def _lifeline(rt: Path) -> int:
+    """A lock inside the desk's own folder, held by its owner and its keeper for as long as either lives."""
+    fd = os.open(rt / "alive.new", os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_CLOEXEC, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        os.rename(rt / "alive.new", rt / "alive")  # so whoever finds it finds it locked
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
 def sweep() -> None:
-    """Remove folders whose keeper was killed. Their processes are gone already: the kernel ended them with it."""
+    """
+    Remove folders whose keeper was killed. Their processes are gone already: the kernel ended them with it.
+    All sessions of this user share the place where the folders are, but each may keep its records elsewhere
+    (XDG_STATE_HOME). So nothing counts here but the folder's own lock, and that no process works for it.
+    """
     _private_dir(RT_ROOT)
-    _private_dir(DESKS)
     for rt in RT_ROOT.iterdir():
         if not re.fullmatch(r"[0-9a-f]{6}", rt.name) or rt.is_symlink():
             continue  # not ours
-        spec = _read(rt / "keeper.json")
+        fd = -1
         try:
-            if not spec:
-                if time.time() - rt.stat().st_mtime > 600:
-                    shutil.rmtree(rt, ignore_errors=True)
+            try:
+                fd = os.open(rt / "alive", os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW)
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except FileNotFoundError:
+                if time.time() - rt.stat().st_mtime < 600:
+                    continue  # just being made
+            if _lives(rt):
                 continue
-            name = sanitize_slug(str(spec.get("name")), "desk")
-            _, fd = reserve(name)  # fails while its owner or its keeper lives
-        except (OSError, RuntimeError):
-            continue
-        try:
-            if _read(rt / "keeper.json").get("id") != spec.get("id"):
-                continue  # another desk has moved into the folder since
-            meta = DESKS / f"{name}.json"
-            if _read(meta).get("id") == spec.get("id"):
-                meta.unlink(missing_ok=True)
+            _strike(_read(rt / "keeper.json"))
             shutil.rmtree(rt, ignore_errors=True)
+        except OSError:
+            continue  # somebody holds the lock: it lives
         finally:
-            os.close(fd)
+            if fd >= 0:
+                os.close(fd)
+
+
+def _strike(spec: dict[str, Any]) -> None:
+    """Take a dead desk off the list, unless its name has gone to another one."""
+    meta = Path(str(spec.get("meta") or "/nowhere/x.json"))
+    if _read(meta).get("id") != spec.get("id") or not spec.get("id"):
+        return
+    try:
+        _, fd = reserve(meta.stem, meta.parent)
+    except (OSError, RuntimeError):
+        return
+    try:
+        if _read(meta).get("id") == spec["id"]:
+            meta.unlink(missing_ok=True)
+    finally:
+        os.close(fd)
 
 
 # -- screens -----------------------------------------------------------------------------------------------------------
@@ -293,6 +338,7 @@ def boot(name: str, *, width: int, height: int) -> "Screen":
 
 class Screen:
     kind = ""
+    _seen: list[dict[str, Any]] = []  # the last answer of `windows`
 
     def __init__(self, name: str, lock: int, width: int, height: int):
         self.name, self._lock, self.width, self.height = name, lock, width, height
@@ -303,13 +349,13 @@ class Screen:
             self._allocate()
             try:
                 up, log = self._boot(soft)
+                if up:
+                    self.meta.update(width=width, height=height, compositor=self.kind, name=name, id=self.id, runtime_dir=str(self.rt), created_at=round(time.time(), 2), boot_s=round(time.monotonic() - t0, 3))
+                    self._publish()
+                    return
             except BaseException:
                 self._down()
                 raise
-            if up:
-                self.meta.update(width=width, height=height, compositor=self.kind, name=name, id=self.id, runtime_dir=str(self.rt), created_at=round(time.time(), 2), boot_s=round(time.monotonic() - t0, 3))
-                self._publish()
-                return
             self._down()
         raise RuntimeError(f"The private {self.kind} screen did not start.\n{log}")
 
@@ -318,6 +364,7 @@ class Screen:
         self.id = secrets.token_hex(12)
         self._proc: subprocess.Popen[bytes] | None = None
         self._line: socket.socket | None = None  # to the keeper; when it closes, so does the desk
+        self._alive = -1
         while True:
             self.rt = RT_ROOT / secrets.token_hex(3)
             try:
@@ -325,6 +372,11 @@ class Screen:
                 break
             except FileExistsError:
                 pass
+        try:
+            self._alive = _lifeline(self.rt)
+        except BaseException:
+            shutil.rmtree(self.rt, ignore_errors=True)
+            raise
         self.bus = f"unix:path={self.rt}/bus.sock"
 
     def _boot(self, soft: bool) -> tuple[bool, str]:
@@ -359,7 +411,7 @@ class Screen:
                 return False
             self._line = line
             line.settimeout(8)
-            socket.send_fds(line, [b"lock"], [self._lock])
+            socket.send_fds(line, [b"lock"], [self._lock, self._alive])
             said = json.loads(line.makefile().readline() or "{}")
         except (OSError, ValueError):
             return False
@@ -374,8 +426,12 @@ class Screen:
             sock = next((p for p in sorted(self.rt.glob("wayland-*")) if p.suffix != ".lock"), None)
             if sock and (self.rt / "bus.sock").exists() and self._up():
                 self.meta["wayland_display"] = sock.name
+                try:
+                    self.meta["walled"] = (self.rt / "walled").read_text() == "yes"
+                except OSError:
+                    self.meta["walled"] = False
                 return True
-            if self._line is None or select.select([self._line], [], [], 0.004)[0]:
+            if self._line is None or ready(self._line, 0.004):
                 return False  # the keeper gave up
         return False
 
@@ -402,6 +458,9 @@ class Screen:
                 self._proc.wait()
         if (not (self.rt / "keeper.json").exists() and self._proc is None) or _read(self.rt / "keeper.json").get("id") == self.id:
             shutil.rmtree(self.rt, ignore_errors=True)
+        if self._alive >= 0:
+            os.close(self._alive)
+            self._alive = -1
         self.meta = {}
 
     def _tries(self) -> tuple[bool, ...]:
@@ -435,9 +494,12 @@ class Screen:
 
     def _publish(self) -> None:
         tmp = DESKS / f"{self.name}.tmp"
-        tmp.write_text(json.dumps(self.meta, indent=1))
-        tmp.chmod(0o600)
-        os.replace(tmp, DESKS / f"{self.name}.json")
+        try:
+            tmp.write_text(json.dumps(self.meta, indent=1))
+            tmp.chmod(0o600)
+            os.replace(tmp, DESKS / f"{self.name}.json")
+        finally:
+            tmp.unlink(missing_ok=True)
 
     @property
     def wayland_socket(self) -> Path:
@@ -470,6 +532,10 @@ class Screen:
         self._pids = known
         return {k: known[k] for k in wanted if k in known}
 
+    def everyone(self) -> list[int]:
+        """All processes on this desk, as numbered outside of it."""
+        return [int(d) for d in os.listdir("/proc") if d.isdigit() and peer_ns(int(d)) == self.meta["ns"]]
+
     def run(self, script: Path) -> None:
         raise NotImplementedError
 
@@ -501,6 +567,11 @@ class Screen:
 class SwayScreen(Screen):
     kind = "sway"
 
+    def __init__(self, *a: Any):
+        self._phone: socket.socket | None = None  # one connection for all questions
+        self._talk_lock = threading.Lock()
+        super().__init__(*a)
+
     def _tries(self) -> tuple[bool, ...]:
         return (False, True)
 
@@ -511,34 +582,57 @@ class SwayScreen(Screen):
     def _command(self) -> list[str]:
         cfg = self.rt / "sway.conf"
         cfg.write_text(
-            f"output HEADLESS-1 resolution {self.width}x{self.height} position 0 0\n"
+            # Nobody watches this screen, so its rate only decides how soon a change can be seen.
+            f"output HEADLESS-1 mode --custom {self.width}x{self.height}@240Hz\noutput HEADLESS-1 position 0 0\n"
             "output * background #202020 solid_color\n"
             "default_border none\ndefault_floating_border none\nfocus_follows_mouse no\nfocus_on_window_activation focus\n"
             # No dialog may be larger than the screen, or its buttons could never be reached.
             f"floating_maximum_size {self.width} x {self.height}\nxwayland enable\n"
-            f"exec printenv DISPLAY > {self.rt}/display\n"
+            f"exec (printenv DISPLAY || true) > {self.rt}/display.tmp && mv {self.rt}/display.tmp {self.rt}/display\n"
         )
         return [seen_inside(sway_binary() or "sway", self.rt), "-c", str(cfg), "--unsupported-gpu"]
 
     def _up(self) -> bool:
         ipc = next(iter(self.rt.glob("sway-ipc*.sock")), None)
         self._ipc = str(ipc)
-        return bool(ipc)
+        self._hang_up()
+        return bool(ipc) and (self.rt / "display").exists()  # an app started before that would find no X server
 
     def _msg(self, kind: int, body: str = "") -> Any:
-        with socket.socket(socket.AF_UNIX) as s:
+        with self._talk_lock:
+            for again in (kind != 0, False):  # a question may be asked twice, a command not
+                try:
+                    return self._talk(kind, body)
+                except (OSError, ValueError):
+                    self._hang_up()
+                    if not again:
+                        raise
+
+    def _hang_up(self) -> None:
+        s, self._phone = self._phone, None
+        if s:
+            s.close()
+
+    def _talk(self, kind: int, body: str) -> Any:
+        if self._phone is None:
+            s = self._phone = socket.socket(socket.AF_UNIX)
             s.settimeout(3)
             s.connect(self._ipc)
             hypr_ipc.check_peer(s, self.meta["ns"])
-            b = body.encode()
-            s.sendall(b"i3-ipc" + struct.pack("<II", len(b), kind) + b)
-            buf = b""
-            while len(buf) < 14 or len(buf) < 14 + struct.unpack_from("<I", buf, 6)[0]:
-                chunk = s.recv(262144)
-                if not chunk:
-                    raise OSError("sway closed the connection")
-                buf += chunk
-            return json.loads(buf[14:])
+        s, b = self._phone, body.encode()
+        s.sendall(b"i3-ipc" + struct.pack("<II", len(b), kind) + b)
+        buf = b""
+        while len(buf) < 14 or len(buf) < 14 + struct.unpack_from("<I", buf, 6)[0]:
+            chunk = s.recv(262144)
+            if not chunk:
+                raise OSError("sway closed the connection")
+            buf += chunk
+        return json.loads(buf[14:])
+
+    def close(self) -> None:
+        with self._talk_lock:
+            self._hang_up()
+        super().close()
 
     def _command_ok(self, cmd: str) -> None:
         r = self._msg(0, cmd)
@@ -552,14 +646,15 @@ class SwayScreen(Screen):
         try:
             tree = self._msg(4)
         except (OSError, ValueError):
-            return []
+            return list(self._seen)  # not being able to ask does not mean that they are gone
         out, todo = [], [tree]
         while todo:
             n = todo.pop()
             todo += n.get("nodes", []) + n.get("floating_nodes", [])
             if n.get("pid"):
                 out.append({"id": str(n["id"]), "title": n.get("name") or "", "app": n.get("app_id") or (n.get("window_properties") or {}).get("class") or "", "pid": int(n["pid"]), "focused": bool(n.get("focused")), "rect": [int((n.get("rect") or {}).get(k, 0)) for k in ("x", "y", "width", "height")]})
-        return sorted(out, key=lambda c: int(c["id"]))
+        self._seen = sorted(out, key=lambda c: int(c["id"]))
+        return list(self._seen)
 
     def _focus(self, win: str) -> None:
         self._command_ok(f"[con_id={int(win)}] focus")
@@ -635,7 +730,7 @@ hl.monitor({{ output = "WAYLAND-1", disabled = true }})
             cs = self._ask(hypr_ipc.request_json, "clients")
             active = self._ask(hypr_ipc.request_json, "activewindow").get("address")
         except (hypr_ipc.HyprIPCError, ValueError, AttributeError):
-            return []
+            return list(self._seen)
         for c in cs:
             # A dialog larger than the screen would have its buttons out of reach.
             (x, y), (w, h) = c.get("at") or (0, 0), c.get("size") or (0, 0)
@@ -646,7 +741,8 @@ hl.monitor({{ output = "WAYLAND-1", disabled = true }})
                         self._ask(hypr_ipc.dispatch, f"hl.dsp.window.{call}")
                     except hypr_ipc.HyprIPCError as exc:
                         self.last_error = str(exc)
-        return [{"id": c["address"], "title": c.get("title") or "", "app": c.get("class") or "", "pid": int(c.get("pid") or 0), "focused": c["address"] == active, "rect": [int(v) for v in (*(c.get("at") or (0, 0)), *(c.get("size") or (0, 0)))]} for c in cs if c.get("mapped", True)]
+        self._seen = [{"id": c["address"], "title": c.get("title") or "", "app": c.get("class") or "", "pid": int(c.get("pid") or 0), "focused": c["address"] == active, "rect": [int(v) for v in (*(c.get("at") or (0, 0)), *(c.get("size") or (0, 0)))]} for c in cs if c.get("mapped", True)]
+        return list(self._seen)
 
     def _focus(self, win: str) -> None:
         self._ask(hypr_ipc.dispatch, f"hl.dsp.focus({{ window = {_lua('address:' + win)} }})")

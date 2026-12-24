@@ -20,7 +20,6 @@ import ctypes.util
 import functools
 import mmap
 import os
-import select
 import socket
 import struct
 import threading
@@ -30,6 +29,7 @@ from typing import Any, Callable, Iterator
 
 
 from .hypr_ipc import check_peer
+from .poll import ready
 
 BTN = {"left": 0x110, "right": 0x111, "middle": 0x112}
 MODS = {"shift": (42, 1), "ctrl": (29, 4), "control": (29, 4), "alt": (56, 8), "super": (125, 64), "meta": (125, 64), "win": (125, 64), "cmd": (125, 64)}
@@ -158,6 +158,8 @@ class Frame:
 class WaylandDesk:
     pointer_file: Path | None = None
     _press = (0, 0, 0.0)  # where and when a button last went down
+    _clock = (0.0, 0.0)  # real time of the last event, and the time that was written on it
+    _clicked = -9.0  # the time written on the last click
 
     def __init__(self, socket_path: str | Path, *, allowed_root: str | Path, ns: int, input: bool = True):
         real, root = Path(socket_path).resolve(), Path(allowed_root).resolve()
@@ -247,7 +249,7 @@ class WaylandDesk:
         if self.broken:
             raise WaylandError("the connection to the desk was lost")
         try:
-            if not select.select([self._s], [], [], max(0.0, timeout))[0]:
+            if not ready(self._s, timeout):
                 return False
             chunk = self._s.recv(65536)
         except OSError as exc:
@@ -385,9 +387,26 @@ class WaylandDesk:
         return mm, buf
 
     # -- hands --------------------------------------------------------------------------------------------------
-    @staticmethod
-    def _ms() -> int:
-        return int(time.monotonic() * 1000) & 0xFFFFFFFF
+    def _ms(self) -> int:
+        """The time written on the next event. Runs with the clock, but may be ahead of it: see `_apart`."""
+        now = time.monotonic()
+        gone = now - self._clock[0]
+        t = self._clock[1] + gone
+        if t > now and gone > 0.1:  # a pause: let the real time catch up
+            t = max(now, self._clock[1] + 0.1)
+        self._clock = (now, max(t, now))
+        return int(self._clock[1] * 1000) & 0xFFFFFFFF
+
+    def _apart(self) -> None:
+        """
+        Toolkits judge clicks by the time written on them. GTK 3 ignores one on a menu item less than half a second
+        after the menu opened, and two in one place within 0.4 s are a double click. So clicks that are meant one by one
+        say they are 0.6 s apart, and nobody has to wait for it.
+        """
+        self._ms()
+        now, t = self._clock
+        self._clock = (now, max(t, self._clicked + 0.602))  # a little more, as the time sent is cut to whole ms
+        self._clicked = self._clock[1]
 
     def _frame(self) -> None:
         self._send(self._ptr, 4)
@@ -465,39 +484,59 @@ class WaylandDesk:
                 self._press = (*self.pos, time.monotonic())
                 self._note()
 
-    def click(self, x: float, y: float, *, button: str = "left", count: int = 1, mods: tuple[str, ...] = ()) -> None:
+    def click(self, x: float, y: float, *, button: str = "left", count: int = 1, mods: tuple[str, ...] = (), heed: Callable[[], bool] = lambda: True) -> bool:
         with self._gesture():
             # Arrive one pixel off, then land: toolkits that need a hover before a press (Blender, some menus) get one.
+            # `heed` returns once the app has dealt with it: Blender ignores a press that comes while it redraws the button.
+            # It may also say that this is not the place any more. Then nothing is pressed, and the answer is False.
             if self.pos != (int(round(x)), int(round(y))):
                 self.move(x - 1 if x >= 1 else x + 1, y)
                 self._roundtrip()
-                time.sleep(0.012)
+                time.sleep(0.006)
             self.move(x, y)
             self._roundtrip()
-            time.sleep(0.012)
+            time.sleep(0.006)
+            if not heed():
+                return False
+            self._apart()
             self._mods_down(mods)
             for i in range(count):
                 if i:
                     time.sleep(0.04)
                 self.button(button, True)
-                time.sleep(0.02)
+                time.sleep(0.008)
                 self.button(button, False)
             self._mods_up(mods)
             self._roundtrip()
+            return True
 
-    def drag(self, pts: list[tuple[float, float]], *, button: str = "left", mods: tuple[str, ...] = ()) -> None:
+    def drag(self, pts: list[tuple[float, float]], *, button: str = "left", mods: tuple[str, ...] = (), heed: Callable[[], None] = lambda: time.sleep(0.04)) -> None:
+        """
+        `heed` returns once the app has dealt with what it was sent. An app takes hold of a thing when the pointer has
+        moved a little, and looks for a place to drop it while it moves on. If all of that is in its queue when the
+        button comes up, as on a busy machine, it sees a click and a jump.
+        """
         with self._gesture():
             self.move(*pts[0])
-            time.sleep(0.03)
+            self._roundtrip()
+            time.sleep(0.01)
             self._mods_down(mods)
             self.button(button, True)
-            time.sleep(0.04)
-            for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            heed()
+            last = time.monotonic()
+            for n, ((x0, y0), (x1, y1)) in enumerate(zip(pts, pts[1:])):
                 steps = max(6, min(40, int(max(abs(x1 - x0), abs(y1 - y0)) / 12)))
                 for i in range(1, steps + 1):
                     self.move(x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps)
-                    time.sleep(0.006)
-            time.sleep(0.04)
+                    if (n == 0 and i in (2, 4)) or i == steps and time.monotonic() - last > 0.08:
+                        heed()
+                        last = time.monotonic()
+                    else:
+                        time.sleep(0.004)
+            self.move(pts[-1][0] - 1 if pts[-1][0] >= 1 else pts[-1][0] + 1, pts[-1][1])
+            heed()
+            self.move(*pts[-1])  # some places take a drop only once the pointer has moved over them
+            heed()
             self.button(button, False)
             self._mods_up(mods)
             self._roundtrip()
@@ -576,7 +615,7 @@ class WaylandDesk:
         if mods:
             self._set_mods(0)
 
-    def key(self, combo: str, *, hold: float = 0.012) -> None:
+    def key(self, combo: str, *, hold: float = 0.006) -> None:
         """Press one key or chord such as `Return`, `ctrl+shift+s`, `alt+F4`, `ctrl++`."""
         mods, code = parse_key(combo)
         with self._gesture():
@@ -589,7 +628,7 @@ class WaylandDesk:
             self._mods_up(mods)
             self._roundtrip()
 
-    def type(self, text: str, *, delay: float = 0.004) -> None:
+    def type(self, text: str, *, delay: float = 0.0015) -> None:
         with self._gesture():
             new = [c for c in dict.fromkeys(text) if c not in CHARS and c not in self._extra and c != "\r"]
             if new:
@@ -672,7 +711,7 @@ class WaylandDesk:
                 finally:
                     os.close(w)
                 out, end = bytearray(), time.monotonic() + timeout
-                while select.select([r], [], [], max(0.0, end - time.monotonic()))[0]:
+                while ready(r, end - time.monotonic()):
                     chunk = os.read(r, 1 << 20)
                     if not chunk:
                         return out.decode(errors="replace")

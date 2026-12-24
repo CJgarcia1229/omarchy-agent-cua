@@ -216,6 +216,126 @@ def reach():
     return "no session sockets, no other desk, no secrets, no input, sound or camera devices"
 
 
+def neighbours():
+    """Desks of sessions that keep their state in different folders leave each other alone, and leftovers still go."""
+    import tempfile
+
+    code = "import sys; sys.path.insert(0, sys.argv[1]); from engine.desk import Desk; d = Desk(sys.argv[2], width=640, height=480); print(d.rt, flush=True); sys.stdin.read(1); d.close()"
+
+    def open_one(state, name):
+        p = subprocess.Popen([sys.executable, "-c", code, str(ROOT), name], env={**os.environ, "XDG_STATE_HOME": state}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        return p, Path(p.stdout.readline().strip())
+
+    with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b, contextlib.ExitStack() as after:
+        open_ = [open_one(a, "one"), open_one(b, "two"), open_one(b, "three"), open_one(a, "four")]
+        for p, _ in open_:
+            after.callback(lambda p=p: (p.poll() is None and p.kill(), p.wait()))
+        assert all((rt / "keeper.json").exists() for _, rt in open_), [rt for _, rt in open_]
+        # One is killed with its keeper, so that nobody is left to clean up.
+        p, rt = open_[0]
+        meta = screens._read(rt / "keeper.json")
+        keeper = screens._read(Path(meta["meta"]))["keeper"]
+        os.kill(keeper, signal.SIGKILL)
+        p.kill()
+        p.wait()
+        assert until(lambda: not screens._lives(rt)) and rt.exists()
+        # Another one is alive, but its record cannot be read and it has been open for a while.
+        (open_[1][1] / "keeper.json").write_text("{")
+        os.utime(open_[1][1], (1, 1))
+        with desk("five", width=640, height=480):
+            assert not rt.exists(), "the leftover is still there"
+            assert all((r / "owner.sock").exists() for _, r in open_[1:]), "a live desk lost its folder"
+    return "4 sessions with 2 state folders, and only the dead one's folder was removed"
+
+
+def strangers():
+    """Abstract sockets are names on the network, not files. An app finds none but its own desk's."""
+    import socket
+
+    with desk("mine", width=640, height=480) as d, desk("theirs", width=640, height=480) as other, socket.socket(socket.AF_UNIX) as host:
+        assert d.screen.display and other.screen.display and d.screen.display != other.screen.display, (d.screen.display, other.screen.display)
+        name = f"agent-desk-test-{os.getpid()}"
+        host.bind("\0" + name)
+        host.listen(4)
+        code = f"""import os, socket
+def reach(name):
+    try:
+        with socket.socket(socket.AF_UNIX) as s: s.connect(name); return 'yes'
+    except OSError as exc: return type(exc).__name__
+print(*[reach(n) for n in ('\\0{name}', '\\0/tmp/.X11-unix/X{other.screen.display[1:]}', '\\0/tmp/.X11-unix/X{d.screen.display[1:]}', '/tmp/.X11-unix/X{d.screen.display[1:]}')], open('/proc/sysvipc/shm').read().count('\\n') - 1)
+"""
+        out = d.home / "out"
+        (d.home / "probe.py").write_text(code)
+        d.launch(f"{TERM} sh -c 'python3 {d.home}/probe.py > {out}.tmp 2>&1; mv {out}.tmp {out}; sleep 9'")
+        assert until(out.exists), "the probe did not run"
+        said = out.read_text().split()
+        assert said[2:] == ["yes", "yes", "0"], said  # the desk's own X server works, and no shared memory of others is seen
+        if tuple(int(n) for n in os.uname().release.split("-")[0].split(".")[:2]) < (6, 12):
+            return f"not on this kernel ({os.uname().release}): only the display numbers differ"
+        assert said[:2] == ["PermissionError"] * 2, said
+    return "neither the user's nor another desk's; its own X server works"
+
+
+def wanderer():
+    """A local page may send the browser anywhere. A job is kept only if it never left this machine."""
+    import http.server
+    import tempfile
+
+    class Page(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            if self.path == "/go":  # 127.0.0.2 is this machine too, but not one of the names a job may use
+                self.send_response(302)
+                self.send_header("Location", f"http://127.0.0.2:{port}/away")
+                self.end_headers()
+                return
+            body = b"<title>x</title><h1>Hello there</h1><p><a href=/go>Leave this place</a><p><a href=/stay>Stay around</a>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    from engine import routes
+
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page) as srv, http.server.ThreadingHTTPServer(("127.0.0.2", srv.server_address[1]), Page) as other, tempfile.TemporaryDirectory() as state:
+        port = srv.server_address[1]
+        for s in (srv, other):
+            threading.Thread(target=s.serve_forever, daemon=True).start()
+
+        def job(name, steps):
+            with desk("web " + name[:4]) as d:
+                d.launch(f"http://127.0.0.1:{port}/")
+                r = d.do([*steps, {"wait": 400}])
+                assert r["ok"], r["error"]
+                n = len(d.screen.windows())
+                try:
+                    d.remember(name)
+                except ValueError as exc:
+                    return n, str(exc)
+                return n, ""
+
+        old, screens.STATE = screens.STATE, Path(state)
+        try:
+            hello = {"wait": "Hello there"}
+            with ThreadPoolExecutor() as pool:
+                away, stay, second, private = pool.map(job, ("away", "stay", "second", "private"), (
+                    [{"click": "Leave this place"}, hello], [{"click": "Stay around"}, hello],
+                    [hello, {"key": "ctrl+n"}, {"wait": 1500}, {"key": "ctrl+w"}], [hello, {"key": "ctrl+shift+n"}, {"wait": 1500}, hello]))
+            assert "this one went to 127.0.0.2" in away[1] and stay == (1, "") and "second browser window" in second[1], (away, stay, second)
+            assert private == (1, ""), private  # there are no private windows, whose pages the history would not show
+            assert {r["name"] for r in routes.everything()} == {"stay", "private"}, routes.everything()
+        finally:
+            screens.STATE = old
+            srv.shutdown()
+            other.shutdown()
+    return "a job led to another address was not kept, nor one with a second window. Private windows do not open"
+
+
 def imposter():
     """The desk's socket is swapped for one that leads elsewhere: refused before a single byte is sent."""
     with desk("swap", width=640, height=480) as d, desk("real", width=640, height=480) as other:
@@ -321,7 +441,7 @@ def server_exit():
     return ", ".join(took)
 
 
-CHECKS = [owner_killed, keeper_killed, both_killed, names, reach, imposter, stalled, server_exit]
+CHECKS = [owner_killed, keeper_killed, both_killed, names, neighbours, reach, strangers, wanderer, imposter, stalled, server_exit]
 
 
 def main():

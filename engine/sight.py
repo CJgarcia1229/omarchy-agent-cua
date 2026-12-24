@@ -57,26 +57,63 @@ def _tsv(gray: Any, psm: int = 7) -> str:
 
 
 def changed_tiles(a: Any, b: Any) -> Any:
-    """Boolean tile grid: True where the two frames differ visibly."""
+    """Boolean tile grid: True where the two frames differ visibly. Runs on every look at the screen."""
     import numpy as np
 
-    if a.shape != b.shape:
-        return np.ones(((b.shape[0] + TILE - 1) // TILE, (b.shape[1] + TILE - 1) // TILE), bool)
     h, w = b.shape[:2]
-    ne = a.view(np.uint32)[..., 0] != b.view(np.uint32)[..., 0]
-    if not ne.any():
-        return np.zeros(((h + TILE - 1) // TILE, (w + TILE - 1) // TILE), bool)
-    d = np.abs(a[..., :3].astype(np.int16) - b[..., :3]).max(axis=2) > 10
-    return np.logical_or.reduceat(np.logical_or.reduceat(d, np.arange(0, h, TILE), axis=0), np.arange(0, w, TILE), axis=1)
+    grid = np.zeros(((h + TILE - 1) // TILE, (w + TILE - 1) // TILE), bool)
+    if a.shape != b.shape:
+        return ~grid
+    rows = np.flatnonzero((a.view(np.uint32)[..., 0] != b.view(np.uint32)[..., 0]).any(axis=1))
+    if not len(rows):
+        return grid
+    y0, y1 = int(rows[0]) // TILE * TILE, min(h, (int(rows[-1]) // TILE + 1) * TILE)
+    a, b = a[y0:y1], b[y0:y1]
+    d = np.maximum(a, b)
+    d -= np.minimum(a, b)
+    px = (d.view(np.uint32)[..., 0] & 0x00FFFFFF).view(np.uint8).reshape(d.shape) > 10
+    px = px.view(np.uint32)[..., 0] != 0
+    t = np.logical_or.reduceat(np.logical_or.reduceat(px, np.arange(0, y1 - y0, TILE), axis=0), np.arange(0, w, TILE), axis=1)
+    grid[y0 // TILE:y0 // TILE + len(t)] = t
+    return grid
 
 
 def is_blank(px: Any) -> bool:
-    """A window that has not drawn anything yet: one flat colour. A lone prompt or caret is something."""
+    """
+    A window that has not drawn anything yet: one flat colour, or two with a straight edge between them if what the app
+    gave does not fill the window. A lone prompt or caret is something.
+    """
     import numpy as np
 
     h, w = (n // TILE * TILE for n in px.shape[:2])
     t = px[:h:2, :w:2, 1].reshape(h // TILE, TILE // 2, w // TILE, TILE // 2)
-    return not (t.max(axis=(1, 3)).astype(np.int16) - t.min(axis=(1, 3)) > 24).any()
+    drawn = t.max(axis=(1, 3)).astype(np.int16) - t.min(axis=(1, 3)) > 24
+    if not drawn.any():
+        return True
+    (y, x), (H, W) = (int(np.flatnonzero(drawn.any(axis=k)).max()) for k in (1, 0)), drawn.shape
+    below, beside = drawn[y, :x + 1].all(), drawn[:y + 1, x].all()
+    if not (below and beside and min(x, y) > 3 or below and x + 1 == W or beside and y + 1 == H):
+        return False
+    drawn[y, :x + 1] = drawn[:y + 1, x] = False
+    return not drawn.any()
+
+
+def thumb(a: Any) -> Any:
+    """The screen as one brightness per tile: enough to tell whether it is back to what it was."""
+    h, w = (n // TILE * TILE for n in a.shape[:2])
+    return a[:h:4, :w:4, 1].reshape(h // TILE, TILE // 4, w // TILE, TILE // 4).mean(axis=(1, 3)).astype("u1")
+
+
+def faded(a: Any, x: float, y: float) -> bool:
+    """Whether what is at this place is drawn pale and without colour, the way a control that is switched off is."""
+    p = a[max(0, int(y) - 11):int(y) + 11, max(0, int(x) - 13):int(x) + 13, :3].astype("i2")
+    if p.size < 600:
+        return False
+    import numpy as np
+
+    lum = p.mean(axis=2)
+    off = float(np.percentile(np.abs(lum - np.median(lum)), 98))
+    return 12 < off < 105 and float(np.percentile(p.max(axis=2) - p.min(axis=2), 97)) < 30
 
 
 def tiles_bbox(t: Any, w: int, h: int) -> tuple[int, int, int, int] | None:
@@ -91,8 +128,10 @@ def tiles_bbox(t: Any, w: int, h: int) -> tuple[int, int, int, int] | None:
 
 def grey(px: Any) -> Any:
     import numpy as np
+    from PIL import Image
 
-    return (px[..., :3] @ np.array([0.114, 0.587, 0.299], np.float32) + 0.5).astype(np.uint8)
+    h, w = px.shape[:2]
+    return np.asarray(Image.frombuffer("RGB", (w, h), px.tobytes(), "raw", "BGRX", w * 4, 1).convert("L"))
 
 
 def _ink(g: Any) -> tuple[Any, Any, Any]:
@@ -164,20 +203,37 @@ def _stretch(g: Any) -> Any:
     return (255 - np.clip(d * 255 // max(28, int(d.max())), 0, 255)).astype(np.uint8)
 
 
+def _smear(m: Any, n: int, axis: int, both: bool) -> Any:
+    """
+    True at i where m is True for all (`both`) or any of the n pixels from i on. Doubling the reach each time makes this
+    a handful of passes over bytes, whatever n is.
+    """
+    import numpy as np
+
+    r, reach = m.copy(), 1
+    size = m.shape[axis]
+    while reach < n:
+        d = min(reach, n - reach)
+        head, tail = (slice(None, size - d), slice(d, None)) if axis else ((slice(None, size - d),), (slice(d, None),))
+        if axis:
+            head, tail = (slice(None), head), (slice(None), tail)
+        nxt = r.copy() if not both else np.zeros_like(r)
+        (np.logical_and if both else np.logical_or)(r[head], r[tail], out=nxt[head])
+        r, reach = nxt, reach + d
+    return r
+
+
 def _long_runs(m: Any, n: int, axis: int) -> Any:
     """Pixels that sit in a straight run of at least n: box borders, rules and underlines, never letters."""
     import numpy as np
 
-    if axis == 0:
-        return _long_runs(m.T, n, 1).T
-    if m.shape[1] <= n:
+    if m.shape[axis] <= n:
         return np.zeros_like(m)
-    c = np.pad(np.cumsum(m, axis=1, dtype=np.int32), ((0, 0), (1, 0)))
-    full = (c[:, n:] - c[:, :-n]) == n
-    c2 = np.pad(np.cumsum(full, axis=1, dtype=np.int32), ((0, 0), (1, 0)))
-    k = full.shape[1]
-    idx = np.arange(m.shape[1])
-    return (c2[:, np.minimum(idx + 1, k)] - c2[:, np.clip(idx - n + 1, 0, k)]) > 0
+    starts = _smear(m, n, axis, True)
+    if not starts.any():
+        return starts
+    flip = (slice(None), slice(None, None, -1)) if axis else (slice(None, None, -1),)
+    return _smear(starts[flip], n, axis, False)[flip]
 
 
 def _split_at_borders(ink: Any, x0: int, y0: int, x1: int, y1: int) -> list[tuple[int, int, int, int]]:
@@ -265,63 +321,55 @@ def text_boxes(g: Any) -> list[tuple[int, int, int, int]]:
     return boxes + extra
 
 
+def _blobs(row: Any, start: Any, end: Any, wide: int) -> list[list[int]]:
+    """Boxes (x0, y0, x1, y1) around runs of pixels that touch from row to row. Runs come in reading order."""
+    import numpy as np
+
+    n = len(row)
+    if not n:
+        return []
+    above = (row - 1) * wide
+    lo = np.searchsorted(row * wide + end, above + start, "right")
+    k = np.maximum(np.searchsorted(row * wide + start, above + end, "left") - lo, 0)
+    a = np.repeat(np.arange(n), k)
+    b = np.arange(len(a)) - np.repeat(np.cumsum(k) - k, k) + np.repeat(lo, k)
+    lab = np.arange(n)
+    while True:  # every touching pair agrees on the smaller number, then every run follows its number down
+        p, q = lab[a], lab[b]
+        if (p == q).all():
+            break
+        np.minimum.at(lab, np.maximum(p, q), np.minimum(p, q))
+        while (nxt := lab[lab]).tobytes() != lab.tobytes():
+            lab = nxt
+    order = np.argsort(lab, kind="stable")
+    cut = np.flatnonzero(np.diff(lab[order], prepend=-1))
+    rows = row[order]
+    return np.stack([np.minimum.reduceat(start[order], cut), np.minimum.reduceat(rows, cut), np.maximum.reduceat(end[order], cut), np.maximum.reduceat(rows, cut) + 1], 1).tolist()
+
+
 def _segment(raw: Any, upright: Any, level: Any, tall: int, wide: int, big: list[tuple[int, int, int, int]] | None = None) -> list[tuple[int, int, int, int]]:
     import numpy as np
 
     h, w = raw.shape
     ink = raw & ~(_long_runs(upright, tall, 0) | _long_runs(level, wide, 1))
     g = 5
-    c = np.pad(np.cumsum(ink, axis=1, dtype=np.int32), ((0, 0), (1, 0)))
-    idx = np.arange(w)
-    m = (c[:, np.minimum(idx + g, w)] - c[:, np.maximum(idx - g, 0)]) > 0
+    m = np.zeros((h, w + 2 * g + 1), bool)  # any ink from g pixels before to g - 1 after
+    m[:, g + 1:g + 1 + w] = ink
+    m = _smear(m, 2 * g, 1, False)[:, 1:w + 1]
     # Label connected runs row by row.
-    d = np.diff(np.pad(m, ((0, 0), (1, 1))).astype(np.int8), axis=1)
-    sy, sx = np.nonzero(d == 1)
-    _, ex = np.nonzero(d == -1)
-    parent: list[int] = []
-    box: list[list[int]] = []
-
-    def root(i: int) -> int:
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
-
-    prev: list[tuple[int, int, int]] = []
-    cur: list[tuple[int, int, int]] = []
-    row = -1
-    for y, x0, x1 in zip(sy.tolist(), sx.tolist(), ex.tolist()):
-        if y != row:
-            prev = cur if y == row + 1 else []
-            cur, row, j = [], y, 0
-        while j < len(prev) and prev[j][1] <= x0:
-            j += 1
-        k, lab = j, -1
-        while k < len(prev) and prev[k][0] < x1:
-            r = root(prev[k][2])
-            if lab < 0:
-                lab = r
-            elif r != lab:
-                parent[r] = lab
-                a, b = box[lab], box[r]
-                box[lab] = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]
-            k += 1
-        if lab < 0:
-            lab = len(parent)
-            parent.append(lab)
-            box.append([x0, y, x1, y + 1])
-        else:
-            a = box[lab]
-            box[lab] = [min(a[0], x0), a[1], max(a[2], x1), y + 1]
-        cur.append((x0, x1, lab))
+    e = np.zeros((h, w + 2), bool)
+    e[:, 1:-1] = m
+    at = np.flatnonzero(e[:, 1:] != e[:, :-1])  # starts and ends take turns
+    sy, sx = np.divmod(at[::2], w + 1)
+    ex = at[1::2] % (w + 1)
     out, bars = [], []
-    for i, (x0, y0, x1, y1) in enumerate(box):
+    for x0, y0, x1, y1 in _blobs(sy, sx, ex, w + 1):
         bh = y1 - y0
-        if parent[i] == i and bh < 5 and 2 * g + 4 <= x1 - x0 <= 2 * g + 16:
+        if bh < 5 and 2 * g + 4 <= x1 - x0 <= 2 * g + 16:
             bars.append((x0 + g - 1, y0, x1 - g + 1, y1))
-        if big is not None and parent[i] == i and bh > 34 and x1 - x0 > 24:
+        if big is not None and bh > 34 and x1 - x0 > 24:
             big.append((x0, y0, x1, y1))
-        if parent[i] != i or not 5 <= bh <= 90 or x1 - x0 < 2 * g + 1 or (x1 - x0) < 0.5 * bh:
+        if not 5 <= bh <= 90 or x1 - x0 < 2 * g + 1 or (x1 - x0) < 0.5 * bh:
             continue
         fill = float(ink[y0:y1, x0:x1].mean())
         if 0.06 < fill < 0.8:
@@ -339,8 +387,10 @@ def _segment(raw: Any, upright: Any, level: Any, tall: int, wide: int, big: list
     solid = _long_runs(upright, 15, 0)
     for b in sorted(out, key=lambda b: b[0]):
         for q in merged:
+            if not -4 <= b[0] - q[2] <= 9:
+                continue
             ov = min(q[3], b[3]) - max(q[1], b[1])
-            if ov > 0.5 * min(q[3] - q[1], b[3] - b[1]) and -4 <= b[0] - q[2] <= 9 and not solid[(q[1] + q[3]) // 2, max(0, q[2]):b[0]].any() and max(q[3], b[3]) - min(q[1], b[1]) <= 1.5 * max(q[3] - q[1], b[3] - b[1]):
+            if ov > 0.5 * min(q[3] - q[1], b[3] - b[1]) and not solid[(q[1] + q[3]) // 2, max(0, q[2]):b[0]].any() and max(q[3], b[3]) - min(q[1], b[1]) <= 1.5 * max(q[3] - q[1], b[3] - b[1]):
                 q[0], q[1], q[2], q[3] = min(q[0], b[0]), min(q[1], b[1]), max(q[2], b[2]), max(q[3], b[3])
                 break
         else:
@@ -400,16 +450,32 @@ class Reader:
 
     def __init__(self) -> None:
         self._frame: Any = None
+        self._boxes: list[tuple[int, int, int, int]] = []
         self._words: list[dict[str, Any]] = []
         self._seen: dict[tuple[int, bytes], list[tuple[str, float, float, float, float, float, int]]] = {}
         self._lock = threading.Lock()
 
+    def _look(self, arr: Any) -> tuple[Any, list[tuple[int, int, int, int]] | None]:
+        """Where the lines of text are. If only a band of the screen changed, only that band is searched again."""
+        g = grey(arr)
+        if self._frame is None or self._frame.shape != arr.shape:
+            return g, text_boxes(g)
+        rows = changed_tiles(self._frame, arr).any(axis=1).nonzero()[0]
+        if not len(rows):
+            return g, None
+        h = len(g)
+        top, end = int(rows[0]) * TILE - 48, (int(rows[-1]) + 1) * TILE + 48  # what is looked up anew
+        a, b = max(0, top - 80), min(h, end + 80)  # with enough around it that no line is cut
+        if b - a > 0.7 * h:
+            return g, text_boxes(g)
+        mid = lambda q: top <= (q[1] + q[3]) / 2 < end  # noqa: E731
+        return g, [q for q in self._boxes if not mid(q)] + [q for q in ((x0, y0 + a, x1, y1 + a) for x0, y0, x1, y1 in text_boxes(g[a:b])) if mid(q)]
+
     def words(self, arr: Any) -> list[dict[str, Any]]:
         with self._lock:
-            if self._frame is not None and self._frame.shape == arr.shape and not changed_tiles(self._frame, arr).any():
+            g, boxes = self._look(arr)
+            if boxes is None:
                 return list(self._words)
-            g = grey(arr)
-            boxes = text_boxes(g)
             crops, todo = [], {}
             for x0, y0, x1, y1 in boxes:
                 crop = g[y0:y1, x0:x1]
@@ -427,7 +493,7 @@ class Reader:
                 for x0, y0, key in crops
                 for t, x, y, w, h, c, bg in self._seen[key]
             ])
-            self._frame = arr
+            self._frame, self._boxes = arr, boxes
             if len(self._seen) > self.CACHE:
                 live = {k for _, _, k in crops}
                 self._seen = {k: v for k, v in self._seen.items() if k in live}
@@ -531,6 +597,9 @@ def _is_icon(w: dict[str, Any], by: dict[str, Any]) -> bool:
     return w["h"] > 1.15 * by["h"] or by["y"] - w["y"] > 0.12 * by["h"]
 
 
+_KINDS = re.compile(r"[(\[{][*\"'“°]{0,2}\.\w")
+
+
 def _stands_alone(ws: list[dict[str, Any]], i: int, j: int) -> bool:
     """Whether words i to j of a line are one label, and all of it."""
     h = max(6.0, sorted(w["h"] for w in ws)[len(ws) // 2])
@@ -538,6 +607,8 @@ def _stands_alone(ws: list[dict[str, Any]], i: int, j: int) -> bool:
         return False  # "Save" and "As" on two buttons are not "Save As"
     for order in (ws[i::-1], ws[j:]):
         for a, b in zip(order, order[1:]):
+            if _KINDS.match(b["t"]) and b["x"] > a["x"]:
+                break  # "STL Mesh (*.stl *.ast)" is the entry STL Mesh of a file dialog
             twice = min(a["x"] + a["w"], b["x"] + b["w"]) - max(a["x"], b["x"]) > 0.5 * h  # a second reading of one spot
             if twice or _apart(a, b, h) or _is_icon(b, a):
                 break
@@ -596,3 +667,51 @@ def find(words: list[dict[str, Any]], target: str) -> list[dict[str, Any]]:
 
 def _digits(s: str) -> str:
     return "".join(c for c in s if c.isdigit())
+
+
+def find_like(arr: Any, px: Any, share: float = 0.86) -> list[tuple[int, int, float]]:
+    """
+    Places that look like the small picture `px`: (centre x, centre y, share of matching pixels), best first. Starts from
+    the pixel whose colour is rarest on the screen, so a whole screen takes a few milliseconds.
+    """
+    import numpy as np
+
+    h, w = px.shape[:2]
+    H, W = arr.shape[:2]
+    if h > H or w > W:
+        return []
+    big, small = (a.view(np.uint32)[..., 0] & 0xFFFFFF for a in (arr, np.ascontiguousarray(px)))
+    colours, first, n = np.unique(small, return_index=True, return_counts=True)
+    if len(colours) < 2:
+        return []
+    best: tuple[int, Any, int, int] | None = None
+    # Common colours of the picture survive a shift by part of a pixel, rare ones may be the blur of an edge.
+    for k in np.argsort(-n)[:6]:
+        at = np.flatnonzero(big == colours[k])
+        if len(at) and (best is None or len(at) < best[0]):
+            best = len(at), at, *divmod(int(first[k]), w)
+    if best is None:
+        return []
+    count, at, ay, ax = best
+    y0, x0 = at // W - ay, at % W - ax
+    ok = (y0 >= 0) & (x0 >= 0) & (y0 <= H - h) & (x0 <= W - w)
+    y0, x0 = y0[ok], x0[ok]
+    ys, xs = (g.ravel() for g in np.meshgrid(np.linspace(0, h - 1, min(h, 9)).astype(int), np.linspace(0, w - 1, min(w, 9)).astype(int), indexing="ij"))
+    want = px[ys, xs, :3].astype(np.int16)
+    out: list[tuple[int, int, float]] = []
+    good: list[tuple[float, int, int]] = []
+    for i in range(0, len(y0), 4096):
+        yy, xx = y0[i:i + 4096, None] + ys, x0[i:i + 4096, None] + xs
+        s = (np.abs(arr[yy, xx, :3].astype(np.int16) - want).max(axis=2) <= 28).mean(axis=1)
+        for j in np.flatnonzero(s >= share - 0.1):
+            good.append((float(s[j]), int(y0[i + j]), int(x0[i + j])))
+    good.sort(reverse=True)
+    full = px[..., :3].astype(np.int16)
+    for _, y, x in good[:400]:
+        if any(abs(x + w // 2 - ox) < 0.6 * w and abs(y + h // 2 - oy) < 0.6 * h for ox, oy, _ in out):
+            continue
+        s = float((np.abs(arr[y:y + h, x:x + w, :3].astype(np.int16) - full).max(axis=2) <= 28).mean())
+        if s >= share:
+            out.append((x + w // 2, y + h // 2, round(s, 3)))
+    out.sort(key=lambda o: -o[2])
+    return out
