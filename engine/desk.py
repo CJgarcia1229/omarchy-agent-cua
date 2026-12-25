@@ -629,6 +629,7 @@ class Desk:
             top.sort(key=lambda h: (h["y"] // 8, h["x"]))
             n = int(step["nth"])
             return top[n - 1] if n <= len(top) else None
+        top = [h for h in top if not h.get("gap")] or top  # "Log in" is there, so "Login" is another one
         if len(top) == 1:
             return top[0]
         if self._prev is not None:
@@ -710,6 +711,8 @@ class Desk:
             if now >= end or hopeless:
                 if odd and not amb:
                     raise StepError(odd)
+                if not amb and (like := [h for h in hits if h["alike"]]):  # neither skipped nor taken for the end of a repeat
+                    raise StepError(f"\"{target}\" may be what reads \"{like[0]['line'][:50]}\" @[{like[0]['x']},{like[0]['y']}], but that is not certain. Use its coordinates if it is")
                 raise amb or NotThere(f"\"{target}\" is not visible on screen (waited {now - start:.1f}s){self._suggest(hits)}")
             if self._until_change(min(0.25, max(0.05, end - now))):
                 still_since = time.monotonic()

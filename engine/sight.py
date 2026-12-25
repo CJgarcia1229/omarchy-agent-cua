@@ -542,6 +542,11 @@ def _norm(s: str) -> str:
     return re.sub(r"[^\w+#%$/@.-]+", " ", s).strip(" .-_")
 
 
+def _closed(s: str) -> str:
+    """Without the spaces, which older versions of Tesseract like to miss, but "1 23" is not "12 3"."""
+    return re.sub(r"(?<!\d) | (?!\d)", "", _norm(s))
+
+
 def _fold(s: str) -> str:
     return _norm(s).translate(_SWAP).replace(" ", "").replace("rn", "m")
 
@@ -641,8 +646,11 @@ def find(words: list[dict[str, Any]], target: str) -> list[dict[str, Any]]:
                 if not f:
                     continue
                 exact = _norm(txt) == want or _same(_norm(txt), want)
+                gap = not exact and len(fold) >= 5 and _closed(txt) == _closed(target)  # "Nextitem" is "Next item"
                 if exact:
                     s = 0.9
+                elif gap:
+                    s = 0.88
                 elif len(fold) >= 4:
                     s = difflib.SequenceMatcher(None, f, fold).ratio() * 0.85
                     if s < 0.70:
@@ -653,7 +661,7 @@ def find(words: list[dict[str, Any]], target: str) -> list[dict[str, Any]]:
                 # A doubtful read may stand in for the word wanted, but never where the difference is a digit.
                 slip = abs(len(f) - len(fold)) <= 1 and min(w["c"] for w in seg) < MISREAD and _digits(txt) == _digits(target)
                 b = _line(seg)
-                found.append({"text": txt, "score": round(s + 0.1 * whole, 3), "x": round(b["x"] + b["w"] / 2), "y": round(b["y"] + b["h"] / 2), "box": [round(b["x"]), round(b["y"]), round(b["w"]), round(b["h"])], "line": ln["t"], "sure": whole and (exact or slip), "clear": _norm(txt) == want and txt[:1] == target.strip()[:1] or min(w["c"] for w in seg) >= MISREAD, "at": (i, i + k)})
+                found.append({"text": txt, "score": round(s + 0.1 * whole, 3), "x": round(b["x"] + b["w"] / 2), "y": round(b["y"] + b["h"] / 2), "box": [round(b["x"]), round(b["y"]), round(b["w"]), round(b["h"])], "line": ln["t"], "sure": whole and (exact or gap or slip), "gap": gap, "alike": whole and f == fold, "clear": _norm(txt) == want and txt[:1] == target.strip()[:1] or min(w["c"] for w in seg) >= MISREAD, "at": (i, i + k)})
         # Two equal buttons may sit on one line: keep every spot once, in its best reading.
         found.sort(key=lambda o: (-o["score"], o["at"][1] - o["at"][0]))
         kept: list[dict[str, Any]] = []

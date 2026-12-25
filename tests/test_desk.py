@@ -558,6 +558,37 @@ class Copying(unittest.TestCase):
             self.desk(None)._copy("selection", "ctrl+c", 1)
 
 
+class Gaps(unittest.TestCase):
+    """Tesseract 5.3, which Ubuntu has, reads "Next item" as "Nextitem"."""
+
+    def test_a_label_read_without_its_space_is_still_that_label(self):
+        for seen, target, sure in (("Nextitem", "Next item", True), ("Save as", "Saveas", True), ("Page 1 23", "Page 12 3", False), ("Page 123", "Page 12 3", False), ("Nextitems", "Next item", False), ("Nextitem now", "Next item", False)):
+            h = sight.find(words(*((t, 10 + 8 * seen.index(t), 10) for t in seen.split())), target)
+            self.assertEqual(any(o["sure"] for o in h), sure, (seen, h))
+
+    def test_the_one_with_the_right_spaces_goes_first(self):
+        h = sight.find(words(("Login", 10, 10), ("Log", 10, 60), ("in", 40, 60)), "Log in")
+        d = object.__new__(D.Desk)
+        d._prev = None
+        self.assertEqual(d._pick(h, {"_t": "Log in"})["y"], 67)
+        self.assertEqual(d._pick(h, {"_t": "Log in", "near": [20, 17]})["y"], 17)
+
+    def test_what_may_be_the_next_one_is_not_the_end(self):
+        """Neither is something optional skipped then: it may well be there."""
+        for step in ({"repeat": [{"click": "Item O"}]}, {"click": "Item O", "optional": True}):
+            d = Replay.desk(Replay(), Memory.screen((300, 300, "x")))
+            seen = [words(("Item", 300, 300), ("O", 340, 300))]
+            d.reader = d.glance = mock.Mock(words=lambda _a: seen[0])  # noqa: B023
+            d.wl.click = lambda *_, **__: seen.__setitem__(0, words(("Item", 300, 300), ("0", 340, 300)))  # noqa: B023
+            if "click" in step:
+                d.wl.click()
+            r = d.do([step, {"key": "Return"}])
+            self.assertEqual((r["ok"], self.did(d)), (False, []), r)
+            self.assertIn("not certain", r["error"])
+
+    did = lambda _self, d: Replay.did(_self, d)  # noqa: E731
+
+
 class Scripted(unittest.TestCase):
     """A desk whose screen goes through a list of frames."""
 
