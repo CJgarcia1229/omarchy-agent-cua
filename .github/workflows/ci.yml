@@ -27,4 +27,4 @@ jobs:
       - name: Unit, decision-model, and security tests
         run: /usr/bin/python3 -m unittest discover -s tests
       - name: "Speed: a button that jumps, without a model"
-        run: /usr/bin/python3 tests/reflex.py || true
+        run: /usr/bin/python3 tests/reflex.py

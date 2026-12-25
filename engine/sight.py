@@ -692,16 +692,39 @@ def find_like(arr: Any, px: Any, share: float = 0.86) -> list[tuple[int, int, fl
     colours, first, n = np.unique(small, return_index=True, return_counts=True)
     if len(colours) < 2:
         return []
-    best: tuple[int, Any, int, int] | None = None
+    starts: list[tuple[int, Any, int, int]] = []
     # Common colours of the picture survive a shift by part of a pixel, rare ones may be the blur of an edge.
     for k in np.argsort(-n)[:6]:
         at = np.flatnonzero(big == colours[k])
-        if len(at) and (best is None or len(at) < best[0]):
-            best = len(at), at, *divmod(int(first[k]), w)
-    if best is None:
+        if len(at):
+            starts.append((len(at), at, *divmod(int(first[k]), w)))
+    if not starts:
         return []
-    count, at, ay, ax = best
-    y0, x0 = at // W - ay, at % W - ax
+    _, at, ay, ax = min(starts, key=lambda s: s[0])
+    drawn = small != colours[np.argmax(n)]
+    if out := _places(arr, px, share, at // W - ay, at % W - ax, drawn):
+        return out
+    # In another place the edges may be blurred another way. A pixel amid its own colour stays what it is.
+    calm = np.zeros((h, w), bool)
+    calm[1:-1, 1:-1] = (small[1:-1, 1:-1] == small[:-2, 1:-1]) & (small[1:-1, 1:-1] == small[2:, 1:-1]) & (small[1:-1, 1:-1] == small[1:-1, :-2]) & (small[1:-1, 1:-1] == small[1:-1, 2:])
+    for k in np.argsort(-n)[1:4]:
+        if (inside := calm & (small == colours[k])).any():
+            ay, ax = divmod(int(np.argmax(inside)), w)
+            at = np.flatnonzero(big == colours[k])
+            if len(at) <= 50_000 and (out := _places(arr, px, share, at // W - ay, at % W - ax, drawn)):
+                return out
+    return []
+
+
+def _places(arr: Any, px: Any, share: float, y0: Any, x0: Any, drawn: Any) -> list[tuple[int, int, float]]:
+    """
+    Which of the corners `y0`, `x0` have the picture at them: first a few dozen pixels of each, then all of the best.
+    `drawn`: the pixels that are not ground. Most of them must be right too, or a button that went pale is still the button.
+    """
+    import numpy as np
+
+    h, w = px.shape[:2]
+    H, W = arr.shape[:2]
     ok = (y0 >= 0) & (x0 >= 0) & (y0 <= H - h) & (x0 <= W - w)
     y0, x0 = y0[ok], x0[ok]
     ys, xs = (g.ravel() for g in np.meshgrid(np.linspace(0, h - 1, min(h, 9)).astype(int), np.linspace(0, w - 1, min(w, 9)).astype(int), indexing="ij"))
@@ -718,8 +741,9 @@ def find_like(arr: Any, px: Any, share: float = 0.86) -> list[tuple[int, int, fl
     for _, y, x in good[:400]:
         if any(abs(x + w // 2 - ox) < 0.6 * w and abs(y + h // 2 - oy) < 0.6 * h for ox, oy, _ in out):
             continue
-        s = float((np.abs(arr[y:y + h, x:x + w, :3].astype(np.int16) - full).max(axis=2) <= 28).mean())
-        if s >= share:
+        fits = np.abs(arr[y:y + h, x:x + w, :3].astype(np.int16) - full).max(axis=2) <= 28
+        s = float(fits.mean())
+        if s >= share and fits[drawn].mean() >= 0.6:
             out.append((x + w // 2, y + h // 2, round(s, 3)))
     out.sort(key=lambda o: -o[2])
     return out

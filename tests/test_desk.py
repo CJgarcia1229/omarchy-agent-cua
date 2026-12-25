@@ -558,6 +558,32 @@ class Copying(unittest.TestCase):
             self.desk(None)._copy("selection", "ctrl+c", 1)
 
 
+class Icons(unittest.TestCase):
+    """A button that is drawn without a graphics card has other blurred edges in every place."""
+
+    @staticmethod
+    def page(x, edge, star=255):
+        a = np.full((300, 400, 4), 244, np.uint8)
+        a[100:140, x:x + 96, :3] = (235, 99, 37)
+        for q in (x - 1, x + 96):
+            a[100:140, q, :3] = edge
+        a[110:130, x + 38:x + 58, :3] = star
+        a[110:130, x + 37, :3] = a[110:130, x + 58, :3] = edge
+        a[110:130, [x + 36, x + 59], :3] = np.add(edge, 5)
+        return a
+
+    def test_edges_that_are_blurred_another_way(self):
+        px = self.page(50, (1, 2, 3))[99:141, 48:148].copy()
+        there = self.page(250, (90, 80, 70))
+        there[250:252, 20:24, :3] = (1, 2, 3)  # that colour is on the screen, but nowhere near
+        there[260:262, 20:24, :3] = (6, 7, 8)
+        self.assertEqual([h[:2] for h in sight.find_like(there, px)], [(298, 120)])
+
+    def test_the_drawing_counts_and_not_only_the_ground(self):
+        px = self.page(50, (1, 2, 3))[99:141, 48:148].copy()
+        self.assertEqual(sight.find_like(self.page(250, (90, 80, 70), (215, 120, 90)), px), [], "without the star it is another button")
+
+
 class Gaps(unittest.TestCase):
     """Tesseract 5.3, which Ubuntu has, reads "Next item" as "Nextitem"."""
 
