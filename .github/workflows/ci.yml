@@ -2,21 +2,29 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Install what the README asks for
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends sway bubblewrap dbus-daemon xwayland libxkbcommon0 tesseract-ocr tesseract-ocr-eng python3-numpy python3-pil fonts-dejavu-core
       - name: Privacy, secret, and QML safety audit
-        run: python3 scripts/audit_privacy.py
+        run: /usr/bin/python3 scripts/audit_privacy.py
+      - name: What a fresh Ubuntu says
+        run: bin/agent-desk doctor || true
+      - name: Let programs without root make their own sandbox, which Ubuntu turns off
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: A real desk
+        run: bin/agent-desk doctor
       - name: Unit, decision-model, and security tests
-        run: python3 -m unittest discover -s tests -v
+        run: /usr/bin/python3 -m unittest discover -s tests
+      - name: "Speed: a button that jumps, without a model"
+        run: /usr/bin/python3 tests/reflex.py || true
